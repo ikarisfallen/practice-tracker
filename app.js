@@ -940,6 +940,7 @@
     });
     $('rt-opts').hidden = prefs.mode !== 'rt';
     $('kbd').hidden = prefs.mode === 'rt'; // Stepped: the note keyboard
+    if (cur && prefs.mode === 'rt' && prefs.backing === 'drums') pianoLoad().catch(() => {}); // Music: fetch the piano before Start is tapped
     $('go').textContent = run ? 'Stop' : 'Start';
     $('go').classList.toggle('stop', !!run);
     $('restart').hidden = !run; // while a run is on, Start becomes Stop and Restart
@@ -1633,7 +1634,11 @@
       await c.resume();
       const rt = prefs.mode === 'rt', tempo = +prefs.tempo;
       let loop = null;
-      if (rt && prefs.backing === 'drums') { try { loop = await drumLoop(tempo); } catch (e) { /* falls back to the metronome */ } }
+      let keys = null; // Music: the drum loop, and a piano playing the chords
+      if (rt && prefs.backing === 'drums') {
+        try { loop = await drumLoop(tempo); } catch (e) { /* falls back to the metronome */ }
+        if (loop) keys = await Promise.race([pianoLoad().catch(() => null), new Promise((r) => setTimeout(() => r(null), 5000))]); // (a slow first download: drums alone this time)
+      }
       buildBars();
       run = { rt, act: Date.now(), ex: exercise(), stage: rt ? prefs.tempo : 's', pos: 0, good: 0, judged: 0, round: 1, stats: {}, ev: [], total: 0, sBars: 0, sGood: 0, sWhy: {}, cN: 0, cSum: 0, cIn: 0, cLean: 0, drops: [], crowd: [], bars: Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null })) };
       if (marks(run.ex)) tally(); else score(0);
@@ -1644,11 +1649,12 @@
         run.bus = c.createGain(); run.bus.connect(c.destination);
         for (let i = 0; i < 4; i++) click(run.bus, t0 + i * spb, i === 0);
         if (loop) drums(run.bus, loop, tempo, first, run.ex.walk ? first + ROUNDS * BARS * 4 * spb : end); // (Walking is four times round)
+        if (loop && keys) run.comp = { from: first, bar: 0, bars: run.ex.walk ? ROUNDS * BARS : BARS, keys }; // the piano's chords are laid down as it goes: see tick
         else if (run.ex.walk) run.metro = { from: first, n: 0 }; // its clicks are laid down as it goes: see tick
         else for (let i = 0; i < BARS * 4; i++) click(run.bus, first + i * spb, i % 4 === 0);
         requestAnimationFrame(tick);
       } else markNow(0);
-      say(rt && prefs.backing === 'drums' && !loop ? 'The drum loop could not load, so this is the metronome.' : '', 'bad');
+      say(rt && prefs.backing === 'drums' && !loop ? 'The music could not load, so this is the metronome.' : rt && prefs.backing === 'drums' && !run.comp ? 'The piano is still loading: drums alone this time.' : '', 'bad');
       if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (run) run.wake = w; else w.release(); }).catch(() => {});
     } finally { $('go').disabled = false; renderPrefs(); }
   }
@@ -1661,6 +1667,7 @@
     else if ($('status').className === 'big') say('');
     markNow(run.ex.walk && beat >= 0 && run.round < ROUNDS ? beat % (BARS * 4) : beat < BARS * 4 ? beat : -1);
     if (run.metro) while (run.metro.n < ROUNDS * BARS * 4 && run.metro.from + run.metro.n * run.spb < c.currentTime + 1.5) { click(run.bus, run.metro.from + run.metro.n * run.spb, run.metro.n % 4 === 0); run.metro.n++; }
+    if (run.comp) while (run.comp.bar < run.comp.bars && run.comp.from + run.comp.bar * 4 * run.spb < c.currentTime + 1.2) { compBar(run.comp.bar); run.comp.bar++; }
     while (run && run.judged < BARS && c.currentTime - latency > run.start + (run.judged + 1) * 4 * run.spb + 0.4) judge(run.judged);
     if (run) requestAnimationFrame(tick);
   }
@@ -1874,7 +1881,7 @@
 
   function stop(report) { const r = endRun(); if (r) { if (r.ex.walk) sessionEnd(r, !!report); say('Stopped.' + (whys.some(Boolean) ? ' Tap a red or orange bar to see why.' : '')); renderPrefs(); } }
 
-  /* ---------------- sound out: metronome and drums ---------------- */
+  /* ---------------- sound out: metronome, drums and piano ---------------- */
 
   let ctx = null;
   function getCtx() { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); return ctx; }
@@ -1904,6 +1911,40 @@
     g.gain.value = 0.4;
     src.connect(g); g.connect(out);
     src.start(when); if (until !== null) src.stop(until);
+  }
+
+  // The piano: the instrument and the comping of the Song Practice app. The same Salamander grand piano samples
+  // (every third semitone, the notes between by playing one faster or slower), the same voicing (the chord's four
+  // notes close together from the octave below middle C, in a random inversion), and the same rhythm: every chord is
+  // struck where it starts, for a beat, and in four bars out of ten with one chord in them an extra short stab falls
+  // on the "and" of beat 1, 2 or 3, one time in five swung late.
+  const PIANO_URL = 'https://tonejs.github.io/audio/salamander/';
+  const PIANO = { 48: 'C3', 51: 'Ds3', 54: 'Fs3', 57: 'A3', 60: 'C4', 63: 'Ds4', 66: 'Fs4', 69: 'A4', 72: 'C5', 75: 'Ds5', 78: 'Fs5', 81: 'A5' };
+  let pianoBufs = null;
+  function pianoLoad() {
+    if (!pianoBufs) pianoBufs = Promise.all(Object.keys(PIANO).map((m) => fetch(PIANO_URL + PIANO[m] + '.mp3').then((r) => { if (!r.ok) throw new Error('no piano'); return r.arrayBuffer(); }).then((b) => getCtx().decodeAudioData(b)).then((buf) => [+m, buf])))
+      .then((l) => { const o = {}; l.forEach((x) => { o[x[0]] = x[1]; }); return o; }).catch((e) => { pianoBufs = null; throw e; });
+    return pianoBufs;
+  }
+  function pianoNote(out, keys, midi, when, dur, vel) {
+    const c = getCtx(), near = Object.keys(keys).map(Number).reduce((a, b) => (Math.abs(b - midi) < Math.abs(a - midi) ? b : a)), src = c.createBufferSource(), g = c.createGain();
+    src.buffer = keys[near]; src.playbackRate.value = Math.pow(2, (midi - near) / 12);
+    g.gain.setValueAtTime(vel, when); g.gain.setValueAtTime(vel, when + dur); g.gain.exponentialRampToValueAtTime(0.0001, when + dur + 1.2); // held, then let go over 1.2 seconds
+    src.connect(g); g.connect(out);
+    src.start(when); src.stop(when + dur + 1.3);
+  }
+  function voicing(ch) {
+    let notes = ch.type.iv.map((iv) => 48 + ch.root + iv);
+    for (let k = Math.floor(Math.random() * 3); k > 0; k--) notes.push(notes.shift() + 12);
+    return notes;
+  }
+  // Bar n of the run (counted through the rounds): its chords, struck.
+  function compBar(n) {
+    const r = run, b = n % BARS, at = r.comp.from + n * 4 * r.spb, a = chordOn(b * 4), z = chordOn(b * 4 + 2), two = z.key !== a.key;
+    const stab = (ch, beat, dur) => { const vel = (0.45 + Math.random() * 0.35) * 0.5; voicing(ch).forEach((m) => pianoNote(r.bus, r.comp.keys, m, at + beat * r.spb, dur, vel)); };
+    stab(a, 0, r.spb);
+    if (two) stab(z, 2, r.spb);
+    else if (Math.random() < 0.4) stab(a, Math.floor(Math.random() * 3) + (Math.random() < 0.2 ? 2.67 : 2) / 4, r.spb / 2);
   }
 
   /* ---------------- sound in: the USB input ---------------- */

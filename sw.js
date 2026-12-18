@@ -2,7 +2,7 @@
 // The app's own files come from the network first (so an update shows on the next launch) and from the stored copy
 // when the network does not answer. Drum loops and icons never change, so they come from the stored copy first.
 // Raise CACHE when a file is added to or removed from the list.
-const CACHE = 'tracker-v12';
+const CACHE = 'tracker-v13';
 const ASSETS = [
   './index.html', './styles.css', './app.js', './listen.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png',
@@ -24,6 +24,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request, url = new URL(req.url);
+  // The piano samples (Music) come from another site: kept in their own store, which an update of the app leaves alone.
+  if (req.method === 'GET' && url.origin === 'https://tonejs.github.io' && url.pathname.endsWith('.mp3')) {
+    event.respondWith(caches.open('piano-samples-v1').then((c) => c.match(req.url).then((hit) => hit || fetch(req).then((r) => { if (r.ok) c.put(req.url, r.clone()); return r; }))));
+    return;
+  }
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   const key = keyOf(req.url);
   const store = (r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); } return r; };
