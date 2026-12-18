@@ -28,22 +28,22 @@
       play: 'Play the 1 3 5 7 of the chord, in as many different orders as you can. Two grids at the bottom score it. The first has a square for each chord tone on each beat: every chord tone you play adds a mark to its square, and a square holds 4, 64 in all. The second has a square for each move from one chord tone to a different one (1 to 3, 1 to 5, 7 to 3 and so on, 12 moves): every time you play one chord tone straight after another inside a bar it adds a mark, and a square holds 3, 36 in all. One pattern played over and over fills the first grid but not the second. One way to fill both: a line of four bars going up (1 3 5 7, 3 5 7 1, 5 7 1 3, 7 1 3 5), a line coming down (7 5 3 1, 5 3 1 7, 3 1 7 5, 1 7 5 3), a line of 1 5 3 7 (then 5 3 7 1, 3 7 1 5, 7 1 5 3) and a line of 7 3 5 1 (then 3 5 1 7, 5 1 7 3, 1 7 3 5).' },
     { id: 'triad', demo: 'C2:1 G2:5 E2:3 C3:1 | E2:3 C2:1 G2:5 E3:3', label: 'Triads', tones: 3, first: null, noRepeat: 0, grid: true, cell: 5, max: 60, pass: 52,
       play: 'Play only the 1 3 5 of the chord. The grid at the bottom has a square for each of the three notes on each beat. Every one you play adds a mark to its square, and a square holds 5. Fill all 60: each note on each beat, five times.' },
-    { id: 'approach', demo: 'C2:1 D2:any F2:any D♯2:½ | E2:3 G2:any A2:any A♭2:½ | G2:5', label: 'Approach notes, up', tones: 4, first: null, noRepeat: 0, join: true, max: 16, pass: 14,
-      play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beats 2 and 3 are free: play anything. Beat 4 is an approach note, a half step above or below the note that starts the next bar, and then you land on that very note. The last bar leads back to the 1. Every landing adds a mark. Fill the grid: land on each of the four notes from below and from above.' },
-    { id: 'approachdown', demo: 'C3:1 A2:any G2:any A♯2:½ | B2:7 G2:any E2:any A♭2:½ | G2:5', label: 'Approach notes, down', tones: 4, first: null, noRepeat: 0, join: true, starts: [0, 3, 2, 1], max: 16, pass: 14,
-      play: 'Approach notes with the bar starts going down the chord: in each line of four bars, the bars start on the 1, the 7, the 5, then the 3. Beats 2 and 3 are free: play anything. Beat 4 is an approach note, a half step above or below the note that starts the next bar, and then you land on that very note. The last bar leads back to the 1. Every landing adds a mark. Fill the grid: land on each of the four notes from below and from above.' },
-    { id: 'climb', demo: 'C2:1 E2:3 G2:5 F2:½ | E2:3 G2:5 B2:7 F♯2:½ | G2:5', label: 'Climb', tones: 4, first: null, noRepeat: 0, join: true, climb: true, max: 16, pass: 14,
-      play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beats 2 and 3 climb: each is the next chord tone up from the note before it (from the 3: 5 then 7; from the 7: 1 then 3). Beat 4 is an approach note, a half step above or below the note that starts the next bar, and then you land on that very note. The last bar leads back to the 1. Every landing after a clean climb adds a mark. Fill the grid: land on each of the four notes from below and from above.' },
+    { id: 'approach', demo: 'C2:1 D2:any F2:any D♯2:→ | E2:3 G2:any A2:any A♭2:→ | G2:5', label: 'Approach notes, up', tones: 4, first: null, noRepeat: 0, join: true, max: 16, pass: 14,
+      play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beats 2 and 3 are free: play anything. Beat 4 is an approach note: it leads into the note that starts the next bar by a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it (V). Then you land on that very note. The last bar leads back to the 1. Every landing adds a mark. Fill the grid: land on each of the four notes from below and from above.' },
+    { id: 'approachdown', demo: 'C3:1 A2:any G2:any A♯2:→ | B2:7 G2:any E2:any A♭2:→ | G2:5', label: 'Approach notes, down', tones: 4, first: null, noRepeat: 0, join: true, starts: [0, 3, 2, 1], max: 16, pass: 14,
+      play: 'Approach notes with the bar starts going down the chord: in each line of four bars, the bars start on the 1, the 7, the 5, then the 3. Beats 2 and 3 are free: play anything. Beat 4 is an approach note: it leads into the note that starts the next bar by a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it (V). Then you land on that very note. The last bar leads back to the 1. Every landing adds a mark. Fill the grid: land on each of the four notes from below and from above.' },
+    { id: 'climb', demo: 'C2:1 E2:3 G2:5 F2:→ | E2:3 G2:5 B2:7 F♯2:→ | G2:5', label: 'Climb', tones: 4, first: null, noRepeat: 0, join: true, climb: true, max: 16, pass: 14,
+      play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beats 2 and 3 climb: each is the next chord tone up from the note before it (from the 3: 5 then 7; from the 7: 1 then 3). Beat 4 is an approach note: it leads into the note that starts the next bar by a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it (V). Then you land on that very note. The last bar leads back to the 1. Every landing after a clean climb adds a mark. Fill the grid: land on each of the four notes from below and from above.' },
     { id: 'enclose', demo: 'C2:1 G2:any F2:↑ D♯2:↓ | E2:3 C3:any F♯2:↓ A2:↑ | G2:5', label: 'Enclosures', tones: 4, first: null, noRepeat: 0, join: true, enc: true, max: 16, pass: 14,
       play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beat 2 is free: play anything. Beats 3 and 4 enclose the note that starts the next bar: one of them is just above it (a half step or a whole step), the other a half step below it, in either order, and then you land on that very note. The last bar leads back to the 1. Every landing adds a mark. Fill the grid: land on each of 1, 3, 5 and 7 twice from above-then-below and twice from below-then-above.' },
-    { id: 'walk', demo: 'C2:ct A2:any G2:ct D♯2:½ | E2:ct D2:any B2:ct F♯2:½ | G2:ct', label: 'Walking', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
+    { id: 'walk', demo: 'C2:ct A2:any G2:ct D♯2:→ | E2:ct D2:any B2:ct F♯2:→ | G2:ct', label: 'Walking', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
       play: 'Beat 1 is a chord tone, any one. Beat 2 is free: play anything. Beat 3 is a chord tone again. Beat 4 is an approach note: it leads into the note you play next, and that next note, beat 1 of the following bar, is a chord tone of your choosing. Three approaches are right: a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it (V). Until you play it, beat 4 shows an arrow. So the approach note cannot be judged when you play it: it stays white until you land, and then turns green or red. A bar earns its point when all of that is right. It is four times round: after the last bar it goes straight back to the first, the bars are cleared, and each round is scored on its own (on a chord or a progression, a round that passes counts as a pass). On a tune, after the fourth round or when you press Stop, a report says what went well, compares the session with your earlier ones, and gives or follows the tune’s exercises.' },
-    { id: 'targets', demo: 'C2:1 D2:any G2:5 F2:½ | E2:3 G♭2:any B2:7 A♭2:½ | G2:5', label: 'Targets on 1 and 3', tones: 4, first: null, noRepeat: 0, join: true, beat3: true, max: 16, pass: 14,
-      play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beat 2 is free: play anything. Beat 3 is a chord tone, any one but the note the bar started on. Beat 4 is an approach note, a half step above or below the note that starts the next bar, and then you land on that very note. The last bar leads back to the 1. Every bar that gets all of that right adds a mark for its beat 3 note. Fill the grid: put each of the four notes on beat 3 four times.' },
-    { id: 'arpexit', demo: 'C2:1 E2:3 G2:5 B2:7 | A2:any G2:any D2:any D♯2:½ | E2:3 G2:5 B2:7 C3:1', label: 'Arpeggio, then exit', tones: 4, first: null, noRepeat: 0, join: true, two: true, units: [0, 1, 2, 3, 3, 2, 1, 0], max: 8, pass: 7,
-      play: 'Two bars at a time. Bar one is the arpeggio going up, starting one chord tone higher each time and then coming back down: 1 3 5 7, 3 5 7 1, 5 7 1 3, 7 1 3 5, then 7 1 3 5, 5 7 1 3, 3 5 7 1, 1 3 5 7. Bar two is the way out: beats 1 to 3 are free, and beat 4 is an approach note, a half step above or below the note that starts the next arpeggio. Then you land on that very note. The last bar leads back to the 1. Every landing after a clean arpeggio adds a mark. Fill the grid: land on each of the four notes once from below and once from above.' },
-    { id: 'called', demo: 'C2:1 D2:any F2:any D♯2:½ | E2:3 G2:any A2:any A♯2:½ | B2:7', label: 'Called tones', tones: 4, first: null, noRepeat: 0, join: true, called: true, max: 16, pass: 14,
-      play: 'The app calls the notes. Beat 1 of every bar is a chord tone the app picks, in a new random order each run, and you have to find it. The first two are showing before you start. After that each note stays hidden (an empty square) until you are in the bar before it. Beats 2 and 3 are free: play anything. Beat 4 is an approach note, a half step above or below the called note of the next bar, and then you land on that very note. The last bar leads back to the 1. Every called note you land on from its approach note adds a mark. In stepped mode it only counts if you find the called note on the first try.' },
+    { id: 'targets', demo: 'C2:1 D2:any G2:5 F2:→ | E2:3 G♭2:any B2:7 A♭2:→ | G2:5', label: 'Targets on 1 and 3', tones: 4, first: null, noRepeat: 0, join: true, beat3: true, max: 16, pass: 14,
+      play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beat 2 is free: play anything. Beat 3 is a chord tone, any one but the note the bar started on. Beat 4 is an approach note: it leads into the note that starts the next bar by a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it (V). Then you land on that very note. The last bar leads back to the 1. Every bar that gets all of that right adds a mark for its beat 3 note. Fill the grid: put each of the four notes on beat 3 four times.' },
+    { id: 'arpexit', demo: 'C2:1 E2:3 G2:5 B2:7 | A2:any G2:any D2:any D♯2:→ | E2:3 G2:5 B2:7 C3:1', label: 'Arpeggio, then exit', tones: 4, first: null, noRepeat: 0, join: true, two: true, units: [0, 1, 2, 3, 3, 2, 1, 0], max: 8, pass: 7,
+      play: 'Two bars at a time. Bar one is the arpeggio going up, starting one chord tone higher each time and then coming back down: 1 3 5 7, 3 5 7 1, 5 7 1 3, 7 1 3 5, then 7 1 3 5, 5 7 1 3, 3 5 7 1, 1 3 5 7. Bar two is the way out: beats 1 to 3 are free, and beat 4 is an approach note into the note that starts the next arpeggio: a half step or a scale step above or below it, or the fifth above it. Then you land on that very note. The last bar leads back to the 1. Every landing after a clean arpeggio adds a mark. Fill the grid: land on each of the four notes once from below and once from above.' },
+    { id: 'called', demo: 'C2:1 D2:any F2:any D♯2:→ | E2:3 G2:any A2:any A♯2:→ | B2:7', label: 'Called tones', tones: 4, first: null, noRepeat: 0, join: true, called: true, max: 16, pass: 14,
+      play: 'The app calls the notes. Beat 1 of every bar is a chord tone the app picks, in a new random order each run, and you have to find it. The first two are showing before you start. After that each note stays hidden (an empty square) until you are in the bar before it. Beats 2 and 3 are free: play anything. Beat 4 is an approach note into the called note of the next bar: a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it (V). Then you land on that very note. The last bar leads back to the 1. Every called note you land on from its approach note adds a mark. In stepped mode it only counts if you find the called note on the first try.' },
     { id: 'bebop', cap: 'Example, the first round in C△7 (it leads into the second, which starts on the 3):', demo: 'C2:1 E2:3 G2:5 B2:7 | C3:1 B2:7 A2:6 A♭2:♭6 | G2:5 F2:4 E2:3 D2:2 | C2:1 D2:±2 F2:↑ D♯2:↓ | E2:3', label: 'Bebop scale', tones: 4, first: null, noRepeat: 0, line: true,
       play: 'Four rounds of four bars. The first round starts on the 1, the second on the 3, the third on the 5 and the fourth on the 7 (on a major chord the fourth starts on the 6). Bar 1 is the arpeggio going up from the round’s starting note: 1 3 5 7, then 3 5 7 1, 5 7 1 3 and 7 1 3 5. Bars 2 and 3 are the chord’s bebop scale coming down from that same note an octave up, eight notes, one to a beat: it ends one step above the note the round started on. Bar 4 starts on that very note. Its beat 2 is a whole step (two semitones) above or below the note the next round starts on, and beats 3 and 4 enclose that note: one of them is just above it (a half step or a whole step), the other a half step below it, in either order. Then you land on it and the next round begins. The last bar leads back to the 1. The bebop scale is the chord’s scale with one extra passing note, which makes it eight notes long, so that starting on a chord tone puts a chord tone on every beat 1 and beat 3: on a dominant, minor or half-diminished chord the extra note is the major 7 between the 1 and the ♭7; on a major chord it is the ♭6 between the 6 and the 5, and the chord tones are 1 3 5 6, which is why the fourth round starts on the 6 there. A bar scores when all four of its notes are right.' },
     { id: 'intone', label: 'In tune', tones: 4, first: null, noRepeat: 0, pitch: true, max: 32, pass: 26,
@@ -1215,7 +1215,7 @@
       else if (arp || (!exit && (slot === 0 || (ex.climb && slot < 3)))) s.append(el('span', 'ghost', chordAt(i >> 2).degs[(st + slot) % 4]));
       if (ex.beat3 && slot === 2) s.append(el('span', 'ghost', 'ct')); // any chord tone but the one on beat 1
       if (ex.enc && slot >= 2) s.append(el('span', 'ghost', '↕')); // one of the two notes around the next bar's start
-      else if (slot === 3 && !arp) s.append(el('span', 'ghost', '½'));
+      else if (slot === 3 && !arp) s.append(el('span', 'ghost', '→')); // an approach note: a half step, a scale step or the fifth
     }
   }
 
@@ -1228,19 +1228,19 @@
   //    (a half step away, not the same note name in another octave): that landing is what scores.
   //  - Beats 2 and 3 are free, except: in Climb each has to be the next chord tone up from the note before it, and
   //    in Targets beat 3 has to be a chord tone other than the one the bar started on.
-  //  - Beat 4 has to be a half step above or below the note the next bar starts on.
+  //  - Beat 4 has to lead into the note the next bar starts on: a half step, a scale step or the fifth (see apKind).
   function placeJoin(i, midi) {
     const b = i >> 2, slot = i & 3, bar = run.bars[b], pc = midi % 12, ch = chordAt(b), k = ch.pcs.indexOf(pc);
     const ex = run.ex, full = (j) => !ex.beat3 && !ex.called && joins()[j.row][j.col] >= joinCap(ex);
     const arp = ex.two && !(b & 1), exit = ex.two && !arp; // Arpeggio, then exit: 1 3 5 7 up, then a free bar ending on an approach note
-    let state = 'free', join = null, aim = null, order = 0; // aim: the pitch an enclosure leads to; order: 0 above then below, 1 below then above
+    let state = 'free', join = null, aim = null, order = 0, apk = null; // apk: the kind of approach note (see apKind); aim: the pitch an enclosure leads to; order: 0 above then below, 1 below then above
     if (exit && slot < 3) state = 'free';
     else if (slot === 0) {
       const prev = b > 0 ? run.bars[b - 1].notes[3] : null;
       if (k !== startOf(b)) state = 'no';
       else if (b === 0) state = 'ok';
       else if (!prev || prev.state === 'no') state = 'over'; // real time: nothing to land from, so nothing to score
-      else if (ex.enc ? midi !== prev.aim : Math.abs(midi - prev.midi) !== 1) state = 'no';
+      else if (ex.enc ? midi !== prev.aim : apKind(prev.midi, midi, chordAt(b - 1), ch) === null) state = 'no'; // (a half step or a scale step: the note right next to it; the fifth: that note in any octave)
       else { join = { row: k, col: ex.called ? 0 : ex.enc ? prev.order : midi > prev.midi ? 0 : 1 }; state = full(join) ? 'over' : 'ok'; }
       if (ex.called && bar.missed && state === 'ok') { state = 'over'; join = null; } // stepped: found, but not on the first try
     } else if ((slot < 3 && ex.climb) || arp) {
@@ -1262,10 +1262,12 @@
         if (slot === 3 && b === BARS - 1) { join = { row: 0, col: order }; state = full(join) ? 'over' : 'ok'; } // the last bar leads back to the root
       }
     } else if (slot === 3) {
-      const d = (pc - chordAt(b + 1).pcs[startOf(b + 1)] + 12) % 12; // 11 = a half step below the target, 1 = a half step above
-      const land = d === 11 ? midi + 1 : d === 1 ? midi - 1 : null;
-      if (land === null || land < LOW || land > HIGH) state = 'no'; // (the note it leads to has to be one the app takes)
-      else if (b === BARS - 1) { join = { row: 0, col: d === 11 ? 0 : 1 }; state = full(join) ? 'over' : 'ok'; } // the last bar leads back to the root
+      // d: how far above the target it is. A half step (11 below, 1 above), a scale step (10, 2, on a note of either chord's scale) or the fifth (7).
+      const nx = chordAt(b + 1), d = (pc - nx.pcs[startOf(b + 1)] + 12) % 12, scale = inScale(ch, pc) || inScale(nx, pc);
+      apk = d === 11 || d === 1 ? 'h' : (d === 10 || d === 2) && scale ? 's' : d === 7 ? 'd' : null;
+      const land = apk === 'd' ? midi : d > 6 ? midi + 12 - d : midi - d;
+      if (!apk || land < LOW || land > HIGH) state = 'no'; // (the note it leads to has to be one the app takes)
+      else if (b === BARS - 1) { join = { row: 0, col: d >= 10 ? 0 : 1 }; state = full(join) ? 'over' : 'ok'; } // the last bar leads back to the root
       else state = 'ok';
     }
     // An approach note is spelled by where it is going: a sharp when it leads up (F♯ to G), a flat when it leads down (A♭ to G).
@@ -1273,6 +1275,7 @@
     const name = lead === 11 ? SHARPS[pc] : lead === 1 ? ROOTS[pc] : ch.scale[pc];
     bar.notes[slot] = { pc, midi, k, state, join, aim, order };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
+    if (apk && state !== 'no') slots[i].append(el('span', 'apk', AP_MARK[apk]));
   }
 
   // A note heard for slot i (0..63). It is 'ok' (a chord tone not yet played this bar), 'rep' (a chord tone already
@@ -1433,12 +1436,12 @@
     } else if (run.ex.join) {
       const bad = (n) => !n || n.state === 'no';
       const tgt = (x) => { const c = chordAt(x), d = c.degs[startOf(x)]; return cur.prog ? d + ' of ' + c.name : d; }; // the note bar x starts on
-      why = run.ex.two ? (b & 1 ? (bad(bar.notes[3]) ? 'beat 4 has to be a half step from the next ' + tgt(b + 1) : '') : bar.notes.some(bad) ? 'has to be ' + [0, 1, 2, 3].map((n) => cur.degs[(startOf(b) + n) % 4]).join(' ') + ' going up' : '')
+      why = run.ex.two ? (b & 1 ? (bad(bar.notes[3]) ? 'beat 4 has to lead into the next ' + tgt(b + 1) + ': a half step or a scale step from it, or the fifth above it' : '') : bar.notes.some(bad) ? 'has to be ' + [0, 1, 2, 3].map((n) => cur.degs[(startOf(b) + n) % 4]).join(' ') + ' going up' : '')
         : bad(bar.notes[0]) ? 'has to start on the ' + tgt(b)
         : run.ex.climb && (bad(bar.notes[1]) || bad(bar.notes[2])) ? 'beats 2 and 3 have to climb to the next chord tones'
         : run.ex.enc && (bad(bar.notes[2]) || bad(bar.notes[3])) ? 'beats 3 and 4 have to enclose the next ' + tgt(b + 1) + ': one just above it, one a half step below'
         : run.ex.beat3 && bad(bar.notes[2]) ? 'beat 3 has to be a chord tone other than the ' + tgt(b)
-        : bad(bar.notes[3]) ? 'beat 4 has to be a half step from the next ' + tgt(b + 1) : '';
+        : bad(bar.notes[3]) ? 'beat 4 has to lead into the next ' + tgt(b + 1) + ': a half step or a scale step from it, or the fifth above it' : '';
     } else if (bar.notes.every((n) => n && n.state !== 'no')) {
       const ban = banned(b);
       bar.order = orderOf(bar); bar.pitches = pitchesOf(bar);
