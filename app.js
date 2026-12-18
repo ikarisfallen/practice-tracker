@@ -87,7 +87,9 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or off */ } };
   const progress = load('tracker-progress', {}); // { 'called:p25-maj-10': { s: 16, 80: 12 } } = best score per stage, for an exercise on a chord or progression
-  const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80', target: '60' }, load('tracker-prefs', {}));
+  const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80', target: '60', drumVol: 40, pianoVol: 50 }, load('tracker-prefs', {})); // (the volumes: 0 to 100)
+  // Music has a drum loop for some tempos only (LOOPS); the metronome has more. With Music on, a tempo it has no loop for gives way to the nearest one that it has (the lower of two as near).
+  const musicTempo = () => { if (prefs.backing === 'drums' && !LOOPS[prefs.tempo]) { prefs.tempo = String(Object.keys(LOOPS).map(Number).sort((a, b) => Math.abs(a - prefs.tempo) - Math.abs(b - prefs.tempo) || a - b)[0]); save('tracker-prefs', prefs); } };
   // The exercise is set by the page: Walking on a tune, and on a chord or progression whatever the exercise that led there asks for.
   const exercise = () => EXERCISES.find((e) => e.id === (cur && cur.exId)) || EXERCISES.find((e) => e.id === 'walk');
   // An approach note: beat 4, leading into the chord tone that starts the next bar. Three kinds are right:
@@ -99,6 +101,7 @@
   const inScale = (ch, pc) => SCALES[ch.type.id].includes((pc - ch.root + 12) % 12);
   const apKind = (from, to, leaving, arriving) => { const d = Math.abs(to - from); return d === 1 ? 'h' : d === 2 && (inScale(leaving, from % 12) || inScale(arriving, from % 12)) ? 's' : (from - to + 120) % 12 === 7 ? 'd' : null; };
   const AP = { h: 'half step', s: 'scale step', d: 'fifth' }, AP_MARK = { h: '½', s: 'S', d: 'V' };
+  musicTempo();
   const opt = () => (cur && cur.opt) || {}; // what the exercise that led to this page changes about it (see drillFor)
   const pre = (id) => ({ tones: 'g', triad: 'g3' }[id] || id);
   const pkey = (chord) => pre(exercise().id) + ':' + chord;
@@ -936,7 +939,7 @@
   function renderPrefs() {
     document.querySelectorAll('.seg').forEach((seg) => {
       const pref = seg.dataset.pref;
-      seg.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', prefs[pref] === b.dataset.v); b.disabled = !!run; });
+      seg.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', prefs[pref] === b.dataset.v); b.disabled = !!run || (pref === 'tempo' && prefs.backing === 'drums' && !LOOPS[b.dataset.v]); }); // (a tempo Music has no drum loop for is greyed out)
     });
     $('rt-opts').hidden = prefs.mode !== 'rt';
     $('kbd').hidden = prefs.mode === 'rt'; // Stepped: the note keyboard
@@ -1908,9 +1911,10 @@
   function drums(out, buf, tempo, when, until) {
     const c = getCtx(), src = c.createBufferSource(), g = c.createGain();
     src.buffer = buf; src.loop = true; src.playbackRate.value = tempo / (60 * 16 / buf.duration);
-    g.gain.value = 0.4;
+    g.gain.value = prefs.drumVol / 100;
     src.connect(g); g.connect(out);
     src.start(when); if (until !== null) src.stop(until);
+    if (run) run.drumG = g; // (so that the slider in Settings can be heard as it moves)
   }
 
   // The piano: the instrument and the comping of the Song Practice app. The same Salamander grand piano samples
@@ -1941,7 +1945,7 @@
   // Bar n of the run (counted through the rounds): its chords, struck.
   function compBar(n) {
     const r = run, b = n % BARS, at = r.comp.from + n * 4 * r.spb, a = chordOn(b * 4), z = chordOn(b * 4 + 2), two = z.key !== a.key;
-    const stab = (ch, beat, dur) => { const vel = (0.45 + Math.random() * 0.35) * 0.5; voicing(ch).forEach((m) => pianoNote(r.bus, r.comp.keys, m, at + beat * r.spb, dur, vel)); };
+    const stab = (ch, beat, dur) => { const vel = (0.45 + Math.random() * 0.35) * prefs.pianoVol / 100; voicing(ch).forEach((m) => pianoNote(r.bus, r.comp.keys, m, at + beat * r.spb, dur, vel)); };
     stab(a, 0, r.spb);
     if (two) stab(z, 2, r.spb);
     else if (Math.random() < 0.4) stab(a, Math.floor(Math.random() * 3) + (Math.random() < 0.2 ? 2.67 : 2) / 4, r.spb / 2);
@@ -2065,6 +2069,12 @@
       heard({ t: getCtx().currentTime, midi });
     };
   });
+  // Settings: the two Music volumes.
+  [['vol-drums', 'drumVol'], ['vol-piano', 'pianoVol']].forEach(([id, pref]) => {
+    const inp = $(id), show = () => { $(id + '-n').textContent = prefs[pref] + '%'; };
+    inp.value = prefs[pref]; show();
+    inp.oninput = () => { prefs[pref] = +inp.value; save('tracker-prefs', prefs); show(); if (pref === 'drumVol' && run && run.drumG) run.drumG.gain.value = prefs.drumVol / 100; };
+  });
   $('today-btn').onclick = openToday;
   $('progress-btn').onclick = openProgress;
   $('progress-back').onclick = () => history.back();
@@ -2179,6 +2189,7 @@
     b.onclick = () => {
       const pref = b.parentElement.dataset.pref;
       prefs[pref] = b.dataset.v; save('tracker-prefs', prefs);
+      musicTempo();
       renderPrefs();
       if (pref === 'target') renderHome();
     };
