@@ -28,6 +28,7 @@
   <main id="home">
     <div id="next-row">
       <button id="next"><span id="next-what"></span><span id="next-count"></span></button>
+      <button id="progress-btn" aria-label="Progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 15.5l4-4 3 2.5 4.5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button id="today-btn" aria-label="Practice history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 2.5v4M16 2.5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <div id="tunes"></div>
@@ -78,6 +79,14 @@
     <div id="report-list"></div>
   </div>
 
+  <div id="progress" hidden>
+    <div class="picker-head">
+      <button id="progress-back" aria-label="Back">‹</button>
+      <h2 id="progress-title">Progress</h2>
+      <button id="progress-close" aria-label="Close">✕</button>
+    </div>
+    <div id="progress-body"></div>
+  </div>
   <div id="today" hidden>
     <div class="picker-head">
       <h2>Practice</h2>

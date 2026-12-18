@@ -478,6 +478,175 @@
     if (head) list.scrollTop = head.offsetTop - list.offsetTop; // the latest day, with the earlier ones above it
   }
 
+  /* ---------------- progress ---------------- */
+
+  // The Progress page: every chord there is, how well it is known now, and how that has moved. It is made from the
+  // tune sessions and nothing else, so a chord that no tune played so far has in it shows as a dot.
+  // Each session keeps its totals for each chord it has (s.ch, by chord key '10-7'), eighteen numbers:
+  //   0 1    beat 1s that were a chord tone, and beat 1s        2 3   the same for beat 3
+  //   4 5    beat 4s that led by a half step into this chord, and beat 4s that led into it
+  //   6..9   how often each of its notes (1 3 5 7) was the chord tone on beat 1 or 3
+  //   10..17 for each of those notes: times within 20 cents, and times measured
+  // They are kept for good, so the page still has its history when a session's own notes are dropped (see closeSession).
+  const CS = 18;
+  function chordStats(s) {
+    if (s.ch) return s.ch;
+    const out = {}, ev = s.ev;
+    if (!ev || !tuneOf(s.key)) return out;
+    const tc = tuneChords(s.key), N = tc.prog.length * 4, A = (ch) => (out[ch.key] = out[ch.key] || new Array(CS).fill(0));
+    for (let i = 0; i < ev.length; i += EV) {
+      const pos = ev[i], midi = ev[i + 1], cents = ev[i + 2], st = ev[i + 3], slot = pos & 3, bi = pos % N, ok = st === 1 || st === 2;
+      if (slot === 0 || slot === 2) {
+        const ch = chordOnT(tc, bi), a = A(ch), k = ch.pcs.indexOf(midi % 12);
+        a[slot + 1]++; if (ok) a[slot]++;
+        if (!ok || k < 0) continue;
+        a[6 + k]++;
+        if (cents !== null) { a[11 + 2 * k]++; if (Math.abs(cents) <= 20) a[10 + 2 * k]++; }
+      } else if (slot === 3 && st !== 3) { const a = A(chordOnT(tc, (bi + 1) % N)); a[5]++; if (ok) a[4]++; }
+    }
+    return (s.ch = out);
+  }
+  const sumA = (list) => list.reduce((x, a) => x.map((v, i) => v + a[i]), new Array(CS).fill(0));
+  // What those numbers say. right: beats 1 and 3 on a chord tone. vary: how evenly the four notes are used (1 when
+  // each is 15% or more of them). intune: chord tones within 20 cents. Each is 0 to 1, or null with too little to go
+  // by. score: the lowest of the three, since an average would hide the one that needs work; weak names it.
+  function measure(a) {
+    const n = a[1] + a[3], tones = a[6] + a[7] + a[8] + a[9], tn = a[11] + a[13] + a[15] + a[17], r = (x, y) => (y ? x / y : null);
+    const m = { n, right: r(a[0] + a[2], n), b1: r(a[0], a[1]), b3: r(a[2], a[3]), ap: r(a[4], a[5]), share: [0, 1, 2, 3].map((k) => r(a[6 + k], tones)), tune: [0, 1, 2, 3].map((k) => (a[11 + 2 * k] >= 3 ? a[10 + 2 * k] / a[11 + 2 * k] : null)) };
+    m.vary = tones >= 8 ? m.share.reduce((x, s) => x + Math.min(s, 0.15) / 0.15, 0) / 4 : null;
+    m.intune = tn >= 6 ? (a[10] + a[12] + a[14] + a[16]) / tn : null;
+    const parts = [['right', m.right], ['vary', m.vary], ['intune', m.intune]].filter((p) => p[1] !== null).sort((x, y) => x[1] - y[1]);
+    m.score = n >= 8 && parts.length ? parts[0][1] : null; // (under eight beats: an outline, not a colour)
+    m.weak = parts.length ? parts[0][0] : null;
+    return m;
+  }
+  const weekOf = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // the Monday it falls in
+  // Every chord's numbers week by week, from the sessions at one tempo: { chord key: { week: numbers } }.
+  function weeksAt(stage) {
+    const out = {};
+    sessions.forEach((s) => {
+      if (s.stage !== stage) return;
+      const cs = chordStats(s), w = weekOf(s.t);
+      Object.keys(cs).forEach((key) => { const by = out[key] = out[key] || {}, a = by[w] = by[w] || new Array(CS).fill(0); cs[key].forEach((v, i) => { a[i] += v; }); });
+    });
+    return out;
+  }
+  // One chord, or several together (a family): its weeks in order, oldest first, leaving out weeks it was not played.
+  function seriesOf(W, keys) {
+    const by = {};
+    keys.forEach((k) => Object.keys(W[k] || {}).forEach((w) => { by[w] = by[w] ? sumA([by[w], W[k][w]]) : W[k][w]; }));
+    return Object.keys(by).map(Number).sort((x, y) => x - y).map((w) => ({ w, a: by[w] }));
+  }
+  // Now: the last four weeks it was played, together. Moved: up (1), down (-1) or level (0) against the four weeks
+  // before those, or, with four weeks or fewer in all, the latest week against the ones before it. Null: nothing to compare.
+  const nowOf = (ser) => measure(sumA(ser.slice(-4).map((x) => x.a)));
+  function movedOf(ser) {
+    if (ser.length < 2) return null;
+    const m = (l) => measure(sumA(l.map((x) => x.a))).score, late = ser.length > 4 ? m(ser.slice(-4)) : m(ser.slice(-1)), early = ser.length > 4 ? m(ser.slice(-8, -4)) : m(ser.slice(0, -1));
+    return late === null || early === null ? null : late - early >= 0.05 ? 1 : late - early <= -0.05 ? -1 : 0;
+  }
+  const hueOf = (v) => Math.round(Math.max(0, Math.min(1, (v - 0.4) / 0.5)) * 130); // red at 40% and under, green at 90% and over
+  // A small line, a point a week; a week with nothing to show leaves a gap in the count but not in the line.
+  function trend(v, col) {
+    const got = v.map((x, i) => [i, x]).filter((p) => p[1] !== null);
+    if (got.length < 2) return '<svg class="ptrend" viewBox="0 0 90 26" aria-hidden="true"></svg>';
+    const W = 90, H = 26, X = (i) => Math.round((4 + (W - 8) * i / (v.length - 1)) * 10) / 10, Y = (x) => Math.round((H - 4 - (H - 8) * x) * 10) / 10, last = got[got.length - 1];
+    return '<svg class="ptrend" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline points="' + got.map((p) => X(p[0]) + ',' + Y(p[1])).join(' ') + '" fill="none" stroke="' + (col || '#6ea0ff') + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="' + X(last[0]) + '" cy="' + Y(last[1]) + '" r="2.8" fill="#fff"/></svg>';
+  }
+  // Where the page is: a list of views, the last one showing. [grid], then a family ({ root } or { t }), then a chord ({ root, t }).
+  let pstack = [];
+  const ckey = (root, t) => root + '-' + TYPES[t].id;
+  const pstage = () => { // the tempo shown: the one chosen, or the one played most
+    const n = {};
+    sessions.forEach((s) => { n[s.stage] = (n[s.stage] || 0) + 1; });
+    const all = Object.keys(n).sort((x, y) => (x === 's' ? 0 : +x) - (y === 's' ? 0 : +y));
+    return { all, at: all.includes(prefs.pstage) ? prefs.pstage : all.slice().sort((x, y) => n[y] - n[x])[0] || null };
+  };
+  function pushView(v) { pstack.push(v); history.pushState({ progress: pstack.length }, ''); renderProgress(); $('progress-body').scrollTop = 0; }
+  function renderProgress() {
+    const box = $('progress-body'), v = pstack[pstack.length - 1], st = pstage(), W = st.at ? weeksAt(st.at) : {};
+    box.textContent = '';
+    if (!st.at) { $('progress-title').textContent = 'Progress'; box.append(el('p', 'pick-note', 'Nothing yet. Play a tune, and every chord in it will show here.')); return; }
+    // The tempo: sessions at different tempos are not mixed, since the same chord is harder faster.
+    const seg = el('div', 'pseg');
+    st.all.forEach((s) => { const b = el('button', s === st.at ? 'on' : '', s === 's' ? 'Stepped' : s); b.onclick = () => { prefs.pstage = s; save('tracker-prefs', prefs); renderProgress(); }; seg.append(b); });
+    if (st.all.length > 1) box.append(seg);
+    const what = st.at === 's' ? 'stepped' : 'at ' + st.at;
+    if (v.kind === 'grid') {
+      $('progress-title').textContent = 'Progress';
+      const allKeys = Object.keys(W), ser = seriesOf(W, allKeys), grid = el('div', 'pgrid');
+      if (ser.length > 1) { const c = el('div', 'pline'); c.append(el('span', '', 'Beats 1 and 3 on a chord tone, all chords, by week')); c.insertAdjacentHTML('beforeend', trend(ser.slice(-12).map((x) => measure(x.a).right))); c.append(el('b', '', pct(measure(ser[ser.length - 1].a).right))); box.append(c); }
+      grid.append(el('span'));
+      TYPES.forEach((type, t) => { const b = el('button', 'phead', type.label); b.setAttribute('aria-label', 'All ' + type.label + ' chords'); b.onclick = () => pushView({ kind: 'fam', t }); grid.append(b); });
+      ROOTS.forEach((name, root) => {
+        const rb = el('button', 'phead', name);
+        rb.setAttribute('aria-label', 'All ' + name + ' chords');
+        rb.onclick = () => pushView({ kind: 'fam', root });
+        grid.append(rb);
+        TYPES.forEach((type, t) => {
+          const s1 = seriesOf(W, [ckey(root, t)]), b = el('button', 'pcell'), full = cname(root, t);
+          if (!s1.length) { b.classList.add('none'); b.textContent = '·'; b.setAttribute('aria-label', full + ', not met yet'); b.onclick = () => toast('No tune you have played ' + what + ' has ' + full + ' in it yet.'); grid.append(b); return; }
+          const m = nowOf(s1), mv = movedOf(s1);
+          if (m.score === null) { b.classList.add('few'); b.append(el('span', '', '…')); }
+          else { const h = hueOf(m.score); b.style.background = 'hsl(' + h + ' 42% 26%)'; b.style.borderColor = 'hsl(' + h + ' 55% 44%)'; b.append(el('span', '', String(Math.round(m.score * 100)))); }
+          if (mv) b.append(el('i', mv > 0 ? 'up' : 'down', mv > 0 ? '▲' : '▼'));
+          b.setAttribute('aria-label', full + (m.score === null ? ', too few notes yet' : ', ' + pct(m.score)) + (mv ? (mv > 0 ? ', up' : ', down') : ''));
+          b.onclick = () => pushView({ kind: 'chord', root, t });
+          grid.append(b);
+        });
+      });
+      box.append(grid, el('p', 'pick-note', 'A square is a chord, from your tune sessions ' + what + '. Its number and colour are the weakest of three things over the last four weeks you played it: beats 1 and 3 on a chord tone, all four notes used, and those notes in tune. ▲ and ▼ are against the weeks before. … is too few notes to say, and a dot is a chord no tune has given you yet. Tap a square for the chord, or a name at the edge for the whole row or column.'));
+      return;
+    }
+    // A chord, or a family of them: the same page.
+    const one = v.kind === 'chord', ch = one ? chordOf(v.root, TYPES[v.t]) : null;
+    const members = [];
+    ROOTS.forEach((_, root) => TYPES.forEach((_t, t) => { if (one ? root === v.root && t === v.t : v.root !== undefined ? root === v.root : t === v.t) members.push({ root, t, key: ckey(root, t) }); }));
+    const ser = seriesOf(W, members.map((x) => x.key)), title = one ? ch.name : v.root !== undefined ? 'All ' + ROOTS[v.root] + ' chords' : 'All ' + TYPES[v.t].label + ' chords';
+    $('progress-title').textContent = title;
+    if (!ser.length) { box.append(el('p', 'pick-note', 'No tune you have played ' + what + ' has ' + (one ? 'this chord' : 'any of these chords') + ' in it yet.')); return; }
+    const m = nowOf(ser), wk = ser.slice(-12), per = (f) => wk.map((x) => f(measure(x.a)));
+    const NAMES = { right: 'beats 1 and 3 on a chord tone', vary: 'using all four notes', intune: 'playing them in tune' };
+    box.append(el('p', 'pick-note', ser.length + (ser.length > 1 ? ' weeks' : ' week') + ' of sessions ' + what + '. The numbers are the last four of them together; each line is a point a week.' + (m.score === null ? ' Too few notes yet for an overall number.' : ' Overall ' + pct(m.score) + ': the weakest part is ' + NAMES[m.weak] + '.')));
+    const row = (label, val, vals, weak, col) => { const r = el('div', 'prow' + (weak ? ' weak' : '')); r.append(el('span', 'pk', label), el('b', '', val === null ? '–' : pct(val))); r.insertAdjacentHTML('beforeend', trend(vals, col)); return r; };
+    box.append(el('h3', 'day-head', 'The three parts'));
+    box.append(row('Beats 1 and 3 on a chord tone', m.right, per((x) => x.right), m.weak === 'right'), row('All four notes used', m.vary, per((x) => x.vary), m.weak === 'vary'), row('Chord tones in tune', m.intune, per((x) => x.intune), m.weak === 'intune'));
+    // Its four notes: how much each is used, and how often each is in tune.
+    const degs = one ? ch.degs : v.root === undefined ? TYPES[v.t].deg : ['1', '3', '5', '7'];
+    const tones = el('div', 'ptones');
+    ['', 'used', '', 'in tune', ''].forEach((h) => tones.append(el('span', 'ph', h)));
+    degs.forEach((d, k) => {
+      tones.append(el('span', 'pk', d + (one ? ' · ' + ch.names[k] : '')), el('b', m.share[k] !== null && m.share[k] < 0.06 ? 'low' : '', m.share[k] === null ? '–' : pct(m.share[k])));
+      tones.insertAdjacentHTML('beforeend', trend(per((x) => x.share[k]).map((x) => (x === null ? null : Math.min(1, x * 2))))); // (drawn to 50%: a quarter each is even)
+      tones.append(el('b', m.tune[k] !== null && m.tune[k] < 0.5 ? 'low' : '', m.tune[k] === null ? '–' : pct(m.tune[k])));
+      tones.insertAdjacentHTML('beforeend', trend(per((x) => x.tune[k]), '#4cc274'));
+    });
+    box.append(el('h3', 'day-head', one ? 'Its four notes' : 'The four notes'), el('p', 'pick-note', 'Used: the share of your chord tones on beats 1 and 3 that were this note. A quarter each is even. In tune: within 20 cents.'), tones);
+    box.append(el('h3', 'day-head', 'Beat by beat'));
+    box.append(row('Beat 1 on a chord tone', m.b1, per((x) => x.b1)), row('Beat 3 on a chord tone', m.b3, per((x) => x.b3)), row('Half step into ' + (one ? 'it' : 'them'), m.ap, per((x) => x.ap)));
+    if (one) {
+      const from = openTunes().filter((o) => chordsOf(tuneChords(o.key)).some((c) => c.key === ch.key)), ws = [];
+      Object.keys(work).forEach((key) => work[key].forEach((w) => { if (!w.won && w.c && chordsOf(tuneChords(key)).some((c) => c.name === w.c && c.key === ch.key)) ws.push(w); }));
+      box.append(el('h3', 'day-head', 'Where it comes from'), el('p', 'rep-line', from.length ? from.map((o) => tname(o.t, o.k)).join(', ') + '.' : 'A tune that is not open now.'));
+      ws.forEach((w) => { const tu = tuneOf(w.key); box.append(el('p', 'rep-line', 'Exercise open on ' + tname(tu.t, tu.k) + ': ' + wText(w)[0] + '.')); });
+      return;
+    }
+    // A family's chords, the weakest first.
+    const list = members.map((x) => { const s1 = seriesOf(W, [x.key]); return s1.length ? Object.assign({ m: nowOf(s1), mv: movedOf(s1) }, x) : null; }).filter(Boolean).sort((x, y) => (x.m.score === null ? 2 : x.m.score) - (y.m.score === null ? 2 : y.m.score));
+    box.append(el('h3', 'day-head', 'Its chords, weakest first'));
+    list.forEach((x) => {
+      const b = el('button', 'pmember');
+      b.append(el('b', '', cname(x.root, x.t)), el('span', '', x.m.score === null ? 'too few notes yet' : pct(x.m.score) + (x.m.weak ? ' · weakest: ' + NAMES[x.m.weak] : '')));
+      if (x.mv) b.append(el('i', x.mv > 0 ? 'up' : 'down', x.mv > 0 ? '▲' : '▼'));
+      if (x.m.score !== null) b.style.borderColor = 'hsl(' + hueOf(x.m.score) + ' 55% 44%)';
+      b.onclick = () => pushView({ kind: 'chord', root: x.root, t: x.t });
+      box.append(b);
+    });
+    const missing = members.length - list.length;
+    if (missing) box.append(el('p', 'pick-note', missing + ' more ' + (missing > 1 ? 'have' : 'has') + ' not come up in a tune yet.'));
+  }
+  function openProgress() { pstack = []; $('progress').hidden = false; pushView({ kind: 'grid' }); }
+
   /* ---------------- chord screen ---------------- */
 
   let cur = null;  // the chord on screen
@@ -1424,8 +1593,9 @@
     chordsOf(cur).forEach((ch) => { const st = (r.stats[ch.name] || { n: {} }).n; rowsOf(ch).forEach((m) => { of++; if (st[m]) { used++; (n[ch.name] = n[ch.name] || {})[m] = st[m]; } }); });
     const s = { d: today(), t: Date.now(), key: cur.key, stage: r.stage, rounds: r.done ? ROUNDS : r.round - 1, bars: r.sBars, acc: Math.round(r.sGood / r.sBars * 100), tune: r.cN ? Math.round(r.cIn / r.cN * 100) : null, cents: r.cN ? Math.round(r.cSum / r.cN) : null, lean: r.cN ? Math.round(r.cLean / r.cN) : null, used, of, n, why: r.sWhy, ev: r.ev };
     sessions.push(s);
+    chordStats(s); // its totals for each chord, kept for the Progress page
     while (sessions.length > 600) sessions.shift();
-    sessions.slice(0, -150).forEach((x) => { delete x.ev; });
+    sessions.slice(0, -150).forEach((x) => { chordStats(x); delete x.ev; });
     const rv = review(s);
     s.won = rv.won.map((w) => w.id); s.fresh = rv.fresh.map((w) => w.id);
     save('tracker-sessions', sessions);
@@ -1691,7 +1861,10 @@
   $('input').onclick = connect;
   $('back').onclick = () => history.back();
   $('today-btn').onclick = openToday;
-  window.addEventListener('popstate', () => { if (!$('report').hidden) $('report').hidden = true; else if (!$('fb').hidden) $('fb').hidden = true; else if (!$('today').hidden) $('today').hidden = true; else if (!$('backup').hidden) $('backup').hidden = true; else if (!$('info').hidden) $('info').hidden = true; else if (cur && cur.ret) { const r = cur.ret; stop(); openTune(r.t, r.k); } else if (cur) closeChord(); }); // (ret: an exercise opened from a tune's report goes back to the tune)
+  $('progress-btn').onclick = openProgress;
+  $('progress-back').onclick = () => history.back();
+  $('progress-close').onclick = () => history.go(-pstack.length);
+  window.addEventListener('popstate', (e) => { if (!$('progress').hidden) { pstack.length = (e.state && e.state.progress) || 0; if (pstack.length) renderProgress(); else $('progress').hidden = true; } else if (!$('report').hidden) $('report').hidden = true; else if (!$('fb').hidden) $('fb').hidden = true; else if (!$('today').hidden) $('today').hidden = true; else if (!$('backup').hidden) $('backup').hidden = true; else if (!$('info').hidden) $('info').hidden = true; else if (cur && cur.ret) { const r = cur.ret; stop(); openTune(r.t, r.k); } else if (cur) closeChord(); }); // (ret: an exercise opened from a tune's report goes back to the tune)
   $('go').onclick = () => (run ? stop(true) : start());
   $('report-btn').onclick = () => { const s = cur && sessionsOf(cur.key).slice(-1)[0]; if (s) showReport(s); };
   $('restart').onclick = () => { if (endRun()) { say(''); start(); } };
