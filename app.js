@@ -348,7 +348,7 @@
     const ch = w.c ? chordsOf(tuneChords(w.key)).find((c) => c.name === w.c) : null;
     w.fails = [];
     if (w.drill.prog && ch) { w.drill = { ex: w.drill.ex, chord: { root: ch.root, t: TYPES.indexOf(ch.type), sharp: ch.sharp }, opt: w.drill.opt }; w.at = null; w.note = 'It was not passing, so it is now on ' + ch.name + ' alone.'; }
-    else w.note = 'Still not passing. Play it Stepped until it does: no tempo, one note at a time.';
+    else w.note = 'Still not passing. Study it in Stepped first (no tempo, one note at a time; it does not count), then play it in Real-Time.';
   }
   function review(s) {
     const tc = tuneChords(s.key), list = work[s.key] = work[s.key] || [], out = { won: [], fresh: [] };
@@ -939,6 +939,7 @@
       seg.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', prefs[pref] === b.dataset.v); b.disabled = !!run; });
     });
     $('rt-opts').hidden = prefs.mode !== 'rt';
+    $('kbd').hidden = prefs.mode === 'rt'; // Stepped: the note keyboard
     $('go').textContent = run ? 'Stop' : 'Start';
     $('go').classList.toggle('stop', !!run);
     $('restart').hidden = !run; // while a run is on, Start becomes Stop and Restart
@@ -1624,8 +1625,10 @@
     if (run || !cur) return;
     $('go').disabled = true;
     try {
-      if (!input && !SIM) await connect();
-      if (!input && !SIM) { say('Plug in your USB input, then tap Start.', 'bad'); return; }
+      const stepped = prefs.mode !== 'rt'; // Stepped can be played on its keyboard, with nothing plugged in
+      if (!input && !SIM && !stepped) await connect();
+      if (!input && !SIM && !stepped) { say('Plug in your USB input, then tap Start.', 'bad'); return; }
+      kbdLast = null;
       const c = getCtx();
       await c.resume();
       const rt = prefs.mode === 'rt', tempo = +prefs.tempo;
@@ -1731,6 +1734,7 @@
   }
   function sessionEnd(r, show) {
     if (!cur || !cur.tune) return;
+    if (!r.rt) { if (show) toast('Stepped is for study: no session is kept and there is no report. Play the tune in Real-Time for that.'); return; }
     const s = closeSession(r);
     if (s && show) showReport(s);
     else if (!s && show) toast('Under eight bars: too short to keep or to report on.');
@@ -1854,6 +1858,7 @@
   // report. On a chord or a progression the best score is kept, and a pass does the exercise that led there for today.
   function record(r) {
     const key = pkey(cur.key), noteIt = () => { const d = log[today()] = log[today()] || {}, l = d[key] = d[key] || []; if (!l.includes(r.stage)) { l.push(r.stage); save('tracker-log', log); } };
+    if (!r.rt) return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + '. Stepped is for study: nothing is kept. Play it in Real-Time for it to count.', '']; // Stepped: no score, no session, no exercise done
     if (cur.tune) { noteIt(); return [r.good + ' of ' + maxOf(r.ex) + ' bars.', '']; }
     const p = progress[key] = progress[key] || {}, pass = passOf(r.ex), w = cur.work;
     p[r.stage] = Math.max(p[r.stage] || 0, r.good);
@@ -1995,6 +2000,30 @@
 
   $('input').onclick = connect;
   $('back').onclick = () => history.back();
+  // The Stepped keyboard: the seven letters, and four keys that act on the next letter only: ♭ and ♯, and ↓ and ↑.
+  // A letter is played in the octave nearest the note before it (the first note: near G2); ↓ or ↑ says below or above
+  // it. So a half step, a scale step and a climb all come out as written, with no octave to choose.
+  let kbdLast = null, kbdAcc = 0, kbdDir = 0;
+  const kbdShow = () => document.querySelectorAll('#kbd .mod').forEach((b) => b.classList.toggle('held', (b.dataset.acc ? +b.dataset.acc === kbdAcc : +b.dataset.dir === kbdDir)));
+  function beep(midi) { // the note, an octave up so that a phone's speaker can sound it
+    const c = getCtx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+    o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi + 12 - 69) / 12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.4);
+  }
+  document.querySelectorAll('#kbd .mod').forEach((b) => { b.onclick = () => { if (b.dataset.acc) kbdAcc = kbdAcc === +b.dataset.acc ? 0 : +b.dataset.acc; else kbdDir = kbdDir === +b.dataset.dir ? 0 : +b.dataset.dir; kbdShow(); }; });
+  document.querySelectorAll('#kbd .key').forEach((b) => {
+    b.onclick = () => {
+      if (!run || run.rt) { toast('Tap Start, then the notes.'); return; }
+      const pc = (NATURAL[LETTERS.indexOf(b.dataset.n)] + kbdAcc + 12) % 12, ref = kbdLast === null ? 43 : kbdLast, all = [];
+      for (let m = LOW; m <= HIGH; m++) if (m % 12 === pc) all.push(m);
+      const side = kbdDir > 0 ? all.filter((m) => m > ref) : kbdDir < 0 ? all.filter((m) => m < ref) : [];
+      const from = side.length ? side : all, midi = from.reduce((best, m) => (Math.abs(m - ref) < Math.abs(best - ref) || (Math.abs(m - ref) === Math.abs(best - ref) && m > best) ? m : best), from[0]);
+      kbdLast = midi; kbdAcc = 0; kbdDir = 0; kbdShow();
+      beep(midi);
+      heard({ t: getCtx().currentTime, midi });
+    };
+  });
   $('today-btn').onclick = openToday;
   $('progress-btn').onclick = openProgress;
   $('progress-back').onclick = () => history.back();
@@ -2100,7 +2129,7 @@
       if (opt().tone !== undefined) box.append(el('p', '', 'Here the app calls the note you have not been using nearly every time its chord comes round.'));
       if (opt().pitch) box.append(el('p', '', 'Here the pitch is ' + noteName(opt().pitch) + '.'));
       if (e.demo) box.append(el('p', 'cap', e.cap || 'Example in C△7:'), demo(e.demo));
-      if (!cur.tune) box.append(el('h3', '', 'Passing'), el('p', '', 'A pass is ' + passOf(e) + ' of ' + maxOf(e) + (marks(e) ? ' marks' : e.pitch ? '' : ' bars') + ', stepped or in real time' + (e.walk ? ', in any one of the four rounds' : '') + '. One pass does the exercise for today. Whether it worked is decided on the tune, not here.'));
+      if (!cur.tune) box.append(el('h3', '', 'Passing'), el('p', '', 'A pass is ' + passOf(e) + ' of ' + maxOf(e) + (marks(e) ? ' marks' : e.pitch ? '' : ' bars') + ', in Real-Time (Stepped is for study, on your instrument or on the keyboard under the bars, and never counts)' + (e.walk ? ', in any one of the four rounds' : '') + '. One pass does the exercise for today. Whether it worked is decided on the tune, not here.'));
     }
     $('info').hidden = false;
     $('info-list').scrollTop = $('info-ex').scrollTop = 0;

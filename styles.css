@@ -471,3 +471,11 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 .slot { position: relative; }
 .slot .apk { position: absolute; top: 1px; right: 3px; font-size: 9px; font-weight: 600; opacity: .75; }
 .rep-tip { color: #e0b23a; }
+/* The Stepped keyboard: flat, sharp, down and up over the seven letters. */
+#kbd { display: flex; flex-direction: column; gap: 5px; flex: none; margin-top: auto; touch-action: manipulation; user-select: none; }
+#kbd[hidden] { display: none; }
+#kbd:not([hidden]) + .actions { margin-top: 6px; }
+.kbd-row { display: flex; gap: 5px; }
+.kbd-row button { flex: 1; min-width: 0; height: 46px; padding: 0; font-size: 20px; font-weight: 600; }
+.kbd-row .mod { height: 38px; font-size: 18px; color: var(--dim); }
+.kbd-row .mod.held { background: var(--accent); border-color: var(--accent); color: #fff; }
