@@ -2011,7 +2011,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     backupDone('Saved ' + file.name + ' to your downloads.');
   }
-  $('backup-btn').onclick = () => { history.pushState({ backup: 1 }, ''); backupSay(''); renderBackup(); $('backup').hidden = false; };
+  $('backup-btn').onclick = () => { history.pushState({ backup: 1 }, ''); backupSay(''); renderBackup(); renderPrefs(); $('backup').hidden = false; };
   $('backup-share').onclick = async () => {
     const file = backupFile();
     if (!navigator.canShare || !navigator.canShare({ files: [file] })) return download(file);
