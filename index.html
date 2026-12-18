@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f141a">
+  <title>Practice Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <button id="back" hidden aria-label="Back">‹</button>
+    <h1 id="title"><img class="logo" src="icon-192.png" alt="Practice Tracker"></h1>
+    <button id="info-btn" aria-label="How it works"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.3" fill="currentColor"/></svg></button>
+    <button id="backup-btn" aria-label="Settings: backup and reset"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>
+    <button id="show-notes" hidden aria-label="The chord's notes on the fingerboard" title="Notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2h5c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <a id="sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end" aria-label="Open Android sound settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="7" r="2.4" fill="var(--panel)" stroke="currentColor" stroke-width="2"/><circle cx="15.5" cy="12" r="2.4" fill="var(--panel)" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="17" r="2.4" fill="var(--panel)" stroke="currentColor" stroke-width="2"/></svg></a>
+    <button id="input" aria-label="USB input">
+      <svg class="plug" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5v5M15 2.5v5M6.5 7.5h11v4.5a5.5 5.5 0 0 1-11 0zM12 17.5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path class="slash" d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <span id="input-label">Connect USB</span>
+      <span class="meter"><i id="level"></i></span>
+    </button>
+  </header>
+
+  <main id="home">
+    <div id="next-row">
+      <button id="next"><span id="next-what"></span><span id="next-count"></span></button>
+      <button id="today-btn" aria-label="Practice history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 2.5v4M16 2.5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <div id="tunes"></div>
+  </main>
+
+  <main id="chord" hidden>
+    <p id="why-here" hidden></p>
+    <div class="seg" data-pref="mode">
+      <button data-v="step">Stepped</button>
+      <button data-v="rt">Real-Time</button>
+    </div>
+    <div id="rt-opts">
+      <div class="seg" data-pref="backing">
+        <button data-v="click" data-icon="1" aria-label="Metronome" title="Metronome"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l4 18H5z"/><path d="M6.4 15h11.2"/><path d="M12 15l5.5-9.5"/></svg></button>
+        <button data-v="drums" data-icon="1" aria-label="Drums" title="Drums"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="11" rx="8" ry="3"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M5 3l6 6M19 3l-6 6"/></svg></button>
+      </div>
+      <div class="seg" data-pref="tempo">
+        <button data-v="80">80</button>
+        <button data-v="100">100</button>
+        <button data-v="120">120</button>
+        <button data-v="160">160</button>
+      </div>
+    </div>
+    <div id="bars"></div>
+    <p id="status"></p>
+    <div id="score" hidden>
+      <span id="score-text"></span>
+      <div class="scorebar" id="scorebar"><i id="score-fill"></i><b></b></div>
+      <div id="grids"><div id="tone-grid" hidden></div><div id="bar-grid" hidden></div></div>
+      <div id="grid-view" hidden role="group" aria-label="What the score area shows">
+        <button data-v="marks" aria-label="The marks" title="Marks"><svg viewBox="0 0 26 24" aria-hidden="true" fill="currentColor"><rect x="3" y="4" width="3.5" height="3.5" rx="0.8"/><rect x="8.5" y="4" width="3.5" height="3.5" rx="0.8"/><rect x="14" y="4" width="3.5" height="3.5" rx="0.8"/><rect x="19.5" y="4" width="3.5" height="3.5" rx="0.8"/><rect x="3" y="10" width="3.5" height="3.5" rx="0.8"/><rect x="8.5" y="10" width="3.5" height="3.5" rx="0.8"/><rect x="14" y="10" width="3.5" height="3.5" rx="0.8"/><rect x="19.5" y="10" width="3.5" height="3.5" rx="0.8"/><rect x="3" y="16" width="3.5" height="3.5" rx="0.8"/><rect x="8.5" y="16" width="3.5" height="3.5" rx="0.8"/><rect x="14" y="16" width="3.5" height="3.5" rx="0.8"/><rect x="19.5" y="16" width="3.5" height="3.5" rx="0.8"/></svg></button>
+        <button data-v="bars" aria-label="The sixteen bars" title="Bars"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="8.5" height="7.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="3.5" width="8.5" height="7.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="2.5" y="13" width="8.5" height="7.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8.5" height="7.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="go">Start</button>
+      <button id="restart" hidden>Restart</button>
+      <button id="report-btn" hidden aria-label="Open the last Walking report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M12 3v18M17 3v18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4 3.5h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="7" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="14.5" y="13" width="5" height="5" rx="1.2" fill="currentColor" opacity="0.55"/></svg></button>
+      <button id="undo" hidden aria-label="Delete the last note">⌫</button>
+    </div>
+  </main>
+
+  <div id="report" hidden>
+    <div class="picker-head">
+      <h2>Report</h2>
+      <button id="report-close" aria-label="Close">✕</button>
+    </div>
+    <div id="report-list"></div>
+  </div>
+
+  <div id="today" hidden>
+    <div class="picker-head">
+      <h2>Practice</h2>
+      <button id="today-close" aria-label="Close">✕</button>
+    </div>
+    <div id="today-list"></div>
+  </div>
+
+  <div id="fb" hidden>
+    <div class="picker-head">
+      <h2 id="fb-title"></h2>
+      <button id="fb-close" aria-label="Close">✕</button>
+    </div>
+    <div id="fb-body" class="info-body"></div>
+  </div>
+  <div id="info" hidden>
+    <div class="picker-head">
+      <h2 id="info-title">What it all means</h2>
+      <button id="info-close" aria-label="Close">✕</button>
+    </div>
+    <div id="info-list" class="info-body">
+      <h3>Tunes first</h3>
+      <p>The home page is a short list of tunes. You play a tune, the app listens to every note, and from how you played it picks a few exercises. You do those, play the tune again, and the app tells you whether the thing it picked has changed.</p>
+      <p><b>Playing a tune</b> is Walking, four times round: a chord tone on beat 1, anything on beat 2, a chord tone on beat 3, and on beat 4 a half step into whichever chord tone you land on next. Nothing is passed or failed. Your first session on a tune is the baseline.</p>
+      <h3>The report</h3>
+      <p>After each session: <b>what went well</b> (counts from that session, such as how often beat 1 was a chord tone, or which pitches were in tune nearly every time), the session against your last seven on the same tune at the same tempo, the tune&rsquo;s exercises with their numbers, what cost you bars, and each chord&rsquo;s notes session by session.</p>
+      <h3>Exercises</h3>
+      <p>An exercise is one thing the app saw on that tune, and a drill on the chord it happened on, or on the ii&ndash;V, V&ndash;I or ii&ndash;V&ndash;I that chord sits in. A tune has at most three open at once.</p>
+      <p><b>A chord tone you never use</b> (say the 3 of D7): Called tones, where the app calls that note nearly every time. <b>The root on beat 1 nearly every time:</b> Walking, where beat 1 may not be the root. <b>The same two notes on beats 1 and 3 every bar:</b> Targets on 1 and 3. <b>Beat 1 or 3 off the chord:</b> Called tones, or Targets on 1 and 3. <b>The half step on beat 4 missing, or always from the same side:</b> Approach notes. <b>A pitch that is out of tune:</b> In tune, which has you leave that note and find it again.</p>
+      <p>Each exercise shows its number when it was found, its number the last time you played the tune, and its goal. One pass does it for today. It leaves the list only when its number has been at the goal in three sessions on the tune running. An exercise is followed at the tempo it was found at.</p>
+      <h3>New tunes</h3>
+      <p>Two tunes are open to start with. A tune is settled when you have played it three times and it has no exercise open, and then the next one opens: another key of the blues or Autumn Leaves, and in the end Giant Steps.</p>
+      <h3>The day</h3>
+      <p>The button at the top is the next thing to do: play a tune, then each of its exercises, then the tune again. The calendar beside it lists each day with its minutes, the tunes played and the exercises passed.</p>
+      <h3>Out of tune</h3>
+      <p>A played note is the half step nearest to its pitch, so up to 50 cents either way is the right note. From 50 to 75 cents away from a note the beat wants, it still counts as that note, but its box is orange and it scores half. The report counts a note as in tune when it is within 20 cents. Intonation is read from the first fifth of a second of each note, so one note says little; the report goes by many.</p>
+      <h3>The buttons</h3>
+      <div class="info-row"><div class="info-pic"><span class="info-btnpic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="7" r="2.4" fill="var(--panel)" stroke="currentColor" stroke-width="2"/><circle cx="15.5" cy="12" r="2.4" fill="var(--panel)" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="17" r="2.4" fill="var(--panel)" stroke="currentColor" stroke-width="2"/></svg></span></div><p><b>Sound settings.</b> Opens Android's sound settings, where you can choose whether the sound plays on the phone or through USB.</p></div>
+      <div class="info-row"><div class="info-pic"><span class="info-btnpic inpic"><svg class="plug" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5v5M15 2.5v5M6.5 7.5h11v4.5a5.5 5.5 0 0 1-11 0zM12 17.5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path class="slash" d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="meter"><i style="height:60%"></i></span></span></div><p><b>USB input.</b> Grey: not connected. Green: connected, with the level of your bass in the bar beside it. Orange with a line through it: no USB input was found, or it was unplugged. Tap it to connect.</p></div>
+    </div>
+
+    <div id="info-ex" class="info-body" hidden></div>
+  </div>
+
+  <div id="backup" hidden>
+    <div class="picker-head">
+      <h2>Settings <small id="build"></small></h2>
+      <button id="backup-close" aria-label="Close">✕</button>
+    </div>
+    <div id="backup-list">
+      <h3>Backup</h3>
+      <p>Your sessions, exercises and settings are kept only in this browser on this device. Export them to a file now and then, and keep the file somewhere else, such as Google Drive or an email to yourself.</p>
+      <p id="backup-last"></p>
+      <button id="backup-share">Export</button>
+      <p>Opens the share sheet so you can send the backup file to Drive, email or another app.</p>
+      <button id="backup-save">Export to downloads</button>
+      <p>Saves the backup file in this device's downloads folder.</p>
+      <button id="backup-import">Import</button>
+      <p>Pick a backup file. It replaces everything on this device, so export first if you want to keep what is here.</p>
+      <input type="file" id="backup-pick" accept=".txt,.json,text/plain,application/json" hidden>
+      <p id="backup-msg"></p>
+      <h3>Start fresh</h3>
+      <button id="reset">Clear my progress</button>
+      <p>Erases every session, exercise and practice day on this device. Your settings stay. It asks you to confirm first, and it cannot be undone, so export a backup before if you might want it back.</p>
+    </div>
+  </div>
+
+  <p id="toast" hidden></p>
+
+  <script src="listen.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
