@@ -507,7 +507,9 @@
   function renderHome() {
     const box = $('tunes'), nb = $('next'), step = nextStep(), mins = minsNum(), over = mins >= target() && going !== today(), nx = over ? null : step, dd = $('day-done');
     nb.classList.toggle('done', !nx);
-    $('next-what').textContent = nx ? nx.what : 'Done for today';
+    $('next-what').textContent = '';
+    if (nx) $('next-what').append(el('span', 'next-tag', 'Next'), nx.what); else $('next-what').textContent = 'Done for today';
+    nb.setAttribute('aria-label', nx ? 'Next: ' + nx.what + '. ' + nx.sub : 'Done for today. Open the practice history');
     $('today-min').textContent = minsToday(); // today's minutes, on the button that opens the days
     $('today-btn').setAttribute('aria-label', 'Practice history. ' + minsToday() + ' today');
     $('next-count').textContent = nx ? nx.sub + ' · ' + mins + ' of ' + target() + ' min' : mins + ' of ' + target() + ' min' + (step ? '. That is the day\u2019s target.' : '. Everything on today\u2019s list is done.');
