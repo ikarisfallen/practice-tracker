@@ -87,7 +87,7 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or off */ } };
   const progress = load('tracker-progress', {}); // { 'called:p25-maj-10': { s: 16, 80: 12 } } = best score per stage, for an exercise on a chord or progression
-  const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80' }, load('tracker-prefs', {}));
+  const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80', target: '60' }, load('tracker-prefs', {}));
   // The exercise is set by the page: Walking on a tune, and on a chord or progression whatever the exercise that led there asks for.
   const exercise = () => EXERCISES.find((e) => e.id === (cur && cur.exId)) || EXERCISES.find((e) => e.id === 'walk');
   const opt = () => (cur && cur.opt) || {}; // what the exercise that led to this page changes about it (see drillFor)
@@ -151,7 +151,7 @@
   // (see closeSession). 'tracker-work': the exercises each tune has been given, by tune: { 'pt-al-10': [exercise] }.
   const sessions = load('tracker-sessions', []), work = load('tracker-work', {});
   const sessionsOf = (key) => sessions.filter((x) => x.key === key);
-  const openWork = (key) => (work[key] || []).filter((w) => !w.won);
+  const openWork = (key) => (work[key] || []).filter((w) => !w.won && !w.parked); // (parked: set aside for now, see stuck)
   const settled = (key) => sessionsOf(key).length >= 3 && !openWork(key).length;
   function openTunes() {
     const out = [];
@@ -285,7 +285,7 @@
   // Where an exercise is played, in words: 'Called tones on B♭ major ii–V'.
   function drillName(w) {
     const d = w.drill, ex = EXERCISES.find((e) => e.id === d.ex);
-    return ex.label + (d.opt.noRoot ? ', no root on beat 1,' : '') + ' on ' + (d.prog ? keyLabel(d.prog.k, d.prog.minor) + ' ' + pname(d.prog.kind, d.prog.minor) : chordOf(d.chord.root, TYPES[d.chord.t], d.chord.sharp).name);
+    return ex.label + (d.opt.noRoot ? ', no root on beat 1,' : '') + ' on ' + (d.prog ? keyLabel(d.prog.k, d.prog.minor) + ' ' + pname(d.prog.kind, d.prog.minor) : chordOf(d.chord.root, TYPES[d.chord.t], d.chord.sharp).name) + (w.at ? ', at ' + w.at : '');
   }
   const pct = (v) => Math.round(v * 100) + '%';
   // An exercise's number in one session, or null when the session has too little of it to say.
@@ -295,6 +295,34 @@
   const streakOf = (w) => { const h = histOf(w), g = RULES[w.kind].goal; let n = 0; while (n < h.length && h[h.length - 1 - n] >= g) n++; return Math.min(3, n); };
   // After a session on a tune: close the exercises whose number has held for three sessions, and give new ones for
   // the weakest things in this session, up to OPEN_MAX open at once and no two on the same chord at a time.
+  // An exercise that is being done but is not showing on the tune. Looked at each time it has been passed on four
+  // more days (STUCK_DAYS) with the tune played since. Moved a quarter of the way to its goal or more: it stays as it
+  // is. Otherwise it is brought closer to the tune, one step each time: onto the ii–V–I the chord sits in, then at the
+  // tune's own tempo. With no step left it is set aside (parked), so that it holds up neither the next weakness nor
+  // the next tune; it comes back once, later (see review).
+  const STUCK_DAYS = 4;
+  function stuck(w, s) {
+    const h = histOf(w), mark = w.mark || 0;
+    if (w.days.length - mark < STUCK_DAYS || !h.length) return;
+    const v = h[h.length - 1], g = RULES[w.kind].goal, ref = w.ref === undefined ? w.base : w.ref;
+    w.mark = w.days.length;
+    if (v >= g) return;
+    if (v - ref >= Math.max(0.05, 0.25 * (g - w.base))) { w.ref = v; return; }
+    const tc = tuneChords(w.key), ch = w.c ? chordsOf(tc).find((c) => c.name === w.c) : null, d = w.drill;
+    const three = ch && w.kind !== 'in' && !(d.prog && d.prog.kind === 251) ? progFor(tc, ch, 'three') : null;
+    if (three && three.kind === 251) { w.drill = { ex: d.ex, prog: three, opt: d.opt }; w.note = 'No change on the tune after ' + STUCK_DAYS + ' days of this, so it is now on the whole ii–V–I.'; }
+    else if (w.stage !== 's' && !w.at) { w.at = w.stage; w.note = 'No change on the tune yet, so it now counts only at ' + w.stage + ', the tempo you play the tune at.'; }
+    else { w.parked = s.t; w.note = ''; }
+  }
+  // An exercise that will not pass: failed on three days with no pass between. It is made easier once: the chord alone
+  // in place of the progression. After that the advice is to play it Stepped.
+  function tooHard(w) {
+    if ((w.fails || []).length < 3) return;
+    const ch = w.c ? chordsOf(tuneChords(w.key)).find((c) => c.name === w.c) : null;
+    w.fails = [];
+    if (w.drill.prog && ch) { w.drill = { ex: w.drill.ex, chord: { root: ch.root, t: TYPES.indexOf(ch.type), sharp: ch.sharp }, opt: w.drill.opt }; w.at = null; w.note = 'It was not passing, so it is now on ' + ch.name + ' alone.'; }
+    else w.note = 'Still not passing. Play it Stepped until it does: no tempo, one note at a time.';
+  }
   function review(s) {
     const tc = tuneChords(s.key), list = work[s.key] = work[s.key] || [], out = { won: [], fresh: [] };
     list.forEach((w) => { if (!w.won && w.stage === s.stage && streakOf(w) === 3) { w.won = s.t; out.won.push(w); } });
@@ -303,13 +331,17 @@
       Object.keys(F).forEach((id) => { if (id.startsWith('in:')) delete F[id]; });
       Object.keys(pool).forEach((id) => { if (id.startsWith('in:')) F[id] = pool[id]; });
       weaknesses(F).forEach((p) => {
-        const open = list.filter((w) => !w.won);
+        const open = list.filter((w) => !w.won && !w.parked);
         if (open.length >= OPEN_MAX || list.some((w) => w.id === p.id && (!w.won || w.won === s.t))) return;
         if (open.some((w) => (p.c ? w.c === p.c : w.kind === 'in'))) return;
         const w = { id: p.id, kind: p.kind, c: p.c, k: p.k, m: p.m, key: s.key, stage: s.stage, t: s.t, base: p.v, a: p.a, n: p.n, x: p.x, drill: drillFor(tc, p), days: [] };
         list.push(w); out.fresh.push(w);
       });
     }
+    list.forEach((w) => { if (!w.won && !w.parked && w.stage === s.stage) stuck(w, s); });
+    // One that was set aside comes back, once, when there is room for it and it has rested two weeks.
+    const back = list.find((w) => w.parked && !w.back && s.t - w.parked > 14 * 864e5);
+    if (back && list.filter((w) => !w.won && !w.parked).length < OPEN_MAX) { back.parked = 0; back.back = true; back.mark = back.days.length; back.note = 'Back after a rest.'; }
     save('tracker-work', work);
     return out;
   }
@@ -406,9 +438,23 @@
     if (d.prog) openProg(d.prog.k, d.prog.minor, d.prog.kind, extra); else openChord(d.chord.root, TYPES[d.chord.t], d.chord.sharp, extra);
   }
   // The day, tune by tune: play it, do its exercises, play it again. Returns the next of those, or null when all is done.
+  // The day. One tune at a time: play it, do its exercises (the one furthest from its goal first; one that was at its
+  // goal last time is left to the tune), play it again. Then the next tune, the one played longest ago, and so on
+  // until the day's minutes (prefs.target) are up. Nothing is locked after that: Keep going carries on down the list.
+  const target = () => +prefs.target || 60;
+  const minsNum = () => Math.round((time[today()] || 0) / 60);
+  let going = null; // the day Keep going was tapped on
+  const lastValue = (w) => { const h = histOf(w); return h.length ? h[h.length - 1] : w.base; };
+  const gapOf = (w) => { const g = RULES[w.kind].goal; return (g - lastValue(w)) / g; };
+  const dueWork = (key) => openWork(key).filter((w) => !streakOf(w)).sort((x, y) => gapOf(y) - gapOf(x) || (x.last || 0) - (y.last || 0));
+  // The open tunes in the order they come up: the ones begun today first, as they were begun, then the one played longest ago.
+  function dayOrder(tomorrow) {
+    const first = (o) => { const x = tomorrow ? null : sessionsOf(o.key).find((y) => y.d === today()); return x ? x.t : null; }, last = (o) => { const m = sessionsOf(o.key); return m.length ? m[m.length - 1].t : 0; };
+    return openTunes().filter((o) => !settled(o.key)).map((o, i) => ({ o, i, f: first(o), l: last(o) })).sort((a, b) => (a.f === null) - (b.f === null) || (a.f !== null ? a.f - b.f : a.l - b.l || a.i - b.i)).map((x) => x.o);
+  }
   function nextStep() {
-    for (const o of openTunes().filter((x) => !settled(x.key))) {
-      const mine = sessionsOf(o.key), todays = mine.filter((x) => x.d === today()), ws = openWork(o.key), name = tname(o.t, o.k);
+    for (const o of dayOrder()) {
+      const mine = sessionsOf(o.key), todays = mine.filter((x) => x.d === today()), ws = dueWork(o.key), name = tname(o.t, o.k);
       if (!todays.length) return { what: 'Play ' + name, sub: mine.length ? 'Four times round, to see where you are today.' : 'Your first session is the baseline. Just play.', go: () => playTune(o) };
       const w = ws.find((x) => !x.days.includes(today()));
       if (w) return { what: wText(w)[0], sub: drillName(w) + ' · for ' + name, go: () => openDrill(w) };
@@ -416,7 +462,33 @@
     }
     return null;
   }
-  // A small line of a tune's last sessions (bars right), for its card.
+  // With the list finished and time to spare: the exercise furthest from its goal once more, or else a tune.
+  function extraStep() {
+    const ws = [];
+    dayOrder().forEach((o) => dueWork(o.key).forEach((w) => ws.push(w)));
+    ws.sort((x, y) => gapOf(y) - gapOf(x));
+    if (ws.length) return { what: wText(ws[0])[0] + ' once more', go: () => openDrill(ws[0]) };
+    const o = dayOrder(true)[0] || openTunes()[0];
+    return o ? { what: 'Play ' + tname(o.t, o.k), go: () => playTune(o) } : null;
+  }
+  // What the day did, for Done for today: exercises closed, and each exercise's number on the tune against what it was before today.
+  function movedToday() {
+    const out = [];
+    Object.keys(work).forEach((key) => work[key].forEach((w) => {
+      const ss = sessions.filter((x) => x.key === w.key && x.stage === w.stage && x.t > w.t && x.ev), now = ss.filter((x) => x.d === today()), before = ss.filter((x) => x.d !== today()).map((x) => valueAt(w, x)).filter((v) => v !== null);
+      if (w.won && sessions.some((x) => x.t === w.won && x.d === today())) { out.push(['good', '✓ ' + wText(w)[0] + ': held for three sessions. Closed.']); return; }
+      if (w.won || !now.length) return;
+      const v = valueAt(w, now[now.length - 1]), was = before.length ? before[before.length - 1] : w.base;
+      if (v !== null && Math.abs(v - was) >= 0.05) out.push([v > was ? 'good' : 'down', wText(w)[0] + ': ' + pct(was) + ' → ' + pct(v) + ' on the tune.']);
+    }));
+    return out.slice(0, 4);
+  }
+  function tomorrowLine() {
+    const o = dayOrder(true)[0];
+    if (!o) return 'Tomorrow: nothing is open. Play any tune you like.';
+    const w = dueWork(o.key)[0];
+    return 'Tomorrow: ' + tname(o.t, o.k) + (sessionsOf(o.key).length ? '' : ', for the first time') + (w ? ', then ' + wText(w)[0] : '') + '.';
+  }
   function spark(v) {
     const W = 84, H = 30, lo = Math.min(...v), hi = Math.max(...v), span = Math.max(10, hi - lo), X = (i) => Math.round((4 + (W - 8) * i / (v.length - 1)) * 10) / 10, Y = (x) => Math.round((H - 5 - (H - 10) * (x - lo) / span) * 10) / 10;
     return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline points="' + v.map((x, i) => X(i) + ',' + Y(x)).join(' ') + '" fill="none" stroke="#6ea0ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="' + X(v.length - 1) + '" cy="' + Y(v[v.length - 1]) + '" r="3" fill="#fff"/></svg>';
@@ -428,15 +500,29 @@
     if (did) top.append(el('i', 'work-done', '✓ today'));
     b.append(top, el('span', 'work-where', drillName(w)));
     b.append(el('span', 'work-val', pct(w.base) + ' when found' + (h.length ? ' → ' + pct(h[h.length - 1]) + ' last time' : '') + ' · goal ' + pct(g) + (streakOf(w) ? ' · held ' + streakOf(w) + ' of 3 sessions' : '')));
+    if (w.note) b.append(el('span', 'work-note', w.note));
     b.onclick = () => { if (ret) $('report').hidden = true; openDrill(w, ret); };
     return b;
   }
   function renderHome() {
-    const box = $('tunes'), nx = nextStep(), nb = $('next');
+    const box = $('tunes'), nb = $('next'), step = nextStep(), mins = minsNum(), over = mins >= target() && going !== today(), nx = over ? null : step, dd = $('day-done');
     nb.classList.toggle('done', !nx);
     $('next-what').textContent = nx ? nx.what : 'Done for today';
-    $('next-count').textContent = nx ? nx.sub : minsToday() + ' today. Go play some music.';
-    nb.onclick = nx ? nx.go : () => toast('Every open tune has been played today, and its exercises done. The rest will be here tomorrow.');
+    $('today-min').textContent = minsToday(); // today's minutes, on the button that opens the days
+    $('today-btn').setAttribute('aria-label', 'Practice history. ' + minsToday() + ' today');
+    $('next-count').textContent = nx ? nx.sub + ' · ' + mins + ' of ' + target() + ' min' : mins + ' of ' + target() + ' min' + (step ? '. That is the day\u2019s target.' : '. Everything on today\u2019s list is done.');
+    nb.onclick = nx ? nx.go : openToday;
+    // Done for today: what moved, what tomorrow starts with, and a way to carry on.
+    dd.hidden = !!nx; dd.textContent = '';
+    if (!nx) {
+      const did = sessions.filter((x) => x.d === today()).length, drills = [];
+      Object.keys(work).forEach((key) => work[key].forEach((w) => { if (w.days.includes(today())) drills.push(w); }));
+      dd.append(el('p', '', did + (did === 1 ? ' tune session' : ' tune sessions') + ' and ' + drills.length + (drills.length === 1 ? ' exercise' : ' exercises') + ' today.'));
+      movedToday().forEach((m) => dd.append(el('p', m[0], m[1])));
+      dd.append(el('p', '', tomorrowLine()));
+      const more = step || extraStep();
+      if (more) { const b = el('button', '', 'Keep going: ' + more.what); b.onclick = () => { going = today(); more.go(); }; dd.append(b); }
+    }
     box.textContent = '';
     const open = openTunes();
     open.forEach((o) => {
@@ -449,6 +535,7 @@
       if (!mine.length) sec.append(el('p', 'tune-note', 'Play it once. That session is your baseline, and its exercises come from how you played.'));
       else if (!ws.length) sec.append(el('p', 'tune-note', settled(o.key) ? 'Nothing open on this tune. Play it whenever you like.' : 'No exercise open. Keep playing it: three sessions settle a tune.'));
       ws.forEach((w) => sec.append(workRow(w)));
+      (work[o.key] || []).filter((w) => w.parked && !w.won).forEach((w) => sec.append(el('p', 'tune-note', 'Set aside for now: ' + wText(w)[0] + '. ' + pct(w.base) + ' when found, ' + pct(lastValue(w)) + ' last time. It comes back later.')));
       (work[o.key] || []).filter((w) => w.won).slice(-2).forEach((w) => sec.append(el('p', 'tune-won', '✓ ' + wText(w)[0] + ': held for three sessions.')));
       box.append(sec);
     });
@@ -626,7 +713,7 @@
     box.append(row('Beat 1 on a chord tone', m.b1, per((x) => x.b1)), row('Beat 3 on a chord tone', m.b3, per((x) => x.b3)), row('Half step into ' + (one ? 'it' : 'them'), m.ap, per((x) => x.ap)));
     if (one) {
       const from = openTunes().filter((o) => chordsOf(tuneChords(o.key)).some((c) => c.key === ch.key)), ws = [];
-      Object.keys(work).forEach((key) => work[key].forEach((w) => { if (!w.won && w.c && chordsOf(tuneChords(key)).some((c) => c.name === w.c && c.key === ch.key)) ws.push(w); }));
+      Object.keys(work).forEach((key) => work[key].forEach((w) => { if (!w.won && !w.parked && w.c && chordsOf(tuneChords(key)).some((c) => c.name === w.c && c.key === ch.key)) ws.push(w); }));
       box.append(el('h3', 'day-head', 'Where it comes from'), el('p', 'rep-line', from.length ? from.map((o) => tname(o.t, o.k)).join(', ') + '.' : 'A tune that is not open now.'));
       ws.forEach((w) => { const tu = tuneOf(w.key); box.append(el('p', 'rep-line', 'Exercise open on ' + tname(tu.t, tu.k) + ': ' + wText(w)[0] + '.')); });
       return;
@@ -1662,7 +1749,7 @@
       chart('Notes used', all.map((x) => x.used), (x) => String(x));
     }
     // The tune's exercises.
-    const mine = work[s.key] || [], won = mine.filter((w) => s.won && s.won.includes(w.id) && w.won === s.t), open = mine.filter((w) => !w.won), isNew = (w) => w.t === s.t;
+    const mine = work[s.key] || [], won = mine.filter((w) => s.won && s.won.includes(w.id) && w.won === s.t), open = mine.filter((w) => !w.won && !w.parked), isNew = (w) => w.t === s.t;
     list.append(el('h3', 'day-head', 'Your exercises'));
     if (!won.length && !open.length) list.append(el('p', 'pick-note', s.bars < tc.prog.length * 2 ? 'Exercises are chosen from a session of two rounds or more.' : 'Nothing in this session called for one. Keep playing the tune, or take it faster.'));
     else list.append(el('p', 'pick-note', 'Each one comes from how you played this tune, and stays until its number has reached its goal in three sessions running. Tap one to play it.'));
@@ -1727,8 +1814,9 @@
     let more = '';
     if (r.good >= pass) {
       noteIt();
-      if (w) { const tu = tuneOf(w.key); if (!w.days.includes(today())) w.days.push(today()); w.last = Date.now(); save('tracker-work', work); more = ' Done for today. Play ' + tname(tu.t, tu.k) + ' again to see whether it shows.'; }
-    }
+      if (w && w.at && r.stage !== w.at) more = ' It counts at ' + w.at + ': set the tempo to ' + w.at + ' and play it once more.';
+      else if (w) { const tu = tuneOf(w.key); if (!w.days.includes(today())) w.days.push(today()); w.last = Date.now(); w.fails = []; save('tracker-work', work); more = ' Done for today. Play ' + tname(tu.t, tu.k) + ' again to see whether it shows.'; }
+    } else if (w) { w.fails = w.fails || []; if (!w.fails.includes(today())) w.fails.push(today()); tooHard(w); save('tracker-work', work); }
     return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (r.good >= pass ? '. Passed ✓' + more : '. ' + pass + ' to pass.'), r.good >= pass ? '' : 'bad'];
   }
 
@@ -1975,6 +2063,7 @@
       const pref = b.parentElement.dataset.pref;
       prefs[pref] = b.dataset.v; save('tracker-prefs', prefs);
       renderPrefs();
+      if (pref === 'target') renderHome();
     };
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && run) stop(); });
