@@ -468,3 +468,6 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 #backup-list .seg { margin-bottom: 8px; }
 #backup-list .seg button { flex: 1; height: 44px; font-size: 16px; font-weight: 500; }
 #backup-list .seg button.on { font-weight: 600; }
+.slot { position: relative; }
+.slot .apk { position: absolute; top: 1px; right: 3px; font-size: 9px; font-weight: 600; opacity: .75; }
+.rep-tip { color: #e0b23a; }

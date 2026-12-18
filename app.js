@@ -37,7 +37,7 @@
     { id: 'enclose', demo: 'C2:1 G2:any F2:↑ D♯2:↓ | E2:3 C3:any F♯2:↓ A2:↑ | G2:5', label: 'Enclosures', tones: 4, first: null, noRepeat: 0, join: true, enc: true, max: 16, pass: 14,
       play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beat 2 is free: play anything. Beats 3 and 4 enclose the note that starts the next bar: one of them is just above it (a half step or a whole step), the other a half step below it, in either order, and then you land on that very note. The last bar leads back to the 1. Every landing adds a mark. Fill the grid: land on each of 1, 3, 5 and 7 twice from above-then-below and twice from below-then-above.' },
     { id: 'walk', demo: 'C2:ct A2:any G2:ct D♯2:½ | E2:ct D2:any B2:ct F♯2:½ | G2:ct', label: 'Walking', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
-      play: 'Beat 1 is a chord tone, any one. Beat 2 is free: play anything. Beat 3 is a chord tone again. Beat 4 is an approach note, a half step above or below the note you play next, and that next note, beat 1 of the following bar, is a chord tone of your choosing. So the approach note cannot be judged when you play it: it stays white until you land, and then turns green or red. A bar earns its point when all of that is right. It is four times round: after the last bar it goes straight back to the first, the bars are cleared, and each round is scored on its own (on a chord or a progression, a round that passes counts as a pass). On a tune, after the fourth round or when you press Stop, a report says what went well, compares the session with your earlier ones, and gives or follows the tune’s exercises.' },
+      play: 'Beat 1 is a chord tone, any one. Beat 2 is free: play anything. Beat 3 is a chord tone again. Beat 4 is an approach note: it leads into the note you play next, and that next note, beat 1 of the following bar, is a chord tone of your choosing. Three approaches are right: a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it (V). Until you play it, beat 4 shows an arrow. So the approach note cannot be judged when you play it: it stays white until you land, and then turns green or red. A bar earns its point when all of that is right. It is four times round: after the last bar it goes straight back to the first, the bars are cleared, and each round is scored on its own (on a chord or a progression, a round that passes counts as a pass). On a tune, after the fourth round or when you press Stop, a report says what went well, compares the session with your earlier ones, and gives or follows the tune’s exercises.' },
     { id: 'targets', demo: 'C2:1 D2:any G2:5 F2:½ | E2:3 G♭2:any B2:7 A♭2:½ | G2:5', label: 'Targets on 1 and 3', tones: 4, first: null, noRepeat: 0, join: true, beat3: true, max: 16, pass: 14,
       play: 'In each line of four bars, the bars start on the 1, the 3, the 5, then the 7. Beat 2 is free: play anything. Beat 3 is a chord tone, any one but the note the bar started on. Beat 4 is an approach note, a half step above or below the note that starts the next bar, and then you land on that very note. The last bar leads back to the 1. Every bar that gets all of that right adds a mark for its beat 3 note. Fill the grid: put each of the four notes on beat 3 four times.' },
     { id: 'arpexit', demo: 'C2:1 E2:3 G2:5 B2:7 | A2:any G2:any D2:any D♯2:½ | E2:3 G2:5 B2:7 C3:1', label: 'Arpeggio, then exit', tones: 4, first: null, noRepeat: 0, join: true, two: true, units: [0, 1, 2, 3, 3, 2, 1, 0], max: 8, pass: 7,
@@ -90,6 +90,15 @@
   const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80', target: '60' }, load('tracker-prefs', {}));
   // The exercise is set by the page: Walking on a tune, and on a chord or progression whatever the exercise that led there asks for.
   const exercise = () => EXERCISES.find((e) => e.id === (cur && cur.exId)) || EXERCISES.find((e) => e.id === 'walk');
+  // An approach note: beat 4, leading into the chord tone that starts the next bar. Three kinds are right:
+  //   h  a half step above or below it
+  //   s  a scale step: a whole step above or below it, on a note of the scale of the chord being left or of the one arrived at
+  //   d  the dominant: the note a fifth above it (or a fourth below), in any octave
+  // (A scale step that is a half step counts as a half step.) Null: none of them.
+  const SCALES = { maj7: [0, 2, 4, 5, 7, 9, 11], 7: [0, 2, 4, 5, 7, 9, 10], m7: [0, 2, 3, 5, 7, 9, 10], m7b5: [0, 1, 3, 5, 6, 8, 10], dim7: [0, 2, 3, 5, 6, 8, 9, 11] };
+  const inScale = (ch, pc) => SCALES[ch.type.id].includes((pc - ch.root + 12) % 12);
+  const apKind = (from, to, leaving, arriving) => { const d = Math.abs(to - from); return d === 1 ? 'h' : d === 2 && (inScale(leaving, from % 12) || inScale(arriving, from % 12)) ? 's' : (from - to + 120) % 12 === 7 ? 'd' : null; };
+  const AP = { h: 'half step', s: 'scale step', d: 'fifth' }, AP_MARK = { h: '½', s: 'S', d: 'V' };
   const opt = () => (cur && cur.opt) || {}; // what the exercise that led to this page changes about it (see drillFor)
   const pre = (id) => ({ tones: 'g', triad: 'g3' }[id] || id);
   const pkey = (chord) => pre(exercise().id) + ':' + chord;
@@ -125,9 +134,10 @@
   // Tunes: one chorus, in the key k (for a minor tune k is the relative major, so Autumn Leaves in G minor is k = 10).
   // A chord is [semitones above k, index into TYPES, spell the root as a sharp]. 'form' is a letter for each bar;
   // 'bars' is a word for each bar, of one chord or two: the second chord starts on beat 3.
+  // The changes are checked against the iReal Pro charts in the song-practice app (songs/<title>.musicxml).
   const TUNES = [
     { id: 'bl', name: 'Blues', title: (k) => ROOTS[k] + ' blues', chords: { a: [0, 1], b: [5, 1], c: [7, 2], d: [6, 4], e: [4, 2], f: [9, 1], g: [2, 2], h: [7, 1] }, bars: 'a b a ca b d a ef g h af gh' },
-    { id: 'al', name: 'Autumn Leaves', minor: true, chords: { a: [2, 2], b: [7, 1], c: [0, 0], d: [5, 0], e: [11, 3], f: [4, 1], g: [9, 2] }, form: 'abcdefgg abcdefgg efggabcd efggdfgg' },
+    { id: 'al', name: 'Autumn Leaves', minor: true, chords: { a: [2, 2], b: [7, 1], c: [0, 0], d: [5, 0], e: [11, 3], f: [4, 1], g: [9, 2], h: [2, 1], i: [7, 2], j: [0, 1] }, bars: 'a b c d e f g g a b c d e f g g e f g g a b c d e f gh ij e f g g' }, // (bars 27 and 28: Gm7 C7, Fm7 B♭7)
     { id: 'gs', name: 'Giant Steps', chords: { a: [0, 0], b: [3, 1], c: [8, 0], d: [11, 1], e: [4, 0], f: [10, 2], g: [7, 1, 1], h: [6, 2], i: [2, 2, 1] }, bars: 'ab cd e fb cd eg a hd e fb c ig a hd e ig' },
   ];
   // The order tunes open in: [tune, key]. The first two are there from the start. Another opens each time one of the
@@ -178,6 +188,7 @@
   //   deg:Cm7:1         of the chord tones on beats 1 and 3 of Cm7, how many were its 3rd (0 root, 1 third, 2 fifth, 3 seventh)
   //   nr1:Cm7           of the chord tones on beat 1 of Cm7, how many were not the root
   //   ord:Cm7           of the bars on Cm7, how many did not use the commonest pair of notes on beats 1 and 3 (top: that pair)
+  //   mix:h, mix:s, mix:d   of the approach notes that were right, how many were half steps, scale steps, fifths
   //   bal:Cm7           of the half steps into Cm7, how many came from the side used less (lo: from below, hi: from above)
   //   in:43             of the times that pitch was played (43 = G2), how many were within 20 cents (lean: the middle one's cents)
   function facets(tc, list) {
@@ -201,9 +212,11 @@
           const j = at[pos + 2], k3 = j === undefined ? -1 : ch.pcs.indexOf(ev[j + 1] % 12);
           if (!tc.half[bi >> 2] && k3 >= 0 && (ev[j + 3] === 1 || ev[j + 3] === 2)) { const o = R('ord:' + ch.name, { p: {} }); o.p['' + k + k3] = (o.p['' + k + k3] || 0) + 1; }
         } else if (slot === 3 && st !== 3) {
-          const into = chordOnT(tc, (bi + 1) % N), j = at[pos + 1];
-          hit('ap', ok); hit('ap>' + into.name, ok);
-          if (ok && j !== undefined && ev[j + 3] !== 4) { const b = R('bal:' + into.name, { lo: 0, hi: 0 }); if (midi < ev[j + 1]) b.lo++; else b.hi++; }
+          const into = chordOnT(tc, (bi + 1) % N), j = at[pos + 1], landed = j !== undefined && (ev[j + 3] === 1 || ev[j + 3] === 2);
+          const kind = landed ? apKind(midi, ev[j + 1], ch, into) : null, right = landed ? kind !== null : ok; // (judged again from the notes, so sessions from before scale steps and fifths counted go by the same rule)
+          hit('ap', right); hit('ap>' + into.name, right);
+          if (kind) R('mix:', { h: 0, s: 0, d: 0 })[kind]++;
+          if (kind === 'h') { const b = R('bal:' + into.name, { lo: 0, hi: 0 }); if (midi < ev[j + 1]) b.lo++; else b.hi++; }
         }
       }
     });
@@ -211,6 +224,7 @@
     Object.keys(raw).forEach((id) => {
       const r = raw[id], kind = id.slice(0, id.indexOf(':'));
       if (kind === 'deg') { const n = r.k.reduce((x, y) => x + y, 0); r.k.forEach((a, k) => { F[id + ':' + k] = { a, n, v: a / n }; }); }
+      else if (kind === 'mix') { const n = r.h + r.s + r.d; ['h', 's', 'd'].forEach((k) => { F['mix:' + k] = { a: r[k], n, v: r[k] / n }; }); }
       else if (kind === 'bal') { const n = r.lo + r.hi, a = Math.min(r.lo, r.hi); F[id] = { a, n, v: a / n, x: r.lo >= r.hi ? 'below' : 'above' }; }
       else if (kind === 'ord') { const keys = Object.keys(r.p), n = keys.reduce((x, k) => x + r.p[k], 0), top = keys.sort((x, y) => r.p[y] - r.p[x])[0]; F[id] = { a: n - r.p[top], n, v: 1 - r.p[top] / n, x: top }; }
       else { const c = r.c.slice().sort((x, y) => x - y), a = c.filter((x) => Math.abs(x) <= 20).length; F[id] = { a, n: c.length, v: a / c.length, x: c[c.length >> 1] }; }
@@ -224,13 +238,16 @@
     b1: { min: 4, bad: 0.7, goal: 0.85, sev: 0.9 }, b3: { min: 4, bad: 0.7, goal: 0.85, sev: 0.85 }, ap: { min: 4, bad: 0.6, goal: 0.8, sev: 0.8 },
     deg: { min: 8, bad: 0.06, goal: 0.12, sev: 0.6 }, nr1: { min: 6, bad: 0.25, goal: 0.4, sev: 0.55 }, in: { min: 8, bad: 0.5, goal: 0.7, sev: 0.5 },
     ord: { min: 6, bad: 0.41, goal: 0.55, sev: 0.45 }, bal: { min: 6, bad: 0.12, goal: 0.25, sev: 0.4 },
+    mix: { min: 16, bad: 0.15, goal: 0.25, sev: 0.75 }, // a kind of approach hardly used (the fifth is the rarest in any line: see MIX_D)
   };
+  const MIX_D = { bad: 0.05, goal: 0.1 }; // the fifth: under 5% of approaches is too few, 10% is enough
+  const goalOf = (w) => (w.id === 'mix:d' ? MIX_D.goal : RULES[w.kind].goal);
   const OPEN_MAX = 3; // exercises open on a tune at once
   const partsOf = (id) => { const p = id.split(/[:>]/); return { id, kind: p[0], c: p[0] === 'in' ? null : p[1], k: p[0] === 'deg' ? +p[2] : null, m: p[0] === 'in' ? +p[1] : null }; };
   function weaknesses(F) {
     return Object.keys(F).map((id) => Object.assign(partsOf(id), F[id])).filter((p) => {
       const r = RULES[p.kind];
-      return r && (p.c || p.m !== null) && p.n >= r.min && p.v < r.bad;
+      return r && (p.c || p.m !== null) && p.n >= r.min && p.v < (p.id === 'mix:d' ? MIX_D.bad : r.bad);
     }).map((p) => { const r = RULES[p.kind]; p.sev = r.sev + (p.kind === 'deg' && (p.k === 1 || p.k === 3) ? 0.1 : 0) + 0.2 * (r.bad - p.v) / r.bad; return p; }).sort((x, y) => y.sev - x.sev);
   }
   // The ii-V, V-I or ii-V-I of this tune that a chord sits in, if it sits in one: the exercise is then played on that,
@@ -262,6 +279,12 @@
       const bars = (c) => tc.prog.filter((x) => x.key === c.key).length, has = chordsOf(tc).filter((c) => c.pcs.includes(p.m % 12)).sort((x, y) => bars(y) - bars(x));
       return { ex: 'intone', chord: spot(has[0] || tc.prog[0]), opt: { pitch: p.m } };
     }
+    if (p.kind === 'mix') { // Walking on a ii–V–I of the tune (or what it has), where beat 4 has to be that kind
+      const k = p.id.slice(4);
+      let pr = null;
+      chordsOf(tc).forEach((c) => { const f = progFor(tc, c, 'three'); if (f && (!pr || (f.kind === 251 && pr.kind !== 251))) pr = f; });
+      return pr ? { ex: 'walk', prog: pr, opt: { ap: k } } : { ex: 'walk', chord: spot(tc.prog[0]), opt: { ap: k } };
+    }
     const ch = chordsOf(tc).find((c) => c.name === p.c);
     const ex = { b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach' }[p.kind];
     const pr = progFor(tc, ch, p.kind === 'ap' || p.kind === 'bal' ? 'into' : p.kind === 'nr1' ? 'three' : 'any');
@@ -271,10 +294,14 @@
   // An exercise in words: [what to do, what was seen, what its number counts].
   function wText(w) {
     const tc = tuneChords(w.key), ch = w.c ? chordsOf(tc).find((c) => c.name === w.c) : null, of = w.a + ' of ' + w.n;
+    if (w.kind === 'mix') {
+      const k = w.id.slice(4), F = facets(tc, sessions.filter((x) => x.t === w.t)), sh = (x) => (F['mix:' + x] ? pct(F['mix:' + x].v) : '0%');
+      return [{ h: 'More half steps on beat 4', s: 'More scale steps on beat 4', d: 'More fifths on beat 4' }[k], 'Of ' + w.n + ' approach notes, ' + w.a + (w.a === 1 ? ' was a ' : ' were ') + AP[k] + (w.a === 1 ? '' : 's') + ' (' + sh('h') + ' half steps, ' + sh('s') + ' scale steps, ' + sh('d') + ' fifths).', 'of approaches a ' + AP[k]];
+    }
     switch (w.kind) {
       case 'b1': return ['Chord tone on beat 1 of ' + w.c, 'Beat 1 on ' + w.c + ' was a chord tone ' + of + ' times.', 'of beat 1s on a chord tone'];
       case 'b3': return ['Chord tone on beat 3 of ' + w.c, 'Beat 3 on ' + w.c + ' was a chord tone ' + of + ' times.', 'of beat 3s on a chord tone'];
-      case 'ap': return ['Half step into ' + w.c, 'Beat 4 led by a half step into ' + w.c + ' ' + of + ' times.', 'of beat 4s a half step away'];
+      case 'ap': return ['Lead into ' + w.c, 'Beat 4 led into ' + w.c + ' ' + of + ' times.', 'of beat 4s leading in'];
       case 'deg': return ['Use the ' + ch.degs[w.k] + ' of ' + w.c + ' (' + ch.names[w.k] + ')', 'Of the ' + w.n + ' chord tones on beats 1 and 3 of ' + w.c + ', ' + (w.a ? w.a + (w.a > 1 ? ' were' : ' was') : 'none was') + ' its ' + ch.degs[w.k] + '.', 'of your chord tones on ' + w.c];
       case 'nr1': return ['Start ' + w.c + ' off the root', 'Beat 1 of ' + w.c + ' was the root ' + (w.n - w.a) + ' of ' + w.n + ' times.', 'of beat 1s off the root'];
       case 'ord': return ['Vary beats 1 and 3 on ' + w.c, (w.n - w.a) + ' of ' + w.n + ' bars on ' + w.c + ' went ' + ch.degs[+w.x[0]] + ' then ' + ch.degs[+w.x[1]] + '.', 'of bars with another pair'];
@@ -285,14 +312,14 @@
   // Where an exercise is played, in words: 'Called tones on B♭ major ii–V'.
   function drillName(w) {
     const d = w.drill, ex = EXERCISES.find((e) => e.id === d.ex);
-    return ex.label + (d.opt.noRoot ? ', no root on beat 1,' : '') + ' on ' + (d.prog ? keyLabel(d.prog.k, d.prog.minor) + ' ' + pname(d.prog.kind, d.prog.minor) : chordOf(d.chord.root, TYPES[d.chord.t], d.chord.sharp).name) + (w.at ? ', at ' + w.at : '');
+    return ex.label + (d.opt.noRoot ? ', no root on beat 1,' : '') + (d.opt.ap ? ', beat 4 ' + (d.opt.ap === 'd' ? 'the fifth above' : 'a ' + AP[d.opt.ap] + ' away') + ',' : '') + ' on ' + (d.prog ? keyLabel(d.prog.k, d.prog.minor) + ' ' + pname(d.prog.kind, d.prog.minor) : chordOf(d.chord.root, TYPES[d.chord.t], d.chord.sharp).name) + (w.at ? ', at ' + w.at : '');
   }
   const pct = (v) => Math.round(v * 100) + '%';
   // An exercise's number in one session, or null when the session has too little of it to say.
   const valueAt = (w, s) => { const f = facets(tuneChords(w.key), [s])[w.id]; return f && f.n >= Math.max(3, RULES[w.kind].min / 2) ? f.v : null; };
   // Its number in each session since it was given, on the same tune at the same tempo.
   const histOf = (w) => sessions.filter((x) => x.key === w.key && x.stage === w.stage && x.t > w.t && x.ev).map((x) => valueAt(w, x)).filter((v) => v !== null);
-  const streakOf = (w) => { const h = histOf(w), g = RULES[w.kind].goal; let n = 0; while (n < h.length && h[h.length - 1 - n] >= g) n++; return Math.min(3, n); };
+  const streakOf = (w) => { const h = histOf(w), g = goalOf(w); let n = 0; while (n < h.length && h[h.length - 1 - n] >= g) n++; return Math.min(3, n); };
   // After a session on a tune: close the exercises whose number has held for three sessions, and give new ones for
   // the weakest things in this session, up to OPEN_MAX open at once and no two on the same chord at a time.
   // An exercise that is being done but is not showing on the tune. Looked at each time it has been passed on four
@@ -304,7 +331,7 @@
   function stuck(w, s) {
     const h = histOf(w), mark = w.mark || 0;
     if (w.days.length - mark < STUCK_DAYS || !h.length) return;
-    const v = h[h.length - 1], g = RULES[w.kind].goal, ref = w.ref === undefined ? w.base : w.ref;
+    const v = h[h.length - 1], g = goalOf(w), ref = w.ref === undefined ? w.base : w.ref;
     w.mark = w.days.length;
     if (v >= g) return;
     if (v - ref >= Math.max(0.05, 0.25 * (g - w.base))) { w.ref = v; return; }
@@ -333,7 +360,7 @@
       weaknesses(F).forEach((p) => {
         const open = list.filter((w) => !w.won && !w.parked);
         if (open.length >= OPEN_MAX || list.some((w) => w.id === p.id && (!w.won || w.won === s.t))) return;
-        if (open.some((w) => (p.c ? w.c === p.c : w.kind === 'in'))) return;
+        if (open.some((w) => (p.kind === 'mix' ? w.kind === 'mix' : p.c ? w.c === p.c : w.kind === 'in'))) return;
         const w = { id: p.id, kind: p.kind, c: p.c, k: p.k, m: p.m, key: s.key, stage: s.stage, t: s.t, base: p.v, a: p.a, n: p.n, x: p.x, drill: drillFor(tc, p), days: [] };
         list.push(w); out.fresh.push(w);
       });
@@ -353,11 +380,13 @@
     if (prev.length >= 2 && s.acc > Math.max(...prev.map((x) => x.acc))) out.push('Your best session yet on this tune at this tempo: ' + s.acc + '% of bars right.');
     if (f1 && f1.n >= 8 && f1.v >= 0.85) out.push('Beat 1 was a chord tone ' + f1.a + ' of ' + f1.n + ' times (' + pct(f1.v) + ').');
     if (f3 && f3.n >= 8 && f3.v >= 0.85) out.push('Beat 3 was a chord tone ' + f3.a + ' of ' + f3.n + ' times (' + pct(f3.v) + ').');
-    if (fa && fa.n >= 8 && fa.v >= 0.75) out.push('Beat 4 led by a half step into the next note ' + fa.a + ' of ' + fa.n + ' times (' + pct(fa.v) + ').');
+    if (fa && fa.n >= 8 && fa.v >= 0.75) out.push('Beat 4 led into the next note ' + fa.a + ' of ' + fa.n + ' times (' + pct(fa.v) + ').');
+    const mh = F['mix:h'], ms = F['mix:s'], md = F['mix:d'];
+    if (mh && mh.n >= 16 && mh.v >= 0.25 && ms.v >= 0.25 && md.v >= MIX_D.goal) out.push('You mixed your approaches: ' + mh.a + ' half steps, ' + ms.a + ' scale steps and ' + md.a + ' fifths.');
     const clean = chs.filter((c) => { const a = F['b1:' + c.name], b = F['b3:' + c.name]; return a && b && a.n >= 3 && a.v === 1 && b.v === 1; });
     if (clean.length && clean.length < chs.length) out.push('Every beat 1 and beat 3 on ' + names(clean.map((c) => c.name)) + ' was a chord tone.');
     const sure = chs.filter((c) => { const f = F['ap>' + c.name]; return f && f.n >= 4 && f.v === 1; });
-    if (sure.length && !(fa && fa.v === 1)) out.push('Every beat 4 into ' + names(sure.map((c) => c.name)) + ' was a half step away.');
+    if (sure.length && !(fa && fa.v === 1)) out.push('Every beat 4 into ' + names(sure.map((c) => c.name)) + ' led in.');
     const all4 = chs.filter((c) => [0, 1, 2, 3].every((k) => { const f = F['deg:' + c.name + ':' + k]; return f && f.n >= 8 && f.v >= 0.1; }));
     if (all4.length) out.push('You used all four chord tones on ' + names(all4.map((c) => c.name)) + '.');
     const off = chs.filter((c) => { const f = F['nr1:' + c.name]; return f && f.n >= 4 && f.v >= 0.5; });
@@ -445,7 +474,7 @@
   const minsNum = () => Math.round((time[today()] || 0) / 60);
   let going = null; // the day Keep going was tapped on
   const lastValue = (w) => { const h = histOf(w); return h.length ? h[h.length - 1] : w.base; };
-  const gapOf = (w) => { const g = RULES[w.kind].goal; return (g - lastValue(w)) / g; };
+  const gapOf = (w) => { const g = goalOf(w); return (g - lastValue(w)) / g; };
   const dueWork = (key) => openWork(key).filter((w) => !streakOf(w)).sort((x, y) => gapOf(y) - gapOf(x) || (x.last || 0) - (y.last || 0));
   // The open tunes in the order they come up: the ones begun today first, as they were begun, then the one played longest ago.
   function dayOrder(tomorrow) {
@@ -495,7 +524,7 @@
   }
   // One exercise as a button: what to do, where it is played, and its number when it was given and now.
   function workRow(w, ret) {
-    const b = el('button', 'work'), h = histOf(w), g = RULES[w.kind].goal, did = w.days.includes(today()), top = el('span', 'work-top');
+    const b = el('button', 'work'), h = histOf(w), g = goalOf(w), did = w.days.includes(today()), top = el('span', 'work-top');
     top.append(el('b', '', wText(w)[0]));
     if (did) top.append(el('i', 'work-done', '✓ today'));
     b.append(top, el('span', 'work-where', drillName(w)));
@@ -573,7 +602,7 @@
   // tune sessions and nothing else, so a chord that no tune played so far has in it shows as a dot.
   // Each session keeps its totals for each chord it has (s.ch, by chord key '10-7'), eighteen numbers:
   //   0 1    beat 1s that were a chord tone, and beat 1s        2 3   the same for beat 3
-  //   4 5    beat 4s that led by a half step into this chord, and beat 4s that led into it
+  //   4 5    beat 4s that were a right approach into this chord (see apKind), and beat 4s before it
   //   6..9   how often each of its notes (1 3 5 7) was the chord tone on beat 1 or 3
   //   10..17 for each of those notes: times within 20 cents, and times measured
   // They are kept for good, so the page still has its history when a session's own notes are dropped (see closeSession).
@@ -582,7 +611,8 @@
     if (s.ch) return s.ch;
     const out = {}, ev = s.ev;
     if (!ev || !tuneOf(s.key)) return out;
-    const tc = tuneChords(s.key), N = tc.prog.length * 4, A = (ch) => (out[ch.key] = out[ch.key] || new Array(CS).fill(0));
+    const tc = tuneChords(s.key), N = tc.prog.length * 4, A = (ch) => (out[ch.key] = out[ch.key] || new Array(CS).fill(0)), at = {};
+    for (let i = 0; i < ev.length; i += EV) at[ev[i]] = i;
     for (let i = 0; i < ev.length; i += EV) {
       const pos = ev[i], midi = ev[i + 1], cents = ev[i + 2], st = ev[i + 3], slot = pos & 3, bi = pos % N, ok = st === 1 || st === 2;
       if (slot === 0 || slot === 2) {
@@ -591,7 +621,7 @@
         if (!ok || k < 0) continue;
         a[6 + k]++;
         if (cents !== null) { a[11 + 2 * k]++; if (Math.abs(cents) <= 20) a[10 + 2 * k]++; }
-      } else if (slot === 3 && st !== 3) { const a = A(chordOnT(tc, (bi + 1) % N)); a[5]++; if (ok) a[4]++; }
+      } else if (slot === 3 && st !== 3) { const into = chordOnT(tc, (bi + 1) % N), a = A(into), j = at[pos + 1], landed = j !== undefined && (ev[j + 3] === 1 || ev[j + 3] === 2); a[5]++; if (landed ? apKind(midi, ev[j + 1], chordOnT(tc, bi), into) !== null : ok) a[4]++; }
     }
     return (s.ch = out);
   }
@@ -1175,7 +1205,7 @@
     // Approach notes and its relatives: an empty slot says what goes there (the degree, or the half step on beat 4).
     const ex = run ? run.ex : exercise();
     if (!cls && !name && cur && ex.line && lineAt(i).label) s.append(el('span', 'ghost', lineAt(i).label)); // every note of the line is written in
-    if (!cls && !name && ex.walk && (i & 3) !== 1) s.append(el('span', 'ghost', (i & 3) === 3 ? '½' : 'ct')); // Walking: chord tone, anything, chord tone, half step
+    if (!cls && !name && ex.walk && (i & 3) !== 1) s.append(el('span', 'ghost', (i & 3) === 3 ? '→' + (opt().ap ? AP_MARK[opt().ap] : '') : 'ct')); // (the arrow: an approach note, with its kind when the exercise asks for one) // Walking: chord tone, anything, chord tone, approach note
     if (!cls && !name && ex.pitch && (i & 1) && opt().pitch) s.append(el('span', 'ghost', noteName(opt().pitch))); // In tune: the pitch, on beats 2 and 4
     if (!cls && !name && ex.beats && ex.beats.includes(i & 3)) s.append(el('span', 'ghost', 'ct')); // Chord tones, 1 & 3: any chord tone here
     if (!cls && !name && cur && ex.join) {
@@ -1289,22 +1319,28 @@
     const from = b > 0 ? run.bars[b - 1] : null, prev = from && from.notes[3];
     if (!prev || prev.state !== 'wait') return;
     const n = b < BARS ? run.bars[b].notes[0] : run.carry || null, ch = chordOn((b % BARS) * 4), i = (b - 1) * 4 + 3;
-    let ok, up;
+    let ok, up, kind = null;
+    const leaving = chordOn(i);
     if (n && n.state !== 'no') {
       ok = Math.abs(n.midi - prev.midi) === 1;
       if (!ok && prev.exact !== undefined && Math.abs(prev.exact - prev.midi) >= 1 - NEAR) {
         const alt = prev.midi + (prev.exact > prev.midi ? 1 : -1);
         if (Math.abs(n.midi - alt) === 1) { ok = true; prev.midi = alt; prev.pc = alt % 12; prev.near = true; prev.cents = Math.round((prev.exact - alt) * 100); }
       }
+      kind = apKind(prev.midi, n.midi, leaving, ch); ok = kind !== null;
       up = n.midi > prev.midi;
-    } else {
+    } else { // nothing to land on: right when it would lead into some note of the chord (the fifth: into its root)
       up = ch.pcs.includes((prev.pc + 1) % 12);
-      ok = up || ch.pcs.includes((prev.pc + 11) % 12);
+      kind = up || ch.pcs.includes((prev.pc + 11) % 12) ? 'h' : (inScale(leaving, prev.pc) || inScale(ch, prev.pc)) && (ch.pcs.includes((prev.pc + 2) % 12) || ch.pcs.includes((prev.pc + 10) % 12)) ? 's' : (prev.pc - ch.root + 12) % 12 === 7 ? 'd' : null;
+      ok = kind !== null;
     }
+    if (ok && opt().ap && kind !== opt().ap) ok = false; // an exercise in one kind of approach
+    prev.kind = kind;
     prev.state = ok ? 'ok' : 'no';
     // spelled by where it goes: a sharp when it leads up, a flat when it leads down
-    const name = ROOTS[prev.pc].length > 1 ? (up ? SHARPS : ROOTS)[prev.pc] : chordOn(i).scale[prev.pc];
+    const name = kind === 'h' && ROOTS[prev.pc].length > 1 ? (up ? SHARPS : ROOTS)[prev.pc] : chordOn(i).scale[prev.pc]; // (a scale step or a fifth: as the chord names it)
     show(i, prev.state, name, Math.floor(prev.midi / 12) - 1);
+    if (kind) slots[i].append(el('span', 'apk', AP_MARK[kind])); // which kind it was
     if (prev.near) slots[i].classList.add('near');
   }
   // In tune: beats 2 and 4 are the one pitch (opt().pitch), beats 1 and 3 anything. How near it was is settled in
@@ -1393,7 +1429,7 @@
       why = bar.notes.some((n) => !n) ? 'missed a beat'
         : bad(bar.notes[0]) ? 'beat 1 has to be a chord tone' + (there && there + chordOn(b * 4).name) + (opt().noRoot ? ', and not the root' : '')
         : bad(bar.notes[2]) ? 'beat 3 has to be a chord tone' + (there && there + chordOn(b * 4 + 2).name)
-        : bad(bar.notes[3]) ? 'beat 4 has to be a half step from the note you land on' : '';
+        : bad(bar.notes[3]) ? (opt().ap ? 'beat 4 has to be ' + (opt().ap === 'd' ? 'the fifth above' : 'a ' + AP[opt().ap] + ' from') + ' the note you land on' + (bar.notes[3].kind ? ' (that was a ' + AP[bar.notes[3].kind] + ')' : '') : 'beat 4 has to lead into the note you land on: a half step or a scale step from it, or the fifth above it') : '';
     } else if (run.ex.join) {
       const bad = (n) => !n || n.state === 'no';
       const tgt = (x) => { const c = chordAt(x), d = c.degs[startOf(x)]; return cur.prog ? d + ' of ' + c.name : d; }; // the note bar x starts on
@@ -1743,6 +1779,12 @@
     list.append(el('h3', 'day-head', 'This session'), el('p', 'pick-note', (s.rounds >= ROUNDS ? 'All ' + ROUNDS + ' rounds, ' : s.rounds ? s.rounds + ' full round' + (s.rounds > 1 ? 's' : '') + ' and part of another, ' : 'Part of one round, ') + what + '. ' + (prev.length ? 'Against the average of your last ' + (prev.length > 1 ? prev.length + ' sessions' : 'session') + ' on this tune ' + what + '.' : 'Your first session on this tune ' + what + ': the baseline the next one is compared with.')));
     line('Bars right', s.acc + '%', s.acc, avg(prev, (x) => x.acc), p100, 2);
     line('In tune', s.tune === null ? 'not measured' : s.tune + '% within 20 cents', s.tune, avg(prev, (x) => x.tune), p100, 2);
+    { const F = s.ev ? facets(tc, [s]) : {}, m = F['mix:h'], was = (k) => avg(prev.filter((x) => x.ev), (x) => { const f = facets(tc, [x])['mix:' + k]; return f ? f.v * 100 : null; });
+      if (m && m.n >= 4) { const wh = was('h'), p = el('p', 'rep-line'); p.append(el('span', 'rep-k', 'Beat 4'), el('b', '', pct(m.v) + ' half steps · ' + pct(F['mix:s'].v) + ' scale steps · ' + pct(F['mix:d'].v) + ' fifths')); if (wh !== null) p.append(el('span', 'rep-d same', 'before: ' + Math.round(wh) + '% · ' + Math.round(was('s')) + '% · ' + Math.round(was('d')) + '%')); list.append(p);
+        // which kinds are hardly used, whether or not there was room to open an exercise for it
+        const few = m.n >= RULES.mix.min ? ['h', 's', 'd'].filter((k) => F['mix:' + k].v < (k === 'd' ? MIX_D.bad : RULES.mix.bad)) : [], top = ['h', 's', 'd'].sort((x, y) => F['mix:' + y].v - F['mix:' + x].v)[0];
+        if (few.length) list.append(el('p', 'rep-line rep-tip', (F['mix:' + top].v >= 0.9 ? 'Nearly all ' : 'Mostly ') + AP[top] + 's. For more variety, add ' + few.map((k) => (k === 'd' ? 'the fifth above the note you land on' : AP[k] + 's')).join(' and ') + '.'));
+      } }
     line('Notes used', s.used + ' of ' + s.of, s.used, avg(prev, (x) => x.used), (v) => String(Math.round(v)), 1);
     const all = sessions.filter((x) => same(x) && x.t <= s.t).slice(-30);
     if (all.length > 1) {
@@ -1757,14 +1799,14 @@
     else list.append(el('p', 'pick-note', 'Each one comes from how you played this tune, and stays until its number has reached its goal in three sessions running. Tap one to play it.'));
     won.forEach((w) => list.append(el('p', 'rep-line rep-won', '✓ ' + wText(w)[0] + ': at its goal for three sessions running. It is part of your playing now.')));
     open.forEach((w) => {
-      const h = histOf(w), g = RULES[w.kind].goal, txt = wText(w), p = el('p', 'rep-line');
+      const h = histOf(w), g = goalOf(w), txt = wText(w), p = el('p', 'rep-line');
       list.append(workRow(w, tu));
       p.append(isNew(w) ? 'New. ' + txt[1] : w.stage !== s.stage ? 'Followed ' + (w.stage === 's' ? 'stepped' : 'at ' + w.stage) + ', where it was found.' : !h.length ? txt[1] : pct(h[h.length - 1]) + ' ' + txt[2] + ' this time, from ' + pct(w.base) + ' when it was found.' + (h[h.length - 1] >= g ? ' At its goal.' : ''));
       list.append(p);
       chart(txt[2], [w.base].concat(h).slice(-30).map((v) => Math.round(v * 100)), p100, true, Math.round(g * 100));
     });
     // What cost bars.
-    const WHY = { slip: 'a wrong note came before the right one', miss: 'a beat had no note', b1: 'beat 1 was not a chord tone', b3: 'beat 3 was not a chord tone', b4: 'beat 4 was not a half step from the note you landed on' };
+    const WHY = { slip: 'a wrong note came before the right one', miss: 'a beat had no note', b1: 'beat 1 was not a chord tone', b3: 'beat 3 was not a chord tone', b4: 'beat 4 did not lead into the note you landed on' };
     const why = s.why || {}, lost = Object.keys(WHY).reduce((x, k) => x + (why[k] || 0), 0), worst = Object.keys(WHY).sort((x, y) => (why[y] || 0) - (why[x] || 0))[0], tips = [];
     if (lost) tips.push('Most lost bars: ' + WHY[worst] + ' (' + why[worst] + ' of ' + lost + ').');
     if (why.half) tips.push(why.half + ' bar' + (why.half > 1 ? 's' : '') + ' earned half for a note 50 to 75 cents out.');
