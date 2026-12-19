@@ -81,7 +81,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '18 Dec'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '19 Dec'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -316,7 +316,7 @@
     const ch = chordsOf(tc).find((c) => c.name === p.c);
     const ex = { b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach', rng: 'called' }[p.kind]; // (rng: Called tones where the app calls the exact pitch, low, middle and high)
     const pr = progFor(tc, ch, p.kind === 'ap' || p.kind === 'bal' ? 'into' : p.kind === 'nr1' ? 'three' : 'any');
-    const o = p.kind === 'deg' ? { tone: p.k, on: ch.key } : p.kind === 'nr1' ? { noRoot: true } : p.kind === 'rng' ? { oct: true } : {};
+    const o = p.kind === 'deg' ? { tone: p.k, on: ch.key } : p.kind === 'nr1' ? { noRoot: true } : p.kind === 'rng' ? { oct: true } : p.kind === 'b3' ? { free: true } : {};
     return pr ? { ex, prog: pr, opt: o } : { ex, chord: spot(ch), opt: o };
   }
   // An exercise in words: [what to do, what was seen, what its number counts].
@@ -339,9 +339,12 @@
     }
   }
   // Where an exercise is played, in words: 'Called tones on B♭ major ii–V'.
+  // What an exercise changes about its page. A beat-3 exercise is Targets on 1 and 3 played as Walking (free): also
+  // for one saved before that, whose drill has no 'free'.
+  const optOf = (w) => (w.kind === 'b3' ? Object.assign({}, w.drill.opt, { free: true }) : w.drill.opt || {});
   function drillName(w) {
-    const d = w.drill, ex = EXERCISES.find((e) => e.id === d.ex);
-    return ex.label + (d.opt.oct ? ', the exact pitch called,' : '') + (d.opt.noRoot ? ', no root on beat 1,' : '') + (d.opt.ap ? ', beat 4 ' + (d.opt.ap === 'd' ? 'the fifth above' : 'a ' + AP[d.opt.ap] + ' away') + ',' : '') + ' on ' + (d.prog ? keyLabel(d.prog.k, d.prog.minor) + ' ' + pname(d.prog.kind, d.prog.minor) : chordOf(d.chord.root, TYPES[d.chord.t], d.chord.sharp).name) + (w.at ? ', at ' + w.at : '');
+    const d = Object.assign({}, w.drill, { opt: optOf(w) }), ex = EXERCISES.find((e) => e.id === d.ex);
+    return ex.label + (d.opt.free ? ', played as Walking,' : '') + (d.opt.oct ? ', the exact pitch called,' : '') + (d.opt.noRoot ? ', no root on beat 1,' : '') + (d.opt.ap ? ', beat 4 ' + (d.opt.ap === 'd' ? 'the fifth above' : 'a ' + AP[d.opt.ap] + ' away') + ',' : '') + ' on ' + (d.prog ? keyLabel(d.prog.k, d.prog.minor) + ' ' + pname(d.prog.kind, d.prog.minor) : chordOf(d.chord.root, TYPES[d.chord.t], d.chord.sharp).name) + (w.at ? ', at ' + w.at : '');
   }
   const pct = (v) => Math.round(v * 100) + '%';
   // An exercise's number in one session, or null when the session has too little of it to say.
@@ -494,7 +497,7 @@
   };
   // Open the page an exercise is played on. ret: the tune to go back to (from its report), or nothing (from the home page).
   function openDrill(w, ret) {
-    const d = w.drill, extra = { exId: d.ex, opt: d.opt || {}, work: w, ret: ret || null };
+    const d = w.drill, extra = { exId: d.ex, opt: optOf(w), work: w, ret: ret || null };
     if (ret) history.replaceState({ chord: 1 }, ''); else history.pushState({ chord: 1 }, '');
     if (d.prog) openProg(d.prog.k, d.prog.minor, d.prog.kind, extra); else openChord(d.chord.root, TYPES[d.chord.t], d.chord.sharp, extra);
   }
@@ -665,6 +668,57 @@
     }
     return (s.ch = out);
   }
+  // Each session also keeps its totals for each pitch (s.pt, by midi number), four numbers: times it was a right
+  // note, times its tuning was measured, times that was within 20 cents, and the cents added up (for which way it
+  // leans). Like s.ch they are kept for good, so the notes map on the Progress page outlives the session's own notes.
+  function pitchStats(s) {
+    if (s.pt) return s.pt;
+    const out = {}, ev = s.ev;
+    if (!ev) return out;
+    for (let i = 0; i < ev.length; i += EV) {
+      const midi = ev[i + 1], cents = ev[i + 2], st = ev[i + 3];
+      if (st === 0 || st === 4) continue;
+      const a = out[midi] = out[midi] || [0, 0, 0, 0];
+      if (st === 1 || st === 2) a[0]++;
+      if (cents !== null) { a[1]++; if (Math.abs(cents) <= 20) a[2]++; a[3] += cents; }
+    }
+    return (s.pt = out);
+  }
+  // Every note the app takes, with how often it was played and how well in tune, over the last four weeks played at
+  // this tempo. A row an octave (C to B), low at the top. A square's number and colour: the share within 20 cents;
+  // the bar under it: how often it is played against the note played most; ♯ or ♭: it leans 8 cents or more that way.
+  function notesMap(stage, what) {
+    const mine = sessions.filter((x) => x.stage === stage), weeks = [...new Set(mine.map((x) => weekOf(x.t)))].sort((x, y) => x - y).slice(-4), P = {}, wrap = el('div', 'nwrap');
+    mine.filter((x) => weeks.includes(weekOf(x.t))).forEach((x) => { const p = pitchStats(x); Object.keys(p).forEach((m) => { const a = P[m] = P[m] || [0, 0, 0, 0]; p[m].forEach((v, i) => { a[i] += v; }); }); });
+    const most = Math.max(1, ...Object.values(P).map((a) => a[0])), grid = el('div', 'nmap'), lean = (a) => Math.round(a[3] / a[1]);
+    const say = (m) => { const a = P[m]; return noteName(m) + ': ' + (!a || !a[0] ? 'not played' : 'played ' + a[0] + (a[0] === 1 ? ' time' : ' times') + (a[1] < 3 ? ', too few measured to say how well in tune' : ', within 20 cents ' + a[2] + ' of ' + a[1] + ' times (' + pct(a[2] / a[1]) + ')' + (Math.abs(lean(a)) >= 3 ? ', on average ' + Math.abs(lean(a)) + ' cents ' + (lean(a) > 0 ? 'sharp' : 'flat') : ', centred'))) + '.'; };
+    grid.append(el('span'));
+    ROOTS.forEach((n) => grid.append(el('span', 'nh', n)));
+    for (let oct = Math.floor(LOW / 12) - 1; oct <= Math.floor(HIGH / 12) - 1; oct++) {
+      grid.append(el('span', 'nh', String(oct)));
+      for (let pc = 0; pc < 12; pc++) {
+        const m = (oct + 1) * 12 + pc, a = P[m];
+        if (m < LOW || m > HIGH) { grid.append(el('span')); continue; }
+        const b = el('button', 'ncell');
+        if (!a || !a[0]) { b.classList.add('none'); b.textContent = '·'; }
+        else {
+          if (a[1] < 3) { b.classList.add('few'); b.append(el('span', '', '…')); }
+          else { const h = hueOf(a[2] / a[1]); b.style.background = 'hsl(' + h + ' 42% 26%)'; b.style.borderColor = 'hsl(' + h + ' 55% 44%)'; b.append(el('span', '', String(Math.round(a[2] / a[1] * 100)))); if (Math.abs(lean(a)) >= 8) b.append(el('i', '', lean(a) > 0 ? '♯' : '♭')); }
+          const bar = el('u'); bar.style.width = Math.max(8, Math.round(a[0] / most * 100)) + '%'; b.append(bar);
+        }
+        b.setAttribute('aria-label', say(m));
+        b.onclick = () => toast(say(m));
+        grid.append(b);
+      }
+    }
+    wrap.append(el('h3', 'day-head', 'Every note'), grid);
+    wrap.append(el('p', 'pick-note', 'A square is a note, from your tune sessions ' + what + ' over the last four weeks you played. A row is an octave, low at the top. Its number and colour are how often it was within 20 cents. ♯ or ♭ means it leans that way by 8 cents or more. The bar under the number is how often you play it, against the note you play most. A dot is a note you have not played, and … is too few to say. Tap a square for its counts.'));
+    const off = Object.keys(P).map(Number).filter((m) => P[m][1] >= 8 && P[m][2] / P[m][1] < 0.7).sort((x, y) => P[x][2] / P[x][1] - P[y][2] / P[y][1]).slice(0, 6);
+    wrap.append(el('h3', 'day-head', 'Most often out of tune'));
+    if (!off.length) wrap.append(el('p', 'pick-note', Object.values(P).some((a) => a[1] >= 8) ? 'None: every note you have played eight times or more was within 20 cents at least 70% of the time.' : 'Nothing to go by yet: a note is listed once its tuning has been measured eight times.'));
+    off.forEach((m) => { const a = P[m], r = el('div', 'prow weak'); r.append(el('span', 'pk', noteName(m) + (Math.abs(lean(a)) >= 3 ? ' · ' + Math.abs(lean(a)) + ' cents ' + (lean(a) > 0 ? 'sharp' : 'flat') : '') + ' · ' + a[1] + ' times'), el('b', '', pct(a[2] / a[1]))); wrap.append(r); });
+    return wrap;
+  }
   const sumA = (list) => list.reduce((x, a) => x.map((v, i) => v + a[i]), new Array(CS).fill(0));
   // What those numbers say. right: beats 1 and 3 on a chord tone. vary: how evenly the four notes are used (1 when
   // each is 15% or more of them). intune: chord tones within 20 cents. Each is 0 to 1, or null with too little to go
@@ -755,6 +809,7 @@
         });
       });
       box.append(grid, el('p', 'pick-note', 'A square is a chord, from your tune sessions ' + what + '. Its number and colour are the weakest of three things over the last four weeks you played it: beats 1 and 3 on a chord tone, all four notes used, and those notes in tune. ▲ and ▼ are against the weeks before. … is too few notes to say, and a dot is a chord no tune has given you yet. Tap a square for the chord, or a name at the edge for the whole row or column.'));
+      box.append(notesMap(st.at, what)); // every note, with its tuning
       return;
     }
     // A chord, or a family of them: the same page.
@@ -821,7 +876,7 @@
     if (ws.length) p.append(el('b', '', 'Working on: '), ws.map((x) => wText(x)[0]).join(' · '));
     if (!w) return;
     const tu = tuneOf(w.key);
-    p.append(el('b', '', wText(w)[0] + '. '), tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' ' + (EXERCISES.find((e) => e.id === w.drill.ex).why || ''));
+    p.append(el('b', '', wText(w)[0] + '. '), tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' ' + (EXERCISES.find((e) => e.id === w.drill.ex).why || ''), el('span', 'work-where', ' ' + drillName(w) + '.'));
   }
   function page(title, small) {
     $('title').textContent = title; $('title').classList.toggle('prog', !!small);
@@ -1052,7 +1107,7 @@
   // beat 3 and a right approach note. Each tone holds 4 marks.
   function beat3s() {
     const g = [0, 0, 0, 0];
-    run.bars.forEach((bar) => { const n = bar.notes; if (good(n[0]) && good(n[2]) && good(n[3])) g[n[2].k] += half(n[0], n[2], n[3]); });
+    run.bars.forEach((bar) => { const n = bar.notes; if (good(n[0]) && good(n[2]) && good(n[3]) && n[3].state !== 'wait') g[n[2].k] += half(n[0], n[2], n[3]); });
     return g;
   }
   // Called tones. How often each called note has been landed on from its approach note. Each note holds 4 marks.
@@ -1278,6 +1333,7 @@
       const slot = i & 3, st = startOf(i >> 2);
       const arp = ex.two && !((i >> 2) & 1), exit = ex.two && !arp; // Arpeggio, then exit: which of the two bars this is
       if (ex.called && slot === 0 && (i >> 2) > seen) s.append(el('span', 'ghost blank')); // not called yet: an empty square, which no number can be taken for
+      else if (opt().free && slot === 0) s.append(el('span', 'ghost', 'ct')); // played as Walking: any chord tone
       else if (arp || (!exit && (slot === 0 || (ex.climb && slot < 3)))) s.append(el('span', 'ghost', slot === 0 && callM[i >> 2] !== undefined ? callName(i >> 2) : chordAt(i >> 2).degs[(st + slot) % 4]));
       if (ex.beat3 && slot === 2) s.append(el('span', 'ghost', 'ct')); // any chord tone but the one on beat 1
       if (ex.enc && slot >= 2) s.append(el('span', 'ghost', '↕')); // one of the two notes around the next bar's start
@@ -1301,7 +1357,10 @@
     const ex = run.ex, full = (j) => !ex.beat3 && !ex.called && !only && joins()[j.row][j.col] >= joinCap(ex);
     const arp = ex.two && !(b & 1), exit = ex.two && !arp; // Arpeggio, then exit: 1 3 5 7 up, then a free bar ending on an approach note
     let state = 'free', join = null, aim = null, order = 0, apk = null; // apk: the kind of approach note (see apKind); aim: the pitch an enclosure leads to; order: 0 above then below, 1 below then above
+    const free = !!opt().free; // Targets played as Walking: beat 1 any chord tone, beat 4 judged by the note it lands on (see landWalk)
     if (exit && slot < 3) state = 'free';
+    else if (free && slot === 0) state = k >= 0 ? 'ok' : 'no';
+    else if (free && slot === 3) state = 'wait';
     else if (slot === 0) {
       const prev = b > 0 ? run.bars[b - 1].notes[3] : null;
       if (k !== startOf(b) || (callM[b] !== undefined && midi !== callM[b])) state = 'no'; // (the exact pitch, when that is what is called)
@@ -1315,7 +1374,7 @@
       state = k === (startOf(b) + slot) % 4 && (!prev || prev.k !== (k + 3) % 4 || (midi > prev.midi && midi - prev.midi < 12)) ? 'ok' : 'no';
     } else if (slot === 2 && ex.beat3) {
       const used = run.bars.filter((o, j) => j !== b && good(o.notes[2]) && o.notes[2].k === k).length;
-      state = k < 0 || k === startOf(b) ? 'no' : used >= b3Cap() ? 'over' : 'ok';
+      state = k < 0 || (!free && k === startOf(b)) ? 'no' : used >= b3Cap() ? 'over' : 'ok';
     } else if (ex.enc && slot >= 2) {
       // Enclosures: beats 3 and 4 sit either side of the note the next bar starts on, one a half or whole step above
       // it and one a half step below, in either order, and both around the same pitch.
@@ -1339,7 +1398,7 @@
       else state = 'ok';
     }
     // An approach note is spelled by where it is going: a sharp when it leads up (F♯ to G), a flat when it leads down (A♭ to G).
-    const lead = (slot === 3 || (ex.enc && slot === 2)) && ROOTS[pc].length > 1 ? (pc - chordAt(b + 1).pcs[startOf(b + 1)] + 12) % 12 : 0;
+    const lead = !free && (slot === 3 || (ex.enc && slot === 2)) && ROOTS[pc].length > 1 ? (pc - chordAt(b + 1).pcs[startOf(b + 1)] + 12) % 12 : 0;
     const name = lead === 11 ? SHARPS[pc] : lead === 1 ? ROOTS[pc] : ch.scale[pc];
     bar.notes[slot] = { pc, midi, k, state, join, aim, order };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
@@ -1493,6 +1552,16 @@
       if (run.judged === BARS) again();
       return;
     }
+    if (run.ex.join && opt().free && !late) { // Targets played as Walking: the verdict is on the bar before, as in Walking
+      late = true;
+      if (b > 0) judge(b - 1);
+      if (b === BARS - 1) judge(b);
+      late = false;
+      run.judged = b + 1;
+      if (run.judged === BARS) finish();
+      return;
+    }
+    if (run.ex.join && opt().free) landWalk(b + 1); // (if the landing never came)
     if (run.ex.walk) {
       landWalk(b + 1); // (if the landing never came)
       countBar(run, b);
@@ -1504,7 +1573,8 @@
     } else if (run.ex.join) {
       const bad = (n) => !n || n.state === 'no';
       const tgt = (x) => { const c = chordAt(x), d = c.degs[startOf(x)]; return callM[x] !== undefined ? 'called ' + callName(x) : cur.prog ? d + ' of ' + c.name : d; }; // the note bar x starts on
-      why = run.ex.two ? (b & 1 ? (bad(bar.notes[3]) ? 'beat 4 has to lead into the next ' + tgt(b + 1) + ': a half step or a scale step from it, or the fifth above it' : '') : bar.notes.some(bad) ? 'has to be ' + [0, 1, 2, 3].map((n) => cur.degs[(startOf(b) + n) % 4]).join(' ') + ' going up' : '')
+      why = opt().free ? (bad(bar.notes[0]) ? 'beat 1 has to be a chord tone' : bad(bar.notes[2]) ? 'beat 3 has to be a chord tone' : bad(bar.notes[3]) ? 'beat 4 has to lead into the note you land on: a half step or a scale step from it, or the fifth above it' : '')
+        : run.ex.two ? (b & 1 ? (bad(bar.notes[3]) ? 'beat 4 has to lead into the next ' + tgt(b + 1) + ': a half step or a scale step from it, or the fifth above it' : '') : bar.notes.some(bad) ? 'has to be ' + [0, 1, 2, 3].map((n) => cur.degs[(startOf(b) + n) % 4]).join(' ') + ' going up' : '')
         : bad(bar.notes[0]) ? 'has to start on the ' + tgt(b)
         : run.ex.climb && (bad(bar.notes[1]) || bad(bar.notes[2])) ? 'beats 2 and 3 have to climb to the next chord tones'
         : run.ex.enc && (bad(bar.notes[2]) || bad(bar.notes[3])) ? 'beats 3 and 4 have to enclose the next ' + tgt(b + 1) + ': one just above it, one a half step below'
@@ -1601,7 +1671,7 @@
     const n = bar.notes[slot];
     if (n && !Number.isInteger(note.midi)) { n.cents = Math.round((note.midi - midi) * 100); n.exact = note.midi; }
     if (n && run.ex.pitch && (slot & 1) && n.state !== 'no') tunePitch(i, n);
-    if (n && run.ex.walk && !(i & 3) && n.state !== 'no') landWalk(i >> 2); // a landing: the approach note before it can be judged now
+    if (n && (run.ex.walk || opt().free) && !(i & 3) && n.state !== 'no') landWalk(i >> 2); // a landing: the approach note before it can be judged now
     return midi;
   }
   function heard(note) {
@@ -1797,9 +1867,9 @@
     chordsOf(cur).forEach((ch) => { const st = (r.stats[ch.name] || { n: {} }).n; rowsOf(ch).forEach((m) => { of++; if (st[m]) { used++; (n[ch.name] = n[ch.name] || {})[m] = st[m]; } }); });
     const s = { d: today(), t: Date.now(), key: cur.key, stage: r.stage, rounds: r.done ? ROUNDS : r.round - 1, bars: r.sBars, acc: Math.round(r.sGood / r.sBars * 100), tune: r.cN ? Math.round(r.cIn / r.cN * 100) : null, cents: r.cN ? Math.round(r.cSum / r.cN) : null, lean: r.cN ? Math.round(r.cLean / r.cN) : null, used, of, n, why: r.sWhy, ev: r.ev };
     sessions.push(s);
-    chordStats(s); // its totals for each chord, kept for the Progress page
+    chordStats(s); pitchStats(s); // its totals for each chord and each pitch, kept for the Progress page
     while (sessions.length > 600) sessions.shift();
-    sessions.slice(0, -150).forEach((x) => { chordStats(x); delete x.ev; });
+    sessions.slice(0, -150).forEach((x) => { chordStats(x); pitchStats(x); delete x.ev; });
     const rv = review(s);
     s.won = rv.won.map((w) => w.id); s.fresh = rv.fresh.map((w) => w.id);
     save('tracker-sessions', sessions);
@@ -2242,6 +2312,7 @@
       else if (cur.prog) box.append(el('p', '', 'On a progression every bar is on its own chord, written above the bar: ' + cur.prog.map((c) => c.name).join(', ') + ', four times over. What follows is the exercise as it is on one chord; here each bar uses the notes of its own chord.' + (e.join && !e.called ? ' The starting notes move round one step each line (1 3 5 7, then 3 5 7 1, and so on), so every chord gets every starting note.' : '')));
       box.append(el('p', '', e.play));
       if (oneKind(e)) box.append(el('p', '', 'Here beat 4 has to be ' + (opt().ap === 'd' ? 'the fifth above the note that starts the next bar (marked V). The fifth is kept in the scale: where a perfect fifth would be a note outside it, the flat fifth is the one to play (into the D of B♭7 from Fm7 it is A♭, not A)' : 'a ' + AP[opt().ap] + ' above or below the note that starts the next bar (marked ' + AP_MARK[opt().ap] + ')') + ': the other approaches are not taken. The grid has one square for each of the four notes, and every landing adds a mark: four on each.'));
+      if (opt().free) box.append(el('p', '', 'Here it is played as Walking: beat 1 is any chord tone, beat 2 anything, beat 3 any chord tone, and beat 4 leads into whatever note you play next. Only beat 3 scores, as before: put each of the four chord tones on beat 3 four times.'));
       if (opt().noRoot) box.append(el('p', '', 'Here beat 1 may not be the root: start every bar on the 3, the 5 or the 7.'));
       if (opt().oct) box.append(el('p', '', 'Here the app calls the exact pitch, not only the chord tone: G3 means that G and no other. The calls move between the low, the middle and the high part of the range you play in, so the line has to travel to get there. A half step or a scale step has to lead to that very pitch; the fifth can be in any octave.'));
       if (opt().tone !== undefined) box.append(el('p', '', 'Here the app calls the note you have not been using nearly every time its chord comes round.'));
@@ -2283,7 +2354,7 @@
   }
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
-  if (SIM) window.sim = { heard, now: () => getCtx().currentTime, run: () => run, cur: () => cur, calls: () => calls };
+  if (SIM) window.sim = { openProg, heard, now: () => getCtx().currentTime, run: () => run, cur: () => cur, calls: () => calls };
   if (history.state) history.replaceState(null, '');
   renderHome();
   meter();
