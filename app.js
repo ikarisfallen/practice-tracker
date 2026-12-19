@@ -80,7 +80,7 @@
   // ones, each bar on its own chord.
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
-  const LOOPS = { 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 160: 'up-4-4-180bpm' };
+  const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
   const BUILD = '18 Dec'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
@@ -1901,16 +1901,18 @@
   }
 
   const loops = {};
+  const loopBeats = (buf, tempo) => Math.max(4, 4 * Math.round(buf.duration * +LOOPS[tempo].match(/(\d+)bpm/)[1] / 240));
   function drumLoop(tempo) {
     const url = 'drums/' + LOOPS[tempo] + '.mp3';
     if (!loops[url]) loops[url] = fetch(url).then((r) => { if (!r.ok) throw new Error('no drum loop'); return r.arrayBuffer(); })
       .then((b) => getCtx().decodeAudioData(b)).catch((e) => { delete loops[url]; throw e; });
     return loops[url];
   }
-  // The loop's own tempo is taken from its length (16 beats), so it stays with the beat at any tempo.
+  // The loops are not all as long (8, 16 or 32 beats): the number of beats comes from the tempo in the file's name,
+  // and the loop's own tempo from its length over that many beats, so it stays with the beat however often it repeats.
   function drums(out, buf, tempo, when, until) {
     const c = getCtx(), src = c.createBufferSource(), g = c.createGain();
-    src.buffer = buf; src.loop = true; src.playbackRate.value = tempo / (60 * 16 / buf.duration);
+    src.buffer = buf; src.loop = true; src.playbackRate.value = tempo / (60 * loopBeats(buf, tempo) / buf.duration);
     g.gain.value = prefs.drumVol / 100;
     src.connect(g); g.connect(out);
     src.start(when); if (until !== null) src.stop(until);
