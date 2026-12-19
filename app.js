@@ -270,7 +270,7 @@
   };
   const MIX_D = { bad: 0.05, goal: 0.1 }; // the fifth: under 5% of approaches is too few, 10% is enough
   const goalOf = (w) => (w.id === 'mix:d' ? MIX_D.goal : RULES[w.kind].goal);
-  const OPEN_MAX = 3; // exercises open on a tune at once (and one more for a chord's range: see review)
+  const OPEN_MAX = 3; // exercises open on a tune at once (and one more for a chord's range, and one for a pitch's tuning: see review)
   const partsOf = (id) => { const p = id.split(/[:>]/); return { id, kind: p[0], c: p[0] === 'in' ? null : p[1], k: p[0] === 'deg' ? +p[2] : null, m: p[0] === 'in' ? +p[1] : null }; };
   function weaknesses(F) {
     return Object.keys(F).map((id) => Object.assign(partsOf(id), F[id])).filter((p) => {
@@ -391,7 +391,8 @@
       Object.keys(pool).forEach((id) => { if (id.startsWith('in:')) F[id] = pool[id]; });
       weaknesses(F).forEach((p) => {
         const open = list.filter((w) => !w.won && !w.parked);
-        if (open.filter((w) => w.kind !== 'rng').length >= OPEN_MAX + (p.kind === 'rng' ? 1 : 0) || list.some((w) => w.id === p.id && (!w.won || w.won === s.t))) return; // (a chord's range has a place of its own, over the three: the wrong notes and the variety would otherwise always come first)
+        const own = (k) => k === 'rng' || k === 'in'; // a chord's range and a pitch's tuning each have a place of their own, over the three: the wrong notes and the variety would otherwise always come first (one of each at a time: see the two lines below)
+        if ((!own(p.kind) && open.filter((w) => !own(w.kind)).length >= OPEN_MAX) || list.some((w) => w.id === p.id && (!w.won || w.won === s.t))) return;
         if (open.some((w) => (p.kind === 'mix' ? w.kind === 'mix' : p.c ? w.c === p.c : w.kind === 'in'))) return;
         if (p.kind === 'rng' && open.some((w) => w.kind === 'rng')) return; // one chord's range at a time
         const w = { id: p.id, kind: p.kind, c: p.c, k: p.k, m: p.m, key: s.key, stage: s.stage, t: s.t, base: p.v, a: p.a, n: p.n, x: p.x, drill: drillFor(tc, p), days: [] };
