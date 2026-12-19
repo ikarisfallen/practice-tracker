@@ -688,9 +688,38 @@
   // Every note the app takes, with how often it was played and how well in tune, over the last four weeks played at
   // this tempo. A row an octave (C to B), low at the top. A square's number and colour: the share within 20 cents;
   // the bar under it: how often it is played against the note played most; ♯ or ♭: it leans 8 cents or more that way.
-  function notesMap(stage, what) {
-    const mine = sessions.filter((x) => x.stage === stage), weeks = [...new Set(mine.map((x) => weekOf(x.t)))].sort((x, y) => x - y).slice(-4), P = {}, wrap = el('div', 'nwrap');
+  // Every pitch's totals (see pitchStats) over the last four weeks played at this tempo.
+  function pitchTotals(stage) {
+    const mine = sessions.filter((x) => x.stage === stage), weeks = [...new Set(mine.map((x) => weekOf(x.t)))].sort((x, y) => x - y).slice(-4), P = {};
     mine.filter((x) => weeks.includes(weekOf(x.t))).forEach((x) => { const p = pitchStats(x); Object.keys(p).forEach((m) => { const a = P[m] = P[m] || [0, 0, 0, 0]; p[m].forEach((v, i) => { a[i] += v; }); }); });
+    return P;
+  }
+  // A chord's notes week by week (the chart of the report, with a column a week and every tune that has the chord
+  // together), and beside each note how well in tune that pitch has been over the last four weeks.
+  function chordChart(ch, stage, what) {
+    const names = [ch.name, chordOf(ch.root, ch.type, !ch.sharp).name], cnt = (x, m) => names.reduce((t, n) => t + ((x.n[n] || {})[m] || 0), 0), wrap = el('div', 'nwrap');
+    const mine = sessions.filter((x) => x.stage === stage && x.n && names.some((n) => x.n[n])), byWeek = {};
+    mine.forEach((x) => { const w = byWeek[weekOf(x.t)] = byWeek[weekOf(x.t)] || {}; rowsOf(ch).forEach((m) => { const k = cnt(x, m); if (k) w[m] = (w[m] || 0) + k; }); });
+    const weeks = Object.keys(byWeek).map(Number).sort((x, y) => x - y).slice(-12), rs = rowsOf(ch), P = pitchTotals(stage), COLS = 12, CW = 17, CH = 15, LW = 34, TW = 62, W = LW + COLS * CW + TW, H = rs.length * CH + 4, f = (v) => Math.round(v * 10) / 10;
+    const used = rs.filter((m) => weeks.slice(-4).some((w) => byWeek[w][m])).length;
+    let g = '<svg class="cchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + ch.name + ', its notes week by week">';
+    rs.forEach((m, i) => {
+      const y = 2 + i * CH, a = P[m];
+      g += '<text x="0" y="' + (y + 11) + '" font-size="11" font-weight="500" fill="#aab6c5">' + noteAs(ch, m) + '</text>';
+      weeks.forEach((w, j) => {
+        const k = byWeek[w][m] || 0, most = Math.max(1, ...Object.values(byWeek[w])), cx = LW + (COLS - weeks.length + j) * CW; // (the latest week sits on the right)
+        g += k ? '<rect x="' + (cx + 1) + '" y="' + (y + 1) + '" width="' + (CW - 2) + '" height="' + (CH - 2) + '" rx="2.5" fill="#4d8dff" fill-opacity="' + f(0.25 + 0.75 * k / most) + '"/>' : '<circle cx="' + (cx + CW / 2) + '" cy="' + (y + CH / 2) + '" r="1.3" fill="#2f3b4d"/>';
+      });
+      const tx = LW + COLS * CW + TW - 3;
+      if (a && a[1] >= 3) { const v = a[2] / a[1], lean = Math.round(a[3] / a[1]); g += '<text x="' + tx + '" y="' + (y + 11) + '" text-anchor="end" font-size="11" font-weight="650" fill="hsl(' + hueOf(v) + ' 60% 62%)">' + (Math.abs(lean) >= 8 ? (lean > 0 ? '♯ ' : '♭ ') : '') + Math.round(v * 100) + '%</text>'; }
+      else g += '<text x="' + tx + '" y="' + (y + 11) + '" text-anchor="end" font-size="11" fill="#5a6676">' + (a && a[0] ? '…' : '–') + '</text>';
+    });
+    wrap.append(el('h3', 'day-head', 'Its notes, week by week'), el('p', 'pick-note', used + ' of ' + rs.length + ' notes used in the last four weeks. A row for each of the chord’s notes, low to high. A column a week from every tune ' + what + ' that has ' + ch.name + ', the latest on the right. Brighter is played more that week; a dot is not played. On the right: how often that pitch was within 20 cents over the last four weeks, on any chord (♯ or ♭: it leans that way by 8 cents or more; … too few to say; – not played).'));
+    wrap.insertAdjacentHTML('beforeend', g + '</svg>');
+    return wrap;
+  }
+  function notesMap(stage, what) {
+    const P = pitchTotals(stage), wrap = el('div', 'nwrap');
     const most = Math.max(1, ...Object.values(P).map((a) => a[0])), grid = el('div', 'nmap'), lean = (a) => Math.round(a[3] / a[1]);
     const say = (m) => { const a = P[m]; return noteName(m) + ': ' + (!a || !a[0] ? 'not played' : 'played ' + a[0] + (a[0] === 1 ? ' time' : ' times') + (a[1] < 3 ? ', too few measured to say how well in tune' : ', within 20 cents ' + a[2] + ' of ' + a[1] + ' times (' + pct(a[2] / a[1]) + ')' + (Math.abs(lean(a)) >= 3 ? ', on average ' + Math.abs(lean(a)) + ' cents ' + (lean(a) > 0 ? 'sharp' : 'flat') : ', centred'))) + '.'; };
     grid.append(el('span'));
@@ -837,6 +866,7 @@
       tones.insertAdjacentHTML('beforeend', trend(per((x) => x.tune[k]), '#4cc274'));
     });
     box.append(el('h3', 'day-head', one ? 'Its four notes' : 'The four notes'), el('p', 'pick-note', 'Used: the share of your chord tones on beats 1 and 3 that were this note. A quarter each is even. In tune: within 20 cents.'), tones);
+    if (one) box.append(chordChart(ch, st.at, what));
     box.append(el('h3', 'day-head', 'Beat by beat'));
     box.append(row('Beat 1 on a chord tone', m.b1, per((x) => x.b1)), row('Beat 3 on a chord tone', m.b3, per((x) => x.b3)), row('Half step into ' + (one ? 'it' : 'them'), m.ap, per((x) => x.ap)));
     if (one) {

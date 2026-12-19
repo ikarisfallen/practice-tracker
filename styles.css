@@ -495,3 +495,4 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 .ncell.few { border-style: dashed; background: none; color: var(--dim); }
 .ncell i { position: absolute; top: 0; right: 2px; font-style: normal; font-size: 9px; color: #ffe08a; }
 .ncell u { position: absolute; left: 0; bottom: 0; height: 3px; background: #9fc0ff; }
+.cchart { display: block; width: 100%; height: auto; flex: none; }
