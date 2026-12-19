@@ -163,6 +163,7 @@
   // What is kept. 'tracker-sessions': every Walking session on a tune of eight bars or more, with every note of it
   // (see closeSession). 'tracker-work': the exercises each tune has been given, by tune: { 'pt-al-10': [exercise] }.
   const sessions = load('tracker-sessions', []), work = load('tracker-work', {});
+  Object.keys(work).forEach((key) => work[key].forEach((w) => { if (w.kind === 'mix' && w.drill && w.drill.ex === 'walk') w.drill.ex = 'approach'; })); // (this exercise was Walking at first: see drillFor)
   const sessionsOf = (key) => sessions.filter((x) => x.key === key);
   const openWork = (key) => (work[key] || []).filter((w) => !w.won && !w.parked); // (parked: set aside for now, see stuck)
   const settled = (key) => sessionsOf(key).length >= 3 && !openWork(key).length;
@@ -282,11 +283,11 @@
       const bars = (c) => tc.prog.filter((x) => x.key === c.key).length, has = chordsOf(tc).filter((c) => c.pcs.includes(p.m % 12)).sort((x, y) => bars(y) - bars(x));
       return { ex: 'intone', chord: spot(has[0] || tc.prog[0]), opt: { pitch: p.m } };
     }
-    if (p.kind === 'mix') { // Walking on a ii–V–I of the tune (or what it has), where beat 4 has to be that kind
+    if (p.kind === 'mix') { // Approach notes on a ii–V–I of the tune (or what it has), where beat 4 has to be that kind: every bar starts on a named chord tone, so beat 4 has one note to aim at, and it is played once through
       const k = p.id.slice(4);
       let pr = null;
       chordsOf(tc).forEach((c) => { const f = progFor(tc, c, 'three'); if (f && (!pr || (f.kind === 251 && pr.kind !== 251))) pr = f; });
-      return pr ? { ex: 'walk', prog: pr, opt: { ap: k } } : { ex: 'walk', chord: spot(tc.prog[0]), opt: { ap: k } };
+      return pr ? { ex: 'approach', prog: pr, opt: { ap: k } } : { ex: 'approach', chord: spot(tc.prog[0]), opt: { ap: k } };
     }
     const ch = chordsOf(tc).find((c) => c.name === p.c);
     const ex = { b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach' }[p.kind];
@@ -1000,6 +1001,9 @@
   const JOINCAP = 2, B3CAP = 4;
   const joinCap = (ex) => (ex.two ? 1 : JOINCAP) * SCALE(), b3Cap = () => B3CAP * SCALE(); // (a 32-bar chorus: twice the marks a square)
   const good = (n) => !!n && n.state !== 'no';
+  // An approach exercise asked for in one kind only (More fifths on beat 4, and so on): scored like Called tones, a
+  // mark for every landing, four on each chord tone.
+  const oneKind = (ex) => !!(opt().ap && ex.join && !ex.enc && !ex.beat3 && !ex.called);
   function joins() {
     const g = [[0, 0], [0, 0], [0, 0], [0, 0]];
     run.bars.forEach((bar, b) => bar.notes.forEach((n, slot) => {
@@ -1033,13 +1037,13 @@
     return g;
   }
   function tallyJoin() {
-    const one = !!(run.ex.beat3 || run.ex.called), box = $('tone-grid');
-    const g = one ? (run.ex.called ? landings() : beat3s()).map((v) => [v]) : joins(), capAll = one ? b3Cap() : joinCap(run.ex);
+    const kind = oneKind(run.ex), one = !!(run.ex.beat3 || run.ex.called || kind), box = $('tone-grid');
+    const g = one ? (run.ex.called || kind ? landings() : beat3s()).map((v) => [v]) : joins(), capAll = one ? b3Cap() : joinCap(run.ex);
     let points = 0;
     box.classList.toggle('one', one);
     box.textContent = '';
     box.append(el('span'));
-    (one ? [run.ex.called ? 'landed on' : 'on beat 3'] : (run.ex.enc ? ['above, below', 'below, above'] : ['from below', 'from above'])).forEach((h) => box.append(el('span', 'tg-head', h)));
+    (one ? [run.ex.called || kind ? 'landed on' : 'on beat 3'] : (run.ex.enc ? ['above, below', 'below, above'] : ['from below', 'from above'])).forEach((h) => box.append(el('span', 'tg-head', h)));
     // Called tones: a note holds as many marks as the times it is called (four each, unless one is being called more).
     const called = (k) => calls.slice(1).filter((c) => c === k).length + (k ? 0 : 1);
     g.forEach((row, k) => {
@@ -1230,7 +1234,7 @@
       else if (arp || (!exit && (slot === 0 || (ex.climb && slot < 3)))) s.append(el('span', 'ghost', chordAt(i >> 2).degs[(st + slot) % 4]));
       if (ex.beat3 && slot === 2) s.append(el('span', 'ghost', 'ct')); // any chord tone but the one on beat 1
       if (ex.enc && slot >= 2) s.append(el('span', 'ghost', '↕')); // one of the two notes around the next bar's start
-      else if (slot === 3 && !arp) s.append(el('span', 'ghost', '→')); // an approach note: a half step, a scale step or the fifth
+      else if (slot === 3 && !arp) s.append(el('span', 'ghost', '→' + (oneKind(ex) ? AP_MARK[opt().ap] : ''))); // an approach note: a half step, a scale step or the fifth
     }
   }
 
@@ -1246,7 +1250,8 @@
   //  - Beat 4 has to lead into the note the next bar starts on: a half step, a scale step or the fifth (see apKind).
   function placeJoin(i, midi) {
     const b = i >> 2, slot = i & 3, bar = run.bars[b], pc = midi % 12, ch = chordAt(b), k = ch.pcs.indexOf(pc);
-    const ex = run.ex, full = (j) => !ex.beat3 && !ex.called && joins()[j.row][j.col] >= joinCap(ex);
+    const only = oneKind(run.ex) ? opt().ap : null; // an exercise in one kind of approach: beat 4 has to be that kind, and a landing is a landing from either side
+    const ex = run.ex, full = (j) => !ex.beat3 && !ex.called && !only && joins()[j.row][j.col] >= joinCap(ex);
     const arp = ex.two && !(b & 1), exit = ex.two && !arp; // Arpeggio, then exit: 1 3 5 7 up, then a free bar ending on an approach note
     let state = 'free', join = null, aim = null, order = 0, apk = null; // apk: the kind of approach note (see apKind); aim: the pitch an enclosure leads to; order: 0 above then below, 1 below then above
     if (exit && slot < 3) state = 'free';
@@ -1255,8 +1260,8 @@
       if (k !== startOf(b)) state = 'no';
       else if (b === 0) state = 'ok';
       else if (!prev || prev.state === 'no') state = 'over'; // real time: nothing to land from, so nothing to score
-      else if (ex.enc ? midi !== prev.aim : apKind(prev.midi, midi, chordAt(b - 1), ch) === null) state = 'no'; // (a half step or a scale step: the note right next to it; the fifth: that note in any octave)
-      else { join = { row: k, col: ex.called ? 0 : ex.enc ? prev.order : midi > prev.midi ? 0 : 1 }; state = full(join) ? 'over' : 'ok'; }
+      else if (ex.enc ? midi !== prev.aim : apKind(prev.midi, midi, chordAt(b - 1), ch) === null || (only && apKind(prev.midi, midi, chordAt(b - 1), ch) !== only)) state = 'no'; // (a half step or a scale step: the note right next to it; the fifth: that note in any octave)
+      else { join = { row: k, col: ex.called || only ? 0 : ex.enc ? prev.order : midi > prev.midi ? 0 : 1 }; state = full(join) ? 'over' : 'ok'; }
       if (ex.called && bar.missed && state === 'ok') { state = 'over'; join = null; } // stepped: found, but not on the first try
     } else if ((slot < 3 && ex.climb) || arp) {
       const prev = bar.notes[slot - 1]; // (in real time it can be missing or wrong: then only the note's name is checked)
@@ -1280,9 +1285,10 @@
       // d: how far above the target it is. A half step (11 below, 1 above), a scale step (10, 2, on a note of either chord's scale) or the fifth (7).
       const nx = chordAt(b + 1), d = (pc - nx.pcs[startOf(b + 1)] + 12) % 12, scale = inScale(ch, pc) || inScale(nx, pc);
       apk = d === 11 || d === 1 ? 'h' : (d === 10 || d === 2) && scale ? 's' : d === 7 ? 'd' : null;
+      if (only && apk !== only) apk = null;
       const land = apk === 'd' ? midi : d > 6 ? midi + 12 - d : midi - d;
       if (!apk || land < LOW || land > HIGH) state = 'no'; // (the note it leads to has to be one the app takes)
-      else if (b === BARS - 1) { join = { row: 0, col: d >= 10 ? 0 : 1 }; state = full(join) ? 'over' : 'ok'; } // the last bar leads back to the root
+      else if (b === BARS - 1) { join = { row: 0, col: only ? 0 : d >= 10 ? 0 : 1 }; state = full(join) ? 'over' : 'ok'; } // the last bar leads back to the root
       else state = 'ok';
     }
     // An approach note is spelled by where it is going: a sharp when it leads up (F♯ to G), a flat when it leads down (A♭ to G).
@@ -1456,7 +1462,7 @@
         : run.ex.climb && (bad(bar.notes[1]) || bad(bar.notes[2])) ? 'beats 2 and 3 have to climb to the next chord tones'
         : run.ex.enc && (bad(bar.notes[2]) || bad(bar.notes[3])) ? 'beats 3 and 4 have to enclose the next ' + tgt(b + 1) + ': one just above it, one a half step below'
         : run.ex.beat3 && bad(bar.notes[2]) ? 'beat 3 has to be a chord tone other than the ' + tgt(b)
-        : bad(bar.notes[3]) ? 'beat 4 has to lead into the next ' + tgt(b + 1) + ': a half step or a scale step from it, or the fifth above it' : '';
+        : bad(bar.notes[3]) ? (oneKind(run.ex) ? 'beat 4 has to be ' + (opt().ap === 'd' ? 'the fifth above' : 'a ' + AP[opt().ap] + ' from') + ' the next ' + tgt(b + 1) : 'beat 4 has to lead into the next ' + tgt(b + 1) + ': a half step or a scale step from it, or the fifth above it') : '';
     } else if (bar.notes.every((n) => n && n.state !== 'no')) {
       const ban = banned(b);
       bar.order = orderOf(bar); bar.pitches = pitchesOf(bar);
@@ -2188,6 +2194,7 @@
       if (cur.tune) box.append(el('p', '', 'This is one chorus of ' + cur.name + ': ' + BARS + ' bars, the chords written above them.' + (cur.half.some(Boolean) ? ' A bar with two chords changes on beat 3: beats 1 and 2 are notes of the first chord, beats 3 and 4 notes of the second.' : '') + ' Every beat uses the chord it is on. Nothing is passed or failed on a tune: every note is kept, and the report after each session is how you tell whether you are getting better at it.'));
       else if (cur.prog) box.append(el('p', '', 'On a progression every bar is on its own chord, written above the bar: ' + cur.prog.map((c) => c.name).join(', ') + ', four times over. What follows is the exercise as it is on one chord; here each bar uses the notes of its own chord.' + (e.join && !e.called ? ' The starting notes move round one step each line (1 3 5 7, then 3 5 7 1, and so on), so every chord gets every starting note.' : '')));
       box.append(el('p', '', e.play));
+      if (oneKind(e)) box.append(el('p', '', 'Here beat 4 has to be ' + (opt().ap === 'd' ? 'the fifth above the note that starts the next bar (marked V)' : 'a ' + AP[opt().ap] + ' above or below the note that starts the next bar (marked ' + AP_MARK[opt().ap] + ')') + ': the other approaches are not taken. The grid has one square for each of the four notes, and every landing adds a mark: four on each.'));
       if (opt().noRoot) box.append(el('p', '', 'Here beat 1 may not be the root: start every bar on the 3, the 5 or the 7.'));
       if (opt().tone !== undefined) box.append(el('p', '', 'Here the app calls the note you have not been using nearly every time its chord comes round.'));
       if (opt().pitch) box.append(el('p', '', 'Here the pitch is ' + noteName(opt().pitch) + '.'));
