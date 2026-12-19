@@ -561,11 +561,19 @@
     const open = openTunes();
     open.forEach((o) => {
       const sec = el('section', 'tune'), mine = sessionsOf(o.key), last = mine[mine.length - 1], head = el('button', 'tune-head'), text = el('span', 'tune-text'), ws = openWork(o.key);
+      // The expander on the left folds away what is under the tune (its skills to work on); which tunes are folded is kept.
+      const shut = !!(prefs.shut && prefs.shut[o.key]), fold = el('button', 'tune-fold'), row = el('div', 'tune-row');
+      fold.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      fold.setAttribute('aria-expanded', String(!shut)); fold.setAttribute('aria-label', (shut ? 'Show' : 'Hide') + ' the skills to work on for ' + tname(o.t, o.k));
+      fold.onclick = () => { prefs.shut = prefs.shut || {}; if (shut) delete prefs.shut[o.key]; else prefs.shut[o.key] = 1; save('tracker-prefs', prefs); renderHome(); };
+      sec.classList.toggle('shut', shut);
       text.append(el('b', '', tname(o.t, o.k)), el('span', '', last ? mine.length + (mine.length > 1 ? ' sessions' : ' session') + ' · last: ' + last.acc + '% of bars right' + (last.tune === null ? '' : ', ' + last.tune + '% in tune') : 'Not played yet'));
+      if (shut && ws.length) text.append(el('span', 'tune-count', ws.length + (ws.length === 1 ? ' skill' : ' skills') + ' to work on'));
       head.append(text);
       if (mine.length > 1) head.insertAdjacentHTML('beforeend', spark(mine.slice(-12).map((x) => x.acc)));
       head.onclick = () => playTune(o);
-      sec.append(head);
+      row.append(fold, head); sec.append(row);
+      if (shut) { box.append(sec); return; }
       if (!mine.length) sec.append(el('p', 'tune-note', 'Play it once. That session is your baseline, and its exercises come from how you played.'));
       else if (!ws.length) sec.append(el('p', 'tune-note', settled(o.key) ? 'Nothing open on this tune. Play it whenever you like.' : 'No exercise open. Keep playing it: three sessions settle a tune.'));
       ws.forEach((w) => sec.append(workRow(w)));
@@ -775,11 +783,13 @@
   let run = null;  // the exercise in progress
 
   const chordOf = (root, type, sharp) => ({ root, type, key: root + '-' + type.id, name: (sharp ? SHARPS[root] : rootName(root, type)) + type.label, sharp: !!sharp, pcs: type.iv.map((iv) => (root + iv) % 12), names: spell(root, type, sharp), scale: scaleOf(root, type, spell(root, type, sharp)).name, inside: scaleOf(root, type, spell(root, type, sharp)).inside, degs: type.deg });
-  // What a page shows over the bars when an exercise led to it: the exercise, and what was seen on the tune.
+  // What a page shows over the bars. When an exercise led to it: the exercise, and what was seen on the tune. On a
+  // tune's own page: the skills open on it, to keep in mind while playing it.
   function whyHere() {
-    const p = $('why-here'), w = cur && cur.work;
-    p.hidden = !w;
+    const p = $('why-here'), w = cur && cur.work, ws = !w && cur && cur.tune ? openWork(cur.key) : [];
+    p.hidden = !w && !ws.length;
     p.textContent = '';
+    if (ws.length) p.append(el('b', '', 'Working on: '), ws.map((x) => wText(x)[0]).join(' · '));
     if (!w) return;
     const tu = tuneOf(w.key);
     p.append(el('b', '', wText(w)[0] + '. '), tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' ' + (EXERCISES.find((e) => e.id === w.drill.ex).why || ''));

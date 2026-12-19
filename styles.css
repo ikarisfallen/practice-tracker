@@ -481,3 +481,9 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 .kbd-row .mod.held { background: var(--accent); border-color: var(--accent); color: #fff; }
 .vol { display: flex; align-items: center; gap: 12px; flex: none; height: 44px; font-size: 15px; }
 .vol span { width: 52px; } .vol input { flex: 1; min-width: 0; accent-color: var(--accent); } .vol b { width: 44px; text-align: right; font-weight: 600; }
+.tune-row { display: flex; align-items: stretch; gap: 6px; }
+.tune-row .tune-head { flex: 1; min-width: 0; }
+.tune-fold { flex: none; width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); }
+.tune-fold svg { width: 20px; height: 20px; transition: transform 0.15s; }
+.tune-fold[aria-expanded=true] svg { transform: rotate(90deg); }
+.tune-text .tune-count { color: #8fb0ff; }
