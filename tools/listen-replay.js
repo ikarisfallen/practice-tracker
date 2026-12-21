@@ -20,11 +20,11 @@ function report(label, exp, got) {
   return a;
 }
 
-function synth(notes, tempo, sr, fund, ring) {
+function synth(notes, tempo, sr, fund, ring, soft) { // soft: a repeated note is plucked this much softer (and on top of its own ring)
   const beat = 60 / tempo, lead = 0.6, x = new Float32Array(Math.ceil((lead + (notes.length + 2) * beat) * sr));
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   notes.forEach((m, k) => {
-    const f = T.hz(m), n0 = Math.round((lead + k * beat) * sr), len = Math.round((ring ? 2.5 : 0.92) * beat * sr), amp = 0.25 + 0.1 * rnd();
+    const f = T.hz(m), n0 = Math.round((lead + k * beat) * sr), len = Math.round((ring ? 2.5 : 0.92) * beat * sr), amp = (0.25 + 0.1 * rnd()) * (soft && k && notes[k - 1] === m ? soft : 1);
     for (let i = 0; i < len && n0 + i < x.length; i++) {
       const s = i / sr, env = Math.min(1, s / 0.004) * Math.exp(-s * 2.2) * (i > len - 300 ? (len - i) / 300 : 1);
       let v = fund * Math.sin(2 * Math.PI * f * s);
@@ -42,10 +42,11 @@ if (arg === '--synth') {
   let bad = 0;
   for (const inst of ['bass', 'cello']) for (const t of T.TESTS) {
     const exp = T.expected(t, inst); if (!exp) continue;
-    for (const [tag, fund, ring] of [['full', 1, false], ['quiet fundamental', 0.15, false], ['ringing', 1, true]]) {
-      if (ring && t.id !== 'ring') continue;
-      const sr = 48000, a = report(`${inst} ${t.id} (${tag})`, exp, T.replay(synth(exp, 80, sr, fund, ring), sr));
-      if (a && tag === 'full' && a.noteName < 0.9) bad++;
+    for (const [tag, fund, ring, soft] of [['full', 1, false], ['quiet fundamental', 0.15, false], ['ringing', 1, true], ['soft repluck', 1, true, 0.25]]) {
+      if (ring && t.id !== 'ring' && t.id !== 'repeat') continue;
+      if (soft && t.id !== 'repeat') continue;
+      const sr = 48000, a = report(`${inst} ${t.id} (${tag})`, exp, T.replay(synth(exp, 80, sr, fund, ring, soft), sr));
+      if (a && a.noteName < 0.9 && !soft) bad++; // (soft replucks are only shown: a synthetic pluck has no pick noise, so it says little about a real one)
     }
   }
   console.log('problems:', bad);

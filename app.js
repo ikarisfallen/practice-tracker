@@ -81,7 +81,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '19 Dec'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '21 Dec'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1672,6 +1672,23 @@
       : d.why === 'ring' ? what + ' was heard but taken for the note before it still ringing (level ×' + x(d.ratio) + ')'
       : what + ' was heard but its pitch was not clear (sure ' + x(d.conf) + ')';
   }
+  // How loud the input was. The listener throws away anything quieter than a fixed level (see listen.js), so with the
+  // gain too low notes go missing with nothing to say why. What is measured is the loudest moment of each half second
+  // of a run that had sound in it (over 0.004), and the middle one of those is the run's level. Under IN_LOW the run
+  // ends with a warning. Measured on a bass through a USB input: 0.012 with the gain too low (a third of the notes
+  // lost), 0.096 with it turned up (none lost). A peak at 0.99 or over is the input clipping; three or more of those
+  // also get a warning.
+  const IN_LOW = 0.03;
+  function inputLevel(r) {
+    const v = Object.values(r.lvl || {}).filter((p) => p > 0.004).sort((a, b) => a - b);
+    return v.length >= 8 ? { mid: v[v.length >> 1], clip: v.filter((p) => p >= 0.99).length } : null;
+  }
+  function inputNote(r) {
+    const L = inputLevel(r);
+    if (!L) return '';
+    if (L.clip >= 3) return ' Your input clipped ' + L.clip + ' times (too loud): turn the gain down a little.';
+    return L.mid < IN_LOW ? ' Your input was low, so notes may have been missed: turn up the gain on your bass or USB input until the level bar on the USB button goes past halfway when you play.' : '';
+  }
   // Out of tune, but nearly there. A pitch is first taken as the semitone nearest to it. When that is wrong for its
   // beat and the semitone on its other side is right, and the pitch is within NEAR of a semitone of that one (75 cents),
   // the right one is taken instead and marked 'near': the slot is orange and whatever the note scores is halved.
@@ -1711,17 +1728,19 @@
     let midi = Math.round(note.midi);
     if (midi < LOW || midi > HIGH) return;
     if (run.dead && midi === run.dead.midi && note.t - run.dead.at < 0.25) return;
-    // Inside a bar the very same note twice in a row is never taken: that is how the note just played, still
-    // ringing, shows up when it is heard as a new one. The first note of a bar may repeat the last note of the bar
-    // before, when it is a pluck of its own: it starts at least a quarter of a second after that note did (so it is
-    // not the same attack read twice), and the listener only reports a note again when its level more than doubles,
-    // not when it merely rings on. After a bar is cleared, that first note also has to wait until the ring from the
-    // last one has had time to be heard and thrown away.
-    // In the approach exercises beat 4 may repeat beat 3 on the same terms (5 7 1, then that 1 again to land on the 7).
+    // The same note again. The note just played, still ringing, can come back as a new one, so a repeat is only
+    // taken when it is a pluck of its own: the listener reports a note again only when its level more than doubles
+    // or its high overtones come back (see listen.js), and here it has to start well after the last one did. In
+    // Real-Time that is over a quarter of a second and over 0.6 of a beat, so it belongs to a beat of its own: any
+    // beat may repeat the one before (repeated notes are part of walking: about 7% of the notes that arrive on a new
+    // chord, and Chambers's doubled root). In Stepped, with no beats to go by, only the first note of a bar may repeat
+    // the last of the bar before (and in the approach exercises beat 4 may repeat beat 3: 5 7 1, then that 1 again
+    // to land on the 7). After a bar is cleared, the first note also has to wait until the ring from the last one
+    // has had time to be heard and thrown away.
     // moved: the pitch rounds to the note before, but sits well off where that note was and within reach of the next
     // semitone: a new note played out of tune (the landing after a half-step approach, say), not the old one ringing.
     const moved = midi === run.last && run.lastExact !== undefined && Math.abs(note.midi - midi) >= 1 - NEAR && Math.abs(note.midi - run.lastExact) >= 0.3;
-    const sameAgain = (slot) => !moved && midi === run.last && !((slot === 0 || (slot === 3 && run.ex.join)) && note.t > (run.sameOkAfter || 0) && note.t - run.lastAt > 0.25);
+    const sameAgain = (slot) => !moved && midi === run.last && !((run.rt || slot === 0 || (slot === 3 && run.ex.join)) && note.t > (run.sameOkAfter || 0) && note.t - run.lastAt > (run.rt ? Math.max(0.25, 0.6 * run.spb) : 0.25));
     if (!run.rt) {
       const b = run.pos >> 2, bar = run.bars[b], slot = run.pos & 3;
       if (sameAgain(slot)) return;
@@ -1807,7 +1826,7 @@
         if (loop) keys = await Promise.race([pianoLoad().catch(() => null), new Promise((r) => setTimeout(() => r(null), 5000))]); // (a slow first download: drums alone this time)
       }
       buildBars();
-      run = { rt, act: Date.now(), ex: exercise(), stage: rt ? prefs.tempo : 's', pos: 0, good: 0, judged: 0, round: 1, stats: {}, ev: [], total: 0, sBars: 0, sGood: 0, sWhy: {}, cN: 0, cSum: 0, cIn: 0, cLean: 0, drops: [], crowd: [], bars: Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null })) };
+      run = { rt, act: Date.now(), ex: exercise(), stage: rt ? prefs.tempo : 's', pos: 0, good: 0, judged: 0, round: 1, stats: {}, ev: [], total: 0, sBars: 0, sGood: 0, sWhy: {}, cN: 0, cSum: 0, cIn: 0, cLean: 0, drops: [], crowd: [], lvl: {}, bars: Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null })) };
       if (marks(run.ex)) tally(); else score(0);
       if (rt) {
         if (latency === null) latency = (c.outputLatency || 0.04) + 0.02;
@@ -1855,14 +1874,14 @@
   const ROUNDS = 4; // Walking is four times round: long enough to say something, and the same length every session
   function again() {
     const r = run, m = record(r);
-    if (r.round >= ROUNDS) { r.done = true; endRun(); say('All ' + ROUNDS + ' rounds done. Last round: ' + m[0], m[1]); renderPrefs(); sessionEnd(r, true); return; }
+    if (r.round >= ROUNDS) { r.done = true; endRun(); const low = inputNote(r); say('All ' + ROUNDS + ' rounds done. Last round: ' + m[0] + low, low ? 'bad' : m[1]); renderPrefs(); sessionEnd(r, true); return; }
     r.round++; r.good = 0; r.judged = 0; r.pos = 0; r.drops = []; r.crowd = []; r.carry = null;
     r.bars = Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null }));
     if (r.rt) r.start += BARS * 4 * r.spb;
     markNow(-1);
     buildBars();
     score(0);
-    say('Round ' + r.round + ' of ' + ROUNDS + '. Last round: ' + m[0], m[1]);
+    const low = inputNote(r); say('Round ' + r.round + ' of ' + ROUNDS + '. Last round: ' + m[0] + low, low ? 'bad' : m[1]);
     renderPrefs();
     if (!r.rt) markNow(0);
   }
@@ -1897,6 +1916,7 @@
     let used = 0, of = 0;
     chordsOf(cur).forEach((ch) => { const st = (r.stats[ch.name] || { n: {} }).n; rowsOf(ch).forEach((m) => { of++; if (st[m]) { used++; (n[ch.name] = n[ch.name] || {})[m] = st[m]; } }); });
     const s = { d: today(), t: Date.now(), key: cur.key, stage: r.stage, rounds: r.done ? ROUNDS : r.round - 1, bars: r.sBars, acc: Math.round(r.sGood / r.sBars * 100), tune: r.cN ? Math.round(r.cIn / r.cN * 100) : null, cents: r.cN ? Math.round(r.cSum / r.cN) : null, lean: r.cN ? Math.round(r.cLean / r.cN) : null, used, of, n, why: r.sWhy, ev: r.ev };
+    { const L = inputLevel(r); if (L) { s.lvl = Math.round(L.mid * 1000) / 1000; if (L.clip) s.clip = L.clip; } } // the input's level (see IN_LOW)
     sessions.push(s);
     chordStats(s); pitchStats(s); // its totals for each chord and each pitch, kept for the Progress page
     while (sessions.length > 600) sessions.shift();
@@ -1958,6 +1978,7 @@
     strengths(s).forEach((t) => list.append(el('p', 'rep-line rep-good', '✓ ' + t)));
     // This session.
     list.append(el('h3', 'day-head', 'This session'), el('p', 'pick-note', (s.rounds >= ROUNDS ? 'All ' + ROUNDS + ' rounds, ' : s.rounds ? s.rounds + ' full round' + (s.rounds > 1 ? 's' : '') + ' and part of another, ' : 'Part of one round, ') + what + '. ' + (prev.length ? 'Against the average of your last ' + (prev.length > 1 ? prev.length + ' sessions' : 'session') + ' on this tune ' + what + '.' : 'Your first session on this tune ' + what + ': the baseline the next one is compared with.')));
+    if (s.lvl !== undefined && (s.lvl < IN_LOW || s.clip >= 3)) list.append(el('p', 'rep-line rep-warn', s.clip >= 3 ? '⚠ Your input clipped ' + s.clip + ' times in this session (too loud). Turn the gain down a little.' : '⚠ Your input was low in this session, so some notes may have been missed and counted against you. Turn up the gain on your bass or USB input.'));
     line('Bars right', s.acc + '%', s.acc, avg(prev, (x) => x.acc), p100, 2);
     line('In tune', s.tune === null ? 'not measured' : s.tune + '% within 20 cents', s.tune, avg(prev, (x) => x.tune), p100, 2);
     { const F = s.ev ? facets(tc, [s]) : {}, m = F['mix:h'], was = (k) => avg(prev.filter((x) => x.ev), (x) => { const f = facets(tc, [x])['mix:' + k]; return f ? f.v * 100 : null; });
@@ -2025,7 +2046,8 @@
   }
   function finish() {
     const r = endRun(), m = record(r);
-    say(m[0] + (whys.some(Boolean) ? ' Tap a red or orange bar to see why.' : ''), m[1]);
+    const low = inputNote(r);
+    say(m[0] + (whys.some(Boolean) ? ' Tap a red or orange bar to see why.' : '') + low, low ? 'bad' : m[1]);
     renderPrefs();
   }
   // A run (or one round of Walking) is over. On a tune nothing is passed or failed: its sessions are compared in the
@@ -2046,7 +2068,7 @@
     return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (r.good >= pass ? '. Passed ✓' + more : '. ' + pass + ' to pass.'), r.good >= pass ? '' : 'bad'];
   }
 
-  function stop(report) { const r = endRun(); if (r) { if (r.ex.walk) sessionEnd(r, !!report); say('Stopped.' + (whys.some(Boolean) ? ' Tap a red or orange bar to see why.' : '')); renderPrefs(); } }
+  function stop(report) { const r = endRun(); if (r) { if (r.ex.walk) sessionEnd(r, !!report); const low = r.rt ? inputNote(r) : ''; say('Stopped.' + (whys.some(Boolean) ? ' Tap a red or orange bar to see why.' : '') + low, low ? 'bad' : ''); renderPrefs(); } }
 
   /* ---------------- sound out: metronome, drums and piano ---------------- */
 
@@ -2165,6 +2187,7 @@
       let peak = 0;
       for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
       level = Math.max(peak, level * 0.8);
+      if (run && run.rt) { const k = Math.floor(ev.data.t * 2); run.lvl[k] = Math.max(run.lvl[k] || 0, peak); } // the input's loudest moment in each half second (see inputNote)
       listener.push(d, ev.data.t).forEach(heard);
     };
     sink.gain.value = 0; // the input is listened to, never played back

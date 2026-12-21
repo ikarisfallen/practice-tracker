@@ -268,6 +268,14 @@
     const done = [], soft = []; // attacks already dealt with; soft ones already read
     const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
     const rms = (from, to) => { const a = Math.max(0, Math.round(from * sr)), b = Math.min(buf.length, Math.round(to * sr)); let e = 0; for (let i = a; i < b; i++) e += buf[i] * buf[i]; return b > a ? Math.sqrt(e / (b - a)) : 0; };
+    // How much the high overtones jumped at an attack: the level of the sample-to-sample differences (which weigh
+    // each frequency by how high it is) just after it, against just before. A ringing string loses its high
+    // overtones first and a new pluck brings them back, so this tells a pluck of the note still ringing from the
+    // ring itself even when the level hardly rises. On a bass through a USB input (three takes of open strings,
+    // 21 Dec 2026): every pluck x1.8 to x46, every rise in level that was not a pluck x1.13 or under.
+    const hfRms = (from, to) => { const a = Math.max(1, Math.round(from * sr)), b = Math.min(buf.length, Math.round(to * sr)); let e = 0; for (let i = a; i < b; i++) { const v = buf[i] - buf[i - 1]; e += v * v; } return b > a ? Math.sqrt(e / (b - a)) : 0; };
+    const hfJump = (on) => { const pre = hfRms(on - 0.07, on - 0.015); return pre > 0 ? hfRms(on - 0.01, on + 0.05) / pre : 99; };
+    const HF_NEW = 1.5;
     return {
       push(data, t) {
         const keep = Math.max(0, Math.min(buf.length, KEEP - data.length)), all = new Float32Array(keep + data.length);
@@ -305,8 +313,9 @@
             if (!p || p.conf < 0.4) { drop('unsure', p); continue; }
             // The note just reported, still sounding, and heard again: a string left ringing swells when a finger
             // shifts on it or the hand moves, and that is not a new note. Plucking it again more than doubles its
-            // level (the ring has died back, or the finger stopped it first); a swell does not.
-            if (before >= 0.004 && pcOf(p.midi) === lastPc && after < before * 2.2) { drop('ring', p); continue; }
+            // level (the ring has died back, or the finger stopped it first), or brings its high overtones back
+            // (hfJump); a swell does neither.
+            if (before >= 0.004 && pcOf(p.midi) === lastPc && after < before * 2.2 && hfJump(on) < HF_NEW) { drop('ring', p); continue; }
             lastPc = pcOf(p.midi); lastMidi = Math.round(p.midi); out.push({ t: abs, midi: p.midi });
             continue;
           }

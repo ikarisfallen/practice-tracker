@@ -18,6 +18,7 @@
     { id: 'low', label: 'Lowest string, chromatic, F up to F', both: 'F1 F#1 G1 Ab1 A1 Bb1 B1 C2 C#2 D2 Eb2 E2 F2' },
     { id: 'line', label: 'Minor ii-V-i in G minor, low (Am7♭5 | D7 | Gm7 | G)', both: 'A1 C2 Eb2 G2 F#2 D2 C2 A1 G1 A1 Bb1 D2 G2' },
     { id: 'ring', label: 'Walking with notes left ringing: G minor line, let each note ring into the next', both: 'G1 A1 Bb1 B1 C2 D2 Eb2 E2 F2 E2 Eb2 D2 G1' },
+    { id: 'repeat', label: 'Repeated notes: each note four times, letting it ring between', both: 'F1 F1 F1 F1 C2 C2 C2 C2 G2 G2 G2 G2 D3 D3 D3 D3' },
     { id: 'high', label: 'Upper register, an octave up the top string', bass: 'D3 E3 F#3 G3 A3 B3 C#4 D4', cello: 'A3 B3 C#4 D4 E4 F#4 G#4 A4' },
     { id: 'top', label: 'Cello only: above the octave (A4 to E5)', cello: 'A4 B4 C#5 D5 E5' },
     { id: 'free', label: 'Free play: no target, just shows what it hears', both: '' },

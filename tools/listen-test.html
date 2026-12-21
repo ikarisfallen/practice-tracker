@@ -209,6 +209,12 @@ so the listener can be tuned on your real instrument. The app itself takes notes
       h += '<table><tr><th>#</th><th>Time</th><th>Heard</th><th>Hz</th></tr>' + r.notes.map((x, i) =>
         `<tr><td>${i + 1}</td><td>${(x.t - r.first).toFixed(2)} s</td><td>${fmt(x.midi)}</td><td>${T.hz(x.midi).toFixed(1)}</td></tr>`).join('') + '</table>';
     }
+    { // the input's level, as the app judges it (IN_LOW in app.js): the middle of the loudest moment of each half second with sound in it
+      const v = []; for (let i = 0; i < r.x.length; i += r.sr / 2) { let p = 0; for (let k = i; k < Math.min(r.x.length, i + r.sr / 2); k += 4) p = Math.max(p, Math.abs(r.x[k])); if (p > 0.004) v.push(p); }
+      v.sort((a, b) => a - b); r.level = v.length ? v[v.length >> 1] : 0; r.clips = v.filter((p) => p >= 0.99).length;
+      if (r.clips >= 3) h += '<p class="wrong">Your input clipped ' + r.clips + ' times: turn the gain down a little.</p>';
+      else if (v.length >= 8 && r.level < 0.03) h += '<p class="wrong">Your input is low (' + r.level.toFixed(3) + '; the app wants 0.03 or more), so quiet notes get lost. Turn up the gain on your bass or USB input.</p>';
+    }
     if (r.dropped.length) h += '<p class="hint">Attacks the listener set aside: ' + r.dropped.map((d) => `${fmt(d.midi)} (${d.why})`).join(', ') + '. "ring" and "soft" are its guards against a string left ringing; "unsure" is a pitch it could not read clearly.</p>';
     $('results').innerHTML = h;
   }
@@ -220,6 +226,7 @@ so the listener can be tuned on your real instrument. The app itself takes notes
       L.push(s.rows.map((x) => `${fmt(x.exp)}>${fmt(x.heard)}${x.kind === 'right' ? '' : '(' + x.kind + ')'}`).join(' '));
     } else L.push('heard: ' + r.notes.map((x) => fmt(x.midi)).join(' '));
     if (r.dropped.length) L.push('set aside: ' + r.dropped.map((d) => `${fmt(d.midi)}(${d.why})`).join(' '));
+    L.push('input level ' + (r.level || 0).toFixed(3) + (r.level < 0.03 ? ' (low)' : '') + (r.clips ? ', clipped ' + r.clips : ''));
     if (r.high) L.push(r.high + ' notes above E4 (the app takes F1 to E4)');
     L.push(navigator.userAgent);
     return L.join('\n');

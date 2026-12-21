@@ -68,6 +68,16 @@ Copy results gives text to paste into a chat; Save take writes a 16-bit WAV name
 `node tools/listen-replay.js --synth` runs every test on synthetic notes (all 100% on 21 Dec 2026, about 30 s).
 Use real takes to tune `listen.js`, and re-run `--synth` after any change to it.
 
+Input level and repeated notes (21 Dec 2026, from the first takes on the player's electric bass through USB on a
+Pixel): with the gain too low a third of the notes were lost under the listener's fixed floor (0.004 in
+`liveListener`), with nothing to say why. `inputLevel()` / `inputNote()` / `IN_LOW` in app.js now measure each
+Real-Time run (`run.lvl`, filled in `openInput`) and warn at the end of a run or round, keep `s.lvl` / `s.clip` with
+the session, and put a warning line (`.rep-warn`) in its report. Repeated notes: the listener also takes the same
+note again when its high overtones jump (`hfJump`, `HF_NEW` in listen.js), and in Real-Time `sameAgain` in
+`heard()` lets any beat repeat the one before (it used to refuse it on beats 2 to 4, which showed as a missing note).
+Lowering the floor to 0.002 rescued the quiet takes with no extra notes, but is not done yet: wait for a take of the
+ringing line.
+
 ## app.js, top to bottom
 
 **Constants.** `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),

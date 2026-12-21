@@ -423,6 +423,7 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 #why-here b { color: var(--text); font-weight: 600; }
 #why-here[hidden] { display: none; }
 .rep-good { color: #8fd0a4; }
+.rep-warn { color: var(--warn); }
 .day-head.first { margin-top: 0; padding-top: 0; border-top: 0; }
 #report-list .work { margin: 4px 0 0; }
 
