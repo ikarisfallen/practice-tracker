@@ -81,7 +81,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '21 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '21 Dec e'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -264,10 +264,10 @@
   }
   // When one of those is a weakness, and when it is not one any more. min: how many times it has to have come up
   // before anything is said. bad: an exercise is given when v is under this. goal: the exercise is over when v has been
-  // at or over this in three sessions running. sev: which weaknesses come first (getting the notes right, before variety).
+  // at or over this on three days running (see histOf). sev: which weaknesses come first (getting the notes right, before variety).
   const RULES = {
-    ct: { min: 8, bad: 0.7, goal: 0.85, sev: 0.95 }, // (only at level 2: see LEVELS)
-    b1: { min: 4, bad: 0.7, goal: 0.85, sev: 0.9 }, b3: { min: 4, bad: 0.7, goal: 0.85, sev: 0.85 }, ap: { min: 4, bad: 0.6, goal: 0.8, sev: 0.8 },
+    ct: { min: 8, bad: 0.7, goal: 0.9, sev: 0.95 }, // (only at level 2: see LEVELS)
+    b1: { min: 4, bad: 0.7, goal: 0.9, sev: 0.9 }, b3: { min: 4, bad: 0.7, goal: 0.9, sev: 0.85 }, ap: { min: 4, bad: 0.6, goal: 0.9, sev: 0.8 }, // getting the notes right: 90% (not 95%, as the listener still misreads the odd note)
     deg: { min: 8, bad: 0.06, goal: 0.12, sev: 0.6 }, nr1: { min: 6, bad: 0.25, goal: 0.4, sev: 0.55 }, in: { min: 8, bad: 0.5, goal: 0.7, sev: 0.5 },
     ord: { min: 6, bad: 0.41, goal: 0.55, sev: 0.45 }, bal: { min: 6, bad: 0.12, goal: 0.25, sev: 0.4 },
     rng: { min: 12, bad: 0.5, goal: 0.75, sev: 0.5 }, // a chord played in a tight box: under half of the player's own range (see reach), over 12 right notes or more
@@ -279,7 +279,7 @@
   // Levels (PLAN.md): what a tune is being played for. Every number above is still measured and shown, but on a tune
   // only the kinds of its level give exercises (kinds; a pitch's tuning always may), and the level is passed by its
   // checks alone. Each level keeps the one before it, except that from level 3 beat 4 is an approach note and need not
-  // be a chord tone. A level is passed at a tempo when all its checks are met in three sessions running there (RUN);
+  // be a chord tone. A level is passed at a tempo when all its checks are met on three days running there (RUN, see streakAt);
   // the tune then moves up a tempo (STAGES), and at its goal tempo (target) up a level. After level 5 at the goal
   // every kind gives exercises again (levels 6 and 7, line shape and the masters' cells, are still to come).
   const LEVELS = {
@@ -293,10 +293,10 @@
   // The goals are the exercises' own (RULES, MIX_D). The root on beat 1 in at most three bars in four: the research
   // puts the masters at 54% (Chambers, Carter) to 77% (Brown).
   const CHECKS = {
-    ct: { label: 'Every beat a chord tone', goal: 0.85, min: 16 },
-    b1: { label: 'Beat 1 a chord tone', goal: 0.85, min: 8 },
-    b3: { label: 'Beat 3 a chord tone', goal: 0.85, min: 8 },
-    ap: { label: 'Beat 4 leading in', goal: 0.8, min: 8 },
+    ct: { label: 'Every beat a chord tone', goal: 0.9, min: 16 },
+    b1: { label: 'Beat 1 a chord tone', goal: 0.9, min: 8 },
+    b3: { label: 'Beat 3 a chord tone', goal: 0.9, min: 8 },
+    ap: { label: 'Beat 4 leading in', goal: 0.9, min: 8 },
     'mix:h': { label: 'Half steps on beat 4', goal: 0.25, min: 16 },
     'mix:s': { label: 'Scale steps on beat 4', goal: 0.25, min: 16 },
     'mix:d': { label: 'Fifths on beat 4', goal: MIX_D.goal, min: 16 },
@@ -328,11 +328,18 @@
     return { rows, ok: rows.every((r) => r.ok) };
   }
   // Sessions passed out of those judged at a level and tempo on a tune, in all and today: [right, all, right today, all today].
-  const passTally = (key, lv, st) => { const l = sessionsOf(key).filter((x) => x.lv === lv && x.stage === st && !x.few), d = l.filter((x) => x.d === today()); return [l.filter((x) => x.pass).length, l.length, d.filter((x) => x.pass).length, d.length]; };
-  const tallyLine = (q, st) => (q[1] ? 'Sessions passed at ' + st + ': ' + (q[3] ? q[2] + ' of ' + q[3] + ' today, ' : '') + q[0] + ' of ' + q[1] + ' in all.' : '');
-  // Sessions in a row, the latest first, that passed level lv at tempo st on a tune (at most RUN).
-  const streakAt = (key, lv, st) => { const l = sessionsOf(key).filter((x) => x.lv === lv && x.stage === st); let n = 0; while (n < l.length && l[l.length - 1 - n].pass) n++; return Math.min(RUN, n); };
-  // After a session: passed in RUN sessions running at the tune's tempo or over, it goes up a tempo, or at its goal up
+  // [days passed, days played, sessions passed today, sessions today] at a level and tempo (days: their first session).
+  const passTally = (key, lv, st) => { const l = sessionsOf(key).filter((x) => x.lv === lv && x.stage === st && !x.few), f = firstOf(l), d = l.filter((x) => x.d === today()); return [f.filter((x) => x.pass).length, f.length, d.filter((x) => x.pass).length, d.length]; };
+  const tallyLine = (q, st) => (q[1] ? 'Days passed at ' + st + ': ' + q[0] + ' of ' + q[1] + (q[3] ? ' (today: ' + q[2] + ' of ' + q[3] + ' sessions).' : '.') : '');
+  // A level is judged by DAYS, not sessions: playing well three times in one sitting shows less than playing well cold on
+  // three days (what sticks is what is there the next day, after sleep). On each day the first session judged at a
+  // level and tempo is the one that counts (s.first: the cold test); later ones that day are practice, shown but not
+  // counted. Days in a row, the latest first, whose counted session passed level lv at tempo st (at most RUN); a failed
+  // day starts the count again, a day not played does not.
+  const firstOf = (l) => { const seen = {}; return l.filter((x) => !x.few && !seen[x.d] && (seen[x.d] = true)); };
+  const daysAt = (key, lv, st) => firstOf(sessionsOf(key).filter((x) => x.lv === lv && x.stage === st));
+  const streakAt = (key, lv, st) => { const l = daysAt(key, lv, st); let n = 0; while (n < l.length && l[l.length - 1 - n].pass) n++; return Math.min(RUN, n); };
+  // After a session: passed on RUN days running (each day's first session) at the tune's tempo or over, it goes up a tempo, or at its goal up
   // a level (starting again two tempos under the goal). Returns what changed, in words, or ''.
   // Two sessions in a row under the level at the tune's tempo (since it last moved: L.since) bring it down a tempo; it
   // comes back up the usual way. A session too short to judge (s.few) is neither.
@@ -340,9 +347,9 @@
     const L = levelOf(s.key), lv = L.lv;
     if (!L.done && s.lv === lv && s.stage === L.tempo && !s.pass && !s.few && L.tempo !== STAGES[0]) {
       const l = sessionsOf(s.key).filter((x) => x.lv === lv && x.stage === s.stage && x.t > (L.since || 0) && !x.few);
-      if (l.length >= 2 && !l[l.length - 2].pass) { L.tempo = stageAdd(L.tempo, -1); L.since = s.t; save('tracker-levels', levels); s.drop = true; return 'Two sessions in a row under level ' + lv + ' at ' + s.stage + ', so this tune is now at ' + L.tempo + '. Pass it there ' + RUN + ' times running and it goes back up.'; }
+      if (l.length >= 2 && !l[l.length - 2].pass) { L.tempo = stageAdd(L.tempo, -1); L.since = s.t; save('tracker-levels', levels); s.drop = true; return 'Two sessions in a row under level ' + lv + ' at ' + s.stage + ', so this tune is now at ' + L.tempo + '. Pass it there on ' + RUN + ' days running and it goes back up.'; }
     }
-    if (L.done || s.lv !== lv || +s.stage < +L.tempo || streakAt(s.key, lv, s.stage) < RUN) return '';
+    if (L.done || s.lv !== lv || !s.first || +s.stage < +L.tempo || streakAt(s.key, lv, s.stage) < RUN) return '';
     L.since = s.t;
     let say;
     if (+s.stage >= +L.target) {
@@ -353,7 +360,7 @@
         save('tracker-work', work);
         say = 'Level ' + lv + ' passed at your goal tempo, ' + L.target + '. Level ' + L.lv + ' opens: ' + LEVELS[L.lv].name + ', starting at ' + L.tempo + '.';
       }
-    } else { L.tempo = stageAdd(s.stage, 1); say = 'Level ' + lv + ' passed at ' + s.stage + ', ' + RUN + ' sessions running. Next: the same at ' + L.tempo + '.'; }
+    } else { L.tempo = stageAdd(s.stage, 1); say = 'Level ' + lv + ' passed at ' + s.stage + ', ' + RUN + ' days running. Next: the same at ' + L.tempo + '.'; }
     save('tracker-levels', levels);
     return say;
   }
@@ -438,9 +445,11 @@
   // An exercise's number in one session, or null when the session has too little of it to say.
   const valueAt = (w, s) => { const f = facets(tuneChords(w.key), [s])[w.id]; return f && f.n >= Math.max(3, RULES[w.kind].min / 2) ? f.v : null; };
   // Its number in each session since it was given, on the same tune at the same tempo.
-  const histOf = (w) => sessions.filter((x) => x.key === w.key && x.stage === w.stage && x.t > w.t && x.ev).map((x) => valueAt(w, x)).filter((v) => v !== null);
+  // An exercise's number on the tune since it was found: one per day, from that day's first session that measured it
+  // (the cold test, as for levels), so that it is fixed only when it shows on three different days.
+  const histOf = (w) => { const seen = {}; return sessions.filter((x) => x.key === w.key && x.stage === w.stage && x.t > w.t && x.ev).map((x) => [x.d, valueAt(w, x)]).filter(([d, v]) => v !== null && !seen[d] && (seen[d] = true)).map(([, v]) => v); };
   const streakOf = (w) => { const h = histOf(w), g = goalOf(w); let n = 0; while (n < h.length && h[h.length - 1 - n] >= g) n++; return Math.min(3, n); };
-  // After a session on a tune: close the exercises whose number has held for three sessions, and give new ones for
+  // After a session on a tune: close the exercises whose number has held on three days, and give new ones for
   // the weakest things in this session, up to OPEN_MAX open at once and no two on the same chord at a time.
   // An exercise that is being done but is not showing on the tune. Looked at each time it has been passed on four
   // more days (STUCK_DAYS) with the tune played since. Moved a quarter of the way to its goal or more: it stays as it
@@ -580,7 +589,7 @@
   // The home page is the tunes that are open, each with the exercises it has been given. Nothing else is on it: a
   // chord or a progression only has a page while an exercise is played on it.
   // A tune's level in a line: 'Level 3 · Step into the change · at 80, goal 140 · 1 of 3'.
-  const levelLine = (key) => { const L = levelOf(key), n = streakAt(key, L.lv, L.tempo); return L.done ? 'Level ' + TOP + ' done at ' + L.target + ' · more levels to come' : 'Level ' + L.lv + ' · ' + LEVELS[L.lv].name + ' · at ' + L.tempo + ', goal ' + L.target + (n ? ' · passed ' + n + ' of ' + RUN : ''); };
+  const levelLine = (key) => { const L = levelOf(key), n = streakAt(key, L.lv, L.tempo); return L.done ? 'Level ' + TOP + ' done at ' + L.target + ' · more levels to come' : 'Level ' + L.lv + ' · ' + LEVELS[L.lv].name + ' · at ' + L.tempo + ', goal ' + L.target + (n ? ' · passed ' + n + ' of ' + RUN + ' days' : ''); };
   const playTune = (o) => {
     const last = sessionsOf(o.key).slice(-1)[0];
     if (last && last.stage === 's') prefs.mode = 'step'; else prefs.mode = 'rt';
@@ -634,7 +643,7 @@
     const out = [];
     Object.keys(work).forEach((key) => work[key].forEach((w) => {
       const ss = sessions.filter((x) => x.key === w.key && x.stage === w.stage && x.t > w.t && x.ev), now = ss.filter((x) => x.d === today()), before = ss.filter((x) => x.d !== today()).map((x) => valueAt(w, x)).filter((v) => v !== null);
-      if (w.won && sessions.some((x) => x.t === w.won && x.d === today())) { out.push(['good', '✓ ' + wText(w)[0] + ': held for three sessions. Closed.']); return; }
+      if (w.won && sessions.some((x) => x.t === w.won && x.d === today())) { out.push(['good', '✓ ' + wText(w)[0] + ': shown on three days. Closed.']); return; }
       if (w.won || !now.length) return;
       const v = valueAt(w, now[now.length - 1]), was = before.length ? before[before.length - 1] : w.base;
       if (v !== null && Math.abs(v - was) >= 0.05) out.push([v > was ? 'good' : 'down', wText(w)[0] + ': ' + pct(was) + ' → ' + pct(v) + ' on the tune.']);
@@ -657,7 +666,7 @@
     top.append(el('b', '', wText(w)[0]));
     if (did) top.append(el('i', 'work-done', '✓ today'));
     b.append(top, el('span', 'work-where', drillName(w)));
-    b.append(el('span', 'work-val', pct(w.base) + ' when found' + (h.length ? ' → ' + pct(h[h.length - 1]) + ' last time' : '') + ' · goal ' + pct(g) + (streakOf(w) ? ' · held ' + streakOf(w) + ' of 3 sessions' : '')));
+    b.append(el('span', 'work-val', pct(w.base) + ' when found' + (h.length ? ' → ' + pct(h[h.length - 1]) + ' last time' : '') + ' · goal ' + pct(g) + (streakOf(w) ? ' · held ' + streakOf(w) + ' of 3 days' : '')));
     const rl = runsLine(w); if (rl || w.tempo) b.append(el('span', 'work-runs', [rl, w.tempo ? 'at ' + w.tempo + ' for now (back up to ' + w.up + ')' : ''].filter(Boolean).join(' · ')));
     if (w.note) b.append(el('span', 'work-note', w.note));
     b.onclick = () => { if (ret) $('report').hidden = true; openDrill(w, ret); };
@@ -705,7 +714,7 @@
       else if (!ws.length) sec.append(el('p', 'tune-note', settled(o.key) ? 'Nothing open on this tune. Play it whenever you like.' : 'No exercise open. Keep playing it: three sessions settle a tune.'));
       ws.forEach((w) => sec.append(workRow(w)));
       (work[o.key] || []).filter((w) => w.parked && !w.won).forEach((w) => sec.append(el('p', 'tune-note', 'Set aside for now: ' + wText(w)[0] + '. ' + pct(w.base) + ' when found, ' + pct(lastValue(w)) + ' last time. It comes back later.')));
-      (work[o.key] || []).filter((w) => w.won).slice(-2).forEach((w) => sec.append(el('p', 'tune-won', '✓ ' + wText(w)[0] + ': held for three sessions.')));
+      (work[o.key] || []).filter((w) => w.won).slice(-2).forEach((w) => sec.append(el('p', 'tune-won', '✓ ' + wText(w)[0] + ': shown on three days.')));
       box.append(sec);
     });
     const nextUp = PATH.map(([id, k]) => ({ t: TUNES.find((x) => x.id === id), k })).find((p) => !open.some((o) => o.key === tkeyOf(p.t, p.k)));
@@ -1004,7 +1013,7 @@
       sel.setAttribute('aria-label', 'Goal tempo for this tune');
       sel.onchange = () => { L.target = sel.value; if (+L.tempo > +L.target) L.tempo = L.target; if (L.done && +L.target > +L.tempo) L.done = false; save('tracker-levels', levels); whyHere(); };
       if (L.done) box.append(el('b', '', 'Level ' + TOP + ' done at ' + L.target + '. '), 'Every skill on this tune can give exercises again. More levels are to come. ');
-      else box.append(el('b', '', 'Level ' + L.lv + ': ' + LEVELS[L.lv].name + '. '), LEVELS[L.lv].aim + ' Play it at ' + L.tempo + (n ? ': passed ' + n + ' of ' + RUN + ' sessions running there. ' : ': pass it ' + RUN + ' sessions running to move up. ') + tallyLine(passTally(cur.key, L.lv, L.tempo), L.tempo) + ' ');
+      else box.append(el('b', '', 'Level ' + L.lv + ': ' + LEVELS[L.lv].name + '. '), LEVELS[L.lv].aim + ' Play it at ' + L.tempo + (n ? ': passed on ' + n + ' of ' + RUN + ' days running there. ' : ': pass it on ' + RUN + ' days running to move up (each day\'s first session there counts). ') + tallyLine(passTally(cur.key, L.lv, L.tempo), L.tempo) + ' ');
       box.append('Goal tempo ', sel);
       p.append(box);
     }
@@ -2023,7 +2032,7 @@
     chordsOf(cur).forEach((ch) => { const st = (r.stats[ch.name] || { n: {} }).n; rowsOf(ch).forEach((m) => { of++; if (st[m]) { used++; (n[ch.name] = n[ch.name] || {})[m] = st[m]; } }); });
     const s = { d: today(), t: Date.now(), key: cur.key, stage: r.stage, rounds: r.done ? ROUNDS : r.round - 1, bars: r.sBars, acc: Math.round(r.sGood / r.sBars * 100), tune: r.cN ? Math.round(r.cIn / r.cN * 100) : null, cents: r.cN ? Math.round(r.cSum / r.cN) : null, lean: r.cN ? Math.round(r.cLean / r.cN) : null, used, of, n, why: r.sWhy, ev: r.ev };
     { const L = inputLevel(r); if (L) { s.lvl = Math.round(L.mid * 1000) / 1000; if (L.clip) s.clip = L.clip; } } // the input's level (see IN_LOW)
-    { const lc = levelCheck(s, s.lv = levelOf(s.key).lv); s.pass = lc.ok; s.few = !lc.ok && lc.rows.some((x) => x.few); } // the level it was played at, whether it met that level's checks, and whether it had too little to say (few: not a miss)
+    { const lc = levelCheck(s, s.lv = levelOf(s.key).lv); s.pass = lc.ok; s.few = !lc.ok && lc.rows.some((x) => x.few); s.first = !s.few && !sessionsOf(s.key).some((x) => x.d === s.d && x.lv === s.lv && x.stage === s.stage && !x.few); } // (first: today's counted session at this level and tempo, see streakAt) // the level it was played at, whether it met that level's checks, and whether it had too little to say (few: not a miss)
     sessions.push(s);
     chordStats(s); pitchStats(s); // its totals for each chord and each pitch, kept for the Progress page
     while (sessions.length > 600) sessions.shift();
@@ -2086,7 +2095,7 @@
       const lc = levelCheck(s, s.lv), n = streakAt(s.key, s.lv, s.stage);
       list.append(el('h3', 'day-head first', 'Level ' + s.lv + ': ' + LEVELS[s.lv].name));
       lc.rows.forEach((r) => { const p = el('p', 'rep-line lv-row ' + (r.ok ? 'rep-good' : r.few ? '' : 'lv-miss')); p.append(el('span', 'rep-k', r.label), el('b', '', r.n ? pct(r.v) : '–'), el('span', 'rep-d same', (r.few ? 'not enough to judge (' + r.n + ' of ' + CHECKS[r.id].min + ') · ' : '') + 'goal ' + pct(r.goal) + (r.ok ? ' ✓' : ''))); list.append(p); });
-      list.append(el('p', 'pick-note', (lc.ok ? 'Passed at ' + s.stage + ': ' + n + ' of ' + RUN + ' sessions running.' : s.few ? 'Too short to judge: some of these came up too few times. Play the whole session (four times round).' : 'Not passed this time. It takes all of these, ' + RUN + ' sessions running at the same tempo.') + ' ' + tallyLine(passTally(s.key, s.lv, s.stage), s.stage)));
+      list.append(el('p', 'pick-note', (s.few ? 'Too short to judge: some of these came up too few times. Play the whole session (four times round).' : (s.first ? 'Today\'s first session at ' + s.stage + ', so it counts: ' : 'Practice: today\'s first session at ' + s.stage + ' is the one that counts. ') + (lc.ok ? (s.first ? 'passed, ' + n + ' of ' + RUN + ' days running.' : 'Passed.') : (s.first ? 'not passed. ' : 'Not passed. ') + 'It takes all of these, on ' + RUN + ' days running at the same tempo.')) + ' ' + tallyLine(passTally(s.key, s.lv, s.stage), s.stage)));
       if (s.climb) list.append(el('p', 'rep-line lv-up ' + (s.drop ? 'rep-warn' : 'rep-good'), (s.drop ? '↓ ' : '★ ') + s.climb));
     }
     // What went well.
@@ -2114,8 +2123,8 @@
     const mine = work[s.key] || [], won = mine.filter((w) => s.won && s.won.includes(w.id) && w.won === s.t), open = mine.filter((w) => !w.won && !w.parked), isNew = (w) => w.t === s.t;
     list.append(el('h3', 'day-head', 'Your exercises'));
     if (!won.length && !open.length) list.append(el('p', 'pick-note', s.bars < tc.prog.length * 2 ? 'Exercises are chosen from a session of two rounds or more.' : 'Nothing in this session called for one. Keep playing the tune, or take it faster.'));
-    else list.append(el('p', 'pick-note', 'Each one comes from how you played this tune, and stays until its number has reached its goal in three sessions running. Tap one to play it.'));
-    won.forEach((w) => list.append(el('p', 'rep-line rep-won', '✓ ' + wText(w)[0] + ': at its goal for three sessions running. It is part of your playing now.')));
+    else list.append(el('p', 'pick-note', 'Each one comes from how you played this tune, and stays until its number has reached its goal on three days running (each day\'s first session on the tune). Tap one to play it.'));
+    won.forEach((w) => list.append(el('p', 'rep-line rep-won', '✓ ' + wText(w)[0] + ': at its goal on three days running. It is part of your playing now.')));
     open.forEach((w) => {
       const h = histOf(w), g = goalOf(w), txt = wText(w), p = el('p', 'rep-line');
       list.append(workRow(w, tu));
@@ -2505,7 +2514,7 @@
     if (ex) {
       const e = exercise(), box = $('info-ex'), w = cur.work;
       box.textContent = '';
-      if (w) { const tu = tuneOf(w.key); box.append(el('h3', '', 'Why this one'), el('p', '', tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' So the exercise is ' + drillName(w) + '. It stays on the tune until ' + wText(w)[2] + ' reaches ' + pct(goalOf(w)) + ' in three sessions running.')); }
+      if (w) { const tu = tuneOf(w.key); box.append(el('h3', '', 'Why this one'), el('p', '', tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' So the exercise is ' + drillName(w) + '. It stays on the tune until ' + wText(w)[2] + ' reaches ' + pct(goalOf(w)) + ' on three days running (each day\'s first session on the tune).')); }
       box.append(el('h3', '', 'What to play'));
       if (cur.tune) box.append(el('p', '', 'This is one chorus of ' + cur.name + ': ' + BARS + ' bars, the chords written above them.' + (cur.half.some(Boolean) ? ' A bar with two chords changes on beat 3: beats 1 and 2 are notes of the first chord, beats 3 and 4 notes of the second.' : '') + ' Every beat uses the chord it is on. Nothing is passed or failed on a tune: every note is kept, and the report after each session is how you tell whether you are getting better at it.'));
       else if (cur.prog) box.append(el('p', '', 'On a progression every bar is on its own chord, written above the bar: ' + cur.prog.map((c) => c.name).join(', ') + ', four times over. What follows is the exercise as it is on one chord; here each bar uses the notes of its own chord.' + (e.join && !e.called ? ' The starting notes move round one step each line (1 3 5 7, then 3 5 7 1, and so on), so every chord gets every starting note.' : '')));

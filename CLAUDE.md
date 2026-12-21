@@ -103,6 +103,14 @@ stage after two judged misses in a row at its level's tempo (counted since `L.si
 judge, is neither); `passTally`/`tallyLine` give sessions passed out of judged ones, today and in all, on the tune
 page and in the report (`s.drop` marks a ↓ line there).
 
+Judged by days (21 Dec 2026, from the research on learning versus performance and sleep consolidation): a tune's
+level moves up after passing on `RUN` = 3 days running, not 3 sessions. Each day's first judged session at a level and
+tempo is the one that counts (`s.first`, set in `closeSession`; `firstOf`, `daysAt`, `streakAt`); later ones that day
+are practice, shown but not counted, and a failed counted day starts the count again. An exercise is closed when its
+number has held on 3 days (`histOf` takes one value a day, from that day's first session measuring it). The note goals
+(`RULES` and `CHECKS` for ct, b1, b3, ap) are 90%: not 95%, as the listener still misreads the odd note. The tempo
+still comes down after two failed judged sessions in a row, same day or not.
+
 ## app.js, top to bottom
 
 **Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),
