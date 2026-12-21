@@ -262,7 +262,14 @@
   // onDrop, if given, is told of every attack that was read and then thrown away: { t, midi, why, conf, rise, ratio }.
   function liveListener(sr, sensitivity, onDrop) {
     const KEEP = Math.round(sr * 1.5), LEAD = 0.3, NEED = 0.22;
-    let buf = new Float32Array(0), t0 = 0, nextAt = -Infinity, lastPc = null, lastMidi = null;
+    let buf = new Float32Array(0), t0 = 0, nextAt = -Infinity, lastPc = null, lastMidi = null, lastAt = -Infinity;
+    // Quieter than this is taken as silence. It was 0.004 until 21 Dec 2026, when takes on a bass through a USB input
+    // with the gain set low lost a third of their notes just under it (attacks at 0.003); at 0.002 those takes and
+    // five others (open strings, repeated notes, a line left ringing) came out with every note and nothing extra.
+    const FLOOR = 0.002;
+    // The same attack can be found twice, a few hundredths of a second apart (seen at 0.09 s on a low A). The same
+    // note again that soon is that, never a new pluck.
+    const TWICE = 0.15;
     const RISE = 0.55; // how much of a note has to be new for a soft attack to count (real soft notes read 0.65 and up; a re-read of the ringing note under 0.5)
     const pcOf = (m) => ((Math.round(m) % 12) + 12) % 12;
     const done = [], soft = []; // attacks already dealt with; soft ones already read
@@ -294,7 +301,7 @@
         //    stays in reach for about a second, so the wait is never allowed past a third of a second.
         if (t < nextAt) return out;
         let loud = 0; for (let i = Math.max(0, buf.length - Math.round(sr * 0.6)); i < buf.length; i += 2) { const v = buf[i] < 0 ? -buf[i] : buf[i]; if (v > loud) loud = v; }
-        if (loud < 0.004) return out;
+        if (loud < FLOOR) return out;
         const began = clock();
         let softReads = 0;
         for (const o of detectOnsets(buf, sr, sensitivity, true)) {
@@ -308,15 +315,16 @@
           if (rising) {
             // A real attack is louder than what came just before it. This is the listener as it has always been.
             done.push(abs); if (done.length > 24) done.shift();
-            if (after < 0.004) continue;
+            if (after < FLOOR) continue;
             const p = pitchOver(buf, sr, on, on + 0.19);
             if (!p || p.conf < 0.4) { drop('unsure', p); continue; }
             // The note just reported, still sounding, and heard again: a string left ringing swells when a finger
             // shifts on it or the hand moves, and that is not a new note. Plucking it again more than doubles its
             // level (the ring has died back, or the finger stopped it first), or brings its high overtones back
             // (hfJump); a swell does neither.
-            if (before >= 0.004 && pcOf(p.midi) === lastPc && after < before * 2.2 && hfJump(on) < HF_NEW) { drop('ring', p); continue; }
-            lastPc = pcOf(p.midi); lastMidi = Math.round(p.midi); out.push({ t: abs, midi: p.midi });
+            if (before >= FLOOR && pcOf(p.midi) === lastPc && after < before * 2.2 && hfJump(on) < HF_NEW) { drop('ring', p); continue; }
+            if (Math.round(p.midi) === lastMidi && abs - lastAt < TWICE) continue; // the same attack found twice
+            lastPc = pcOf(p.midi); lastMidi = Math.round(p.midi); lastAt = abs; out.push({ t: abs, midi: p.midi });
             continue;
           }
           // No louder than what was already ringing. A walking line does this all the time: beat 1 is played hard
@@ -324,7 +332,7 @@
           // was not sounding before it (rise), and it is not a small bump under a much louder ring. A wobble
           // inside a held note brings no new pitch in. One thrown away here is only remembered so as not to read
           // it again: it must not hide a real attack that follows it closely (the finger lands, then plucks).
-          if (after < 0.004 || after < before * 0.3) continue;
+          if (after < FLOOR || after < before * 0.3) continue;
           if (soft.some((d) => Math.abs(d - abs) < 0.025)) continue;
           if (softReads >= 1) continue; // (the rest wait for the next pass: each read costs time, and a pass that takes long delays the next one)
           softReads++;
@@ -336,7 +344,7 @@
           if (p.rise < RISE || p.conf < 0.58) { if (p.rise >= 0.25 && p.conf >= 0.45) drop('soft', p); continue; }
           if (pc === lastPc && p.rise < 2 * RISE) { drop('soft', p); continue; } // the ringing note read an octave out
           done.push(abs); if (done.length > 24) done.shift();
-          lastPc = pc; lastMidi = m; out.push({ t: abs, midi: p.midi });
+          lastPc = pc; lastMidi = m; lastAt = abs; out.push({ t: abs, midi: p.midi });
         }
         // (Never longer than a third of a second: a note is only in reach for about a second.)
         nextAt = t + Math.min(0.33, (3 * (clock() - began)) / 1000) - data.length / sr;

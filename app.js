@@ -81,7 +81,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '21 Dec'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '21 Dec b'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1672,7 +1672,7 @@
       : d.why === 'ring' ? what + ' was heard but taken for the note before it still ringing (level ×' + x(d.ratio) + ')'
       : what + ' was heard but its pitch was not clear (sure ' + x(d.conf) + ')';
   }
-  // How loud the input was. The listener throws away anything quieter than a fixed level (see listen.js), so with the
+  // How loud the input was. The listener throws away anything quieter than a fixed level (FLOOR in listen.js), so with the
   // gain too low notes go missing with nothing to say why. What is measured is the loudest moment of each half second
   // of a run that had sound in it (over 0.004), and the middle one of those is the run's level. Under IN_LOW the run
   // ends with a warning. Measured on a bass through a USB input: 0.012 with the gain too low (a third of the notes

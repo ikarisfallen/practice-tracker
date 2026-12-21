@@ -75,8 +75,9 @@ Real-Time run (`run.lvl`, filled in `openInput`) and warn at the end of a run or
 the session, and put a warning line (`.rep-warn`) in its report. Repeated notes: the listener also takes the same
 note again when its high overtones jump (`hfJump`, `HF_NEW` in listen.js), and in Real-Time `sameAgain` in
 `heard()` lets any beat repeat the one before (it used to refuse it on beats 2 to 4, which showed as a missing note).
-Lowering the floor to 0.002 rescued the quiet takes with no extra notes, but is not done yet: wait for a take of the
-ringing line.
+The floor is now `FLOOR` = 0.002 (it was 0.004): five real takes, including a line left ringing and repeated
+notes, came out with every note and nothing extra. `TWICE` drops the same attack found twice (0.09 s apart on a
+low A). The takes are in the player's Downloads (`listen-test-bass-*.wav`, not in the repo).
 
 ## app.js, top to bottom
 
