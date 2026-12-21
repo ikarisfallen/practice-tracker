@@ -1,0 +1,220 @@
+# Practice Tracker
+
+A static, installable web app (PWA, no build step) for its owner, a bassist, to learn to walk bass lines on tunes. The player
+plays a tune four times round with a USB input; the app hears every note, measures the session, and gives a few
+exercises picked from how it went. The exercises are played on a chord or a ii–V / V–I / ii–V–I, and the app
+checks on the tune whether they changed anything. The player plays a 4-string bass tuned in fifths (F1 C2 G2 D3) and a
+5-string cello (F C G D A, F1 to A3 open). Fingering advice must assume fifths tuning.
+
+Where it came from: built on 18-19 December 2026 (19 commits) from Walker (`../walker`, 8-17 December 2026, a
+chord-tone drill app), as the header of `app.js` says: "the listener, the bars and the exercises are Walker's".
+`listen.js` is byte-for-byte the same as `../walker/listen.js`, whose header says it was cut down from
+walking-trainer's `js/analysis.js`. `git log --format="%ad %s" --date=short` gives the history.
+
+**Read `PLAN.md` first** (21 December 2026, untracked, not built yet): levels, rule refinements, the masters' cells,
+more tunes, feedback timing. Its Phase 0 is to check the listener on both instruments and write this file. Do not
+edit PLAN.md unless the player asks. The research behind it is `../practice-calendar/reports/Walking bass expert
+reference.md` (git-ignored there); read it before answering walking-bass questions.
+
+## Files
+
+- `index.html` - page shell: header buttons, the views as hidden `<main>`/`<div>`s (`#home`, `#chord`, `#report`,
+  `#progress`, `#today`, `#fb`, `#info`, `#backup`), the "How it works" text and the Settings panel. Loads
+  `listen.js` then `app.js` with plain `<script>` tags (no `?v=` stamps).
+- `app.js` (~2400 lines) - everything else, one IIFE. Sections are marked `/* ------ name ------ */`.
+- `listen.js` - the pitch listener, exported as `window.RP.analysis = { liveListener, pitchOver }`.
+- `styles.css` - dark theme, CSS variables in `:root` (`--bg`, `--good`, `--bad`, `--warn`, ...).
+- `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` - install and offline.
+- `tools/make-icons.py` - draws the three icons (`python tools/make-icons.py` from the repo root, needs Pillow).
+- `drums/` - six drum loops (ballad 60, 80; medium 100, 120, 140; up 180), from the song practice app.
+- `.claude/launch.json` (git-ignored) - preview server: `python -m http.server 4175`.
+
+## Run, deploy, test
+
+    python -m http.server 4175      # any static server, any port; then open http://localhost:4175/
+
+The microphone needs localhost or https. URL flags (all read once at load):
+
+- `?any` (`ANY_INPUT`) - accept the default audio input. Without it `connect()` only opens a device whose label
+  matches `/usb|mustang/i` ("Nothing else is ever opened"), so a laptop mic or another interface needs `?any`.
+- `?sim` (`SIM`) - Real-Time Start needs no input, and `window.sim = { openProg, heard, now, run, cur, calls }` is
+  exposed; `sim.heard({ t, midi })` feeds a note (`t` in AudioContext seconds, `midi` may be fractional).
+- `?all` (`OPEN_ALL`) - opens every tune on `PATH`.
+
+Stepped mode also works with no instrument: the note keyboard under the bars (`#kbd`) feeds `heard()`.
+
+Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
+https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
+the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
+`'tracker-v23'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
+so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
+should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
+`listen.js` when it comes back on screen and reloads if any changed). Piano samples come from
+`https://tonejs.github.io/audio/salamander/` and are cached in `piano-samples-v1`; drum loops and PNGs are
+cache-first.
+
+Testing: there are no tests, no `package.json`, no linter. Check changes in a browser (the preview server above,
+`?sim`, Stepped with the keyboard). The app itself never records a take to a file; in the app, after a Real-Time
+run, tapping a red or orange bar shows why, including what the listener heard and threw away on a missing beat
+(`dropped()` / `run.drops`, `run.crowd`). The listener check (PLAN Phase 0) is in `tools/`: `listen-test.html` (served
+at `/tools/listen-test.html`) opens the input the way `openInput()` does (same AudioWorklet capture, processing
+off, `liveListener(sr, 0.5, onDrop)`), plays a count-in, asks for a set of notes (`TESTS` in `listen-test.js`:
+open strings, the F string chromatic from F1, a low line, a ringing line, the upper register, cello A4-E5, free),
+lines up heard against asked by edit distance and marks each right / octave / wrong / missed / extra with cents.
+Copy results gives text to paste into a chat; Save take writes a 16-bit WAV named
+`listen-test-<inst>-<test>-<bpm>bpm-<time>.wav`. `node tools/listen-replay.js <take.wav>` feeds a take through
+`liveListener` in 2048-sample blocks exactly as the app does and prints the same score plus every dropped attack;
+`node tools/listen-replay.js --synth` runs every test on synthetic notes (all 100% on 21 Dec 2026, about 30 s).
+Use real takes to tune `listen.js`, and re-run `--synth` after any change to it.
+
+## app.js, top to bottom
+
+**Constants.** `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),
+`EXERCISES` (below), `BEBOP` (eight-note scales per type), `LOW = 29, HIGH = 64` (F1 to E4: notes outside are
+ignored by `heard()`), `LOOPS` (tempo to drum file; 160 plays the 180 loop slowed), `BUILD`, `SCALES` (seven-note
+scale per type, used by `inScale`), `KINDS`/`PBARS` (progressions 25, 51, 251 as bar patterns over `trio()`),
+`TUNES`, `PATH`, `EV = 4`, `RULES`, `MIX_D`, `OPEN_MAX = 3`, `STUCK_DAYS = 4`, `CS = 18`, `ROUNDS = 4`,
+`NEAR = 0.75`, `IN_TUNE = 20`, `JOINCAP = 2`, `B3CAP = 4`, `CELL = 4`.
+
+**Tunes.** `TUNES` has three: Blues (`bl`), Autumn Leaves (`al`, minor: `k` is the relative major, so G minor is
+`k = 10`), Giant Steps (`gs`). A chord is `[semitones above k, index into TYPES, spell as sharp]`; `bars` is one word
+per bar of one or two chord letters, the second chord starting on beat 3. 4/4 only. `PATH` is the order they open
+in; `openTunes()` keeps two unsettled tunes open, and `settled(key)` = three sessions or more and no open exercise.
+Keys: a tune is `pt-<id>-<k>` (`tkeyOf`), a progression `p<kind>-<maj|min>-<k>` (`pkeyOf`), a chord
+`<root>-<typeId>` (`chordOf`). `tuneChords(key)` gives `{ prog, half }` per bar; `chordOnT(tc, beat)`.
+
+**Storage** (`load`/`save` on localStorage, all per browser and origin):
+
+- `tracker-sessions` - array of tune sessions (format below). Max 600; `ev` is dropped from all but the last 150.
+- `tracker-work` - exercises by tune key: `{ 'pt-al-10': [w, ...] }` (format below).
+- `tracker-progress` - best score per tempo for an exercise page: `{ 'called:p25-maj-10': { 80: 12 } }` (`pkey`;
+  ids `tones`/`triad` are stored as `g`/`g3` by `pre()`).
+- `tracker-log` - what was played or passed per day: `{ '2026-12-19': { 'walk:pt-al-10': ['80'] } }`.
+- `tracker-time` - seconds practised per day, counted by a 1 s `setInterval` only while a run is on.
+- `tracker-prefs` - `mode` (`rt`/`step`), `backing` (`click`/`drums`), `tempo`, `target` (minutes a day, 15-90),
+  `drumVol`, `pianoVol`, `shut` (folded tunes), `view` (`marks`/`bars`), `pstage` (Progress tempo), `fbA` (cello
+  A string on the fingerboard).
+- `tracker-latency` - seconds (see the listener). `tracker-backup` - time of the last export (not in backups).
+- Day keys come from `today()`: `YYYY-M-D`, not zero-padded.
+- Backup (`KEPT`, Settings) writes all of these except `tracker-backup` to one JSON `.txt`; import replaces them.
+  "Clear my progress" removes sessions, work, progress, log, time; prefs and latency stay.
+
+**Session record** (`closeSession(r)`, only for a Real-Time Walking run on a tune with 8+ bars judged):
+`{ d, t, key, stage (tempo as a string), rounds, bars, acc (% bars right), tune (% notes within 20 cents or null),
+cents, lean, used, of (chord-tone pitches F1-E4 played / available), n ({ chord: { midi: count } }), why
+({ slip, miss, b1, b3, b4, half }), ev, won, fresh, ch, pt }`. `ev` is flat, `EV = 4` numbers a note:
+`pos` (`((round-1)*BARS + bar)*4 + beat`), `midi`, `cents` (or null), status (0 wrong, 1 right, 2 right but 50-75
+cents out, 3 approach never judged, 4 no note). `ch` (`chordStats`, 18 numbers per chord key, see the comment
+above `CS`) and `pt` (`pitchStats`) are cached totals that outlive `ev`. Stepped runs never make a session; old data
+may still have `stage: 's'`.
+
+**Measuring and exercises.**
+- `facets(tc, sessions)` returns `{ id: { a, n, v } }` from `ev`: `b1`, `b3` (chord tone on beat 1/3, also per
+  chord `b1:Cm7`), `ap` and `ap>Cm7` (beat 4 a right approach by `apKind`: half step `h`, scale step `s`, or the fifth
+  `d` via `isFifth`), `mix:h/s/d`, `bal:` (half steps from the less-used side), `deg:Cm7:k`, `nr1:` (beat 1 not the
+  root), `ord:` (not the commonest beat 1/3 pair), `rng:` (span against `reach()`, the player's own range from
+  `myRange()`), `in:<midi>` (within 20 cents).
+- `RULES` gives each kind `min` (count before judging), `bad` (open an exercise below this), `goal` (held three
+  sessions running closes it), `sev` (priority); `MIX_D` overrides for `mix:d`; `goalOf(w)`.
+- `weaknesses(F)` filters and sorts. `review(s)` runs after each session: closes exercises whose `streakOf` is 3,
+  opens new ones (at most `OPEN_MAX` besides one `rng` and one `in`, one per chord, needs two rounds or more), runs
+  `stuck()` and brings back one parked exercise after 14 days.
+- `drillFor(tc, p)` picks the drill: `b1`, `deg`, `rng` → `called` (`opt.tone`/`on`, or `opt.oct` for exact
+  pitches); `b3` → `targets` with `opt.free` ("played as Walking"); `ord` → `targets`; `ap`, `bal` → `approach`;
+  `mix` → `approach` with `opt.ap` on the tune's ii–V–I; `nr1` → `walk` with `opt.noRoot`; `in` → `intone` with
+  `opt.pitch`. `progFor(tc, ch, pref)` finds the ii–V, V–I or ii–V–I of the tune the chord sits in.
+- `stuck(w, s)`: every `STUCK_DAYS` passed days, if the tune number has not moved a quarter of the way, move the
+  drill to the ii–V–I, then require the tune's tempo (`w.at`), then park it. `tooHard(w)`: three failed days → the
+  chord alone, then advice to use Stepped.
+- An exercise (`w`) is `{ id, kind, c, k, m, key, stage, t, base, a, n, x, drill: { ex, prog | chord, opt }, days,
+  last, fails, won, parked, back, mark, ref, at, note }`. `wText(w)` and `drillName(w)` put it in words;
+  `histOf(w)` is its number in each later session at the same tempo. `record(r)` marks a pass (`w.days`).
+
+**Exercises** (`EXERCISES`, each with `label`, `play` text, `demo` line, `max`/`pass`). Scored either by marks in a
+grid (`marks(ex)`: `grid` or `join`) or bar by bar in `judge()` (1, 0.5 for a `rep`/`near`, 0).
+- `walk` (Walking, what a tune plays): `placeWalk` + `landWalk`. Beat 1 and 3 chord tones, beat 2 free, beat 4
+  `wait`s until the next note lands and is judged by `apKind`. Bar-scored; four `ROUNDS`, each round `record`ed.
+- `called`, `targets`, `approach`, `approachdown`, `climb`, `enclose`, `arpexit`: `placeJoin`, scored by `joins()`
+  (landing by side), `beat3s()` (targets) or `landings()` (called, or one approach kind via `oneKind`), drawn by
+  `tallyJoin()`. Bar starts come from `startOf(b)` (`calls` for Called tones, built by `newCalls`/`callPitches`).
+- `tones`, `triad`: `place()` with `counts()` (tone × beat) and for `tones` also `moveCounts()` and the `SHAPES`
+  bar view (`barGrid`). `bebop`: `placeLine`/`lineAt`. `intone`: `placePitch`/`tunePitch`/`judgePitch`.
+- Only `walk`, `called`, `targets`, `approach`, `intone` can be reached: `drillFor` never picks the others, and
+  pages open only from a tune or an exercise. Their code is Walker's and still works if `cur.exId` is set.
+- `SCALE() = BARS / 16`: a tune page has its chorus as `BARS`, and max, pass and grid caps scale with it.
+- Pitch slack: a note 50-75 cents off that would be right as the neighbouring semitone is taken as it, `near`,
+  half credit (`take()`, `half()`). The report counts a note in tune within `IN_TUNE` = 20 cents.
+
+**Modes.** `prefs.mode`. Real-Time (`rt`): four count-in clicks, then metronome or Music (drum loop + piano
+comping, `compBar`/`voicing`/`pianoNote`, scheduled ahead in `tick()`); each note goes to the nearest beat
+(`(t - latency - run.start) / run.spb`), and a bar is judged 0.4 s after it ends. Stepped (`step`): no tempo,
+`run.pos` waits for a right note, wrong ones count as slips, `backspace()` undoes; no session, score or pass is
+kept (practice time still counts).
+`start()`, `endRun()`, `again()` (next Walking round), `finish()`, `stop()`, `sessionEnd()`.
+
+**The listener in app.js.** `connect()` / `openInput()`: `getUserMedia` with echo cancellation, noise suppression
+and auto gain off, an AudioWorklet (`CAPTURE`) posting 2048-sample blocks stamped with AudioContext time to
+`liveListener(sampleRate, 0.5, dropped)`, whose notes go to `heard()`. Latency: `latency` starts at
+`outputLatency + 0.02` and every Real-Time note nudges it 15% toward its offset from the beat (clamped 0-0.4 s),
+saved at the end of each run. So timing is never judged: an early or late habit is absorbed into `latency`. The
+cursor (`tick`) uses `outputLatency` only. `heard()` also drops a repeat of the same note inside a bar (ringing).
+
+**Views.** Home (`renderHome`, `nextStep`, `extraStep`, `dayOrder`, `dueWork`, `movedToday`, `tomorrowLine`: the day
+is planned to `prefs.target` minutes). Tune/progression/chord page (`openTune`, `openProg`, `openChord`, `page`,
+`whyHere`, `buildBars`, `labelBars`). Report (`renderReport`, `strengths`). Progress (`renderProgress`: chord grid,
+family and chord pages via `pstack`, `measure`, `weeksAt`, `notesMap`, `chordChart`). Practice history (`openToday`).
+Fingerboard (`fingerboards`, the lightbulb: F C G D with an A-string switch, in fifths). Info (`#info-btn`).
+Settings (`#backup`: minutes a day, Music volumes, backup, clear). Back navigation is `history.pushState` plus one
+`popstate` handler.
+
+## listen.js
+
+`liveListener(sr, sensitivity, onDrop)` returns `{ push(data, t) }`: give it each block with the AudioContext time
+of its first sample; it returns notes `{ t, midi }` (fractional MIDI, sounding pitch) about 0.22 s after each
+attack, from a 1.5 s buffer, using `detectOnsets` (spectral flux, backtracked) then `pitchOver`. Soft attacks
+under a ringing note count only if a new pitch came in (`rise >= 0.55`); `onDrop` gets `{ t, midi, why: 'unsure' |
+'ring' | 'soft', conf, rise, ratio }`. It throttles itself to about a third of the CPU and skips silence (< 0.004).
+
+`pitchOver(x, sr, t, end)` reads 0.155 s from 25 ms after the attack (as the live listener calls it), decimated to
+about 12 kHz. Candidates: every semitone MIDI 28-76 (E1 to E5), plus YIN dips between 1000 Hz and 38 Hz, plus
+their octaves under 700 Hz; each scored by harmonics that rose with the attack. A candidate whose fundamental is
+under a quarter of its 2nd-4th harmonics is cut to 5%, which can push a weak-fundamental low note up an octave.
+
+Range: F1 (43.7 Hz, MIDI 29) is the lowest note on both instruments; the reader goes to about 38 Hz, but a 0.155 s
+window holds under 7 cycles of F1, so check low F, F♯ and G on a real take. The top is set by `HIGH = 64` (E4) in
+`app.js`, which is low for the cello (open A3 is MIDI 57). Raising it past 76 also needs the grid in `pitchOver`
+changed, and changes `rowsOf`, `of` ("notes used" denominators, so old sessions compare differently), the notes
+map, `callPitches` and the keyboard range. Plan question 6 (cello as its own profile) bears on this.
+
+`../practice-calendar/tools/pitch-test.html` is a pitch test page, but it tests practice-calendar's own listener
+(rhythm-practice's `detectOnsets`/`pitchAt`), not `pitchOver`/`liveListener`.
+
+## Conventions
+
+- No build, no dependencies, no framework: edit the files and reload. Keep it that way unless the player agrees.
+- Code: dense one-line arrow helpers, `$` and `el(tag, cls, text)`, short names (`tc`, `ch`, `w`, `s`, `r`), state
+  in module-level `let`s (`cur`, `run`, `slots`, `barEls`). Comments are full plain sentences saying what and why,
+  placed above the thing; asides go in brackets at the end of a line.
+- UI text: plain sentences, British spelling ("practise", "practised"), no jargon, real music symbols (♭ ♯ △ ø °
+  – ’). Chord tones are said as degrees (1 3 5 7). A new exercise needs its `play` text and a `demo` line.
+- Commit messages: one plain sentence about what the player will see ("Beat 4: the fifth above follows the scale").
+- Pitches in code are sounding MIDI numbers; `noteName` uses flats with scientific octaves (G2 = 43).
+
+## Known limits / to check
+
+- The listener has not yet been checked on the player's real bass or cello: run tools/listen-test.html (PLAN Phase 0).
+  (The check page lists every input; the app itself needs `?any` to open a non-USB one.)
+- Timing is never judged (see latency above). One input channel. USB only by default.
+- Five chord types, two chords a bar at most (second on beat 3), 4/4 only, three tunes.
+- The piano needs a connection the first time; with no piano within 5 s, Music plays drums alone.
+- Stale or dead code: the comment above `LOW`/`HIGH` about "a row of the home page" and "Required/Additional"
+  exercises is from Walker; `whyHere()` reads `EXERCISES[...].why`, which no exercise has; `ex.beats`, `ex.first` and
+  `noRepeat` are never set; the comment above `placeLine` describing `'ok'/'rep'/'no'` belongs to `place()`;
+  `musicTempo()` and the greyed tempo buttons no longer matter since every tempo has a loop; the last comment in
+  `listen.js` (`expected:` / `played:`) describes code that is not there.
+- Wording that does not match the code: the `facets` comment and the Progress row "Half step into it" say half
+  step, but `ap` counts any right approach (half step, scale step or fifth). The (i) page for an exercise shows
+  `RULES[w.kind].goal`, which for "More fifths on beat 4" (`mix:d`) says 25% though the goal is `MIX_D.goal` (10%).
+- PLAN.md says "`prefs.target` exists but is global" as if it were a tempo; it is minutes a day. It also lists
+  Stepped as a tempo stage of a session, but Stepped runs are never kept.

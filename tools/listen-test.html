@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listener check · Practice Tracker</title>
+<style>
+  :root { color-scheme: dark; --ok: #4cc274; --oct: #f0c93a; --bad: #ef5350; --dim: #8a97a8; --bg: #0f151d; --card: #17202b; }
+  body { font: 15px/1.45 system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 16px; background: var(--bg); color: #e8eef5; }
+  h1 { font-size: 1.3em; margin: 0 0 4px; }
+  p.lead, .hint { color: var(--dim); }
+  .hint { font-size: .92em; }
+  fieldset { border: 1px solid #2a3646; border-radius: 10px; margin: 0 0 12px; padding: 10px 12px; background: var(--card); }
+  legend { font-weight: 600; padding: 0 4px; }
+  label { margin-right: 14px; white-space: nowrap; }
+  select, input[type=number] { font: inherit; background: #0f151d; color: inherit; border: 1px solid #2a3646; border-radius: 6px; padding: 2px 4px; }
+  input[type=number] { width: 4.5em; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #2a3646; background: #1f2a38; color: inherit; cursor: pointer; }
+  button.go { background: #2e6fd8; border-color: #2e6fd8; color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  #asked { font-size: 1.35em; margin: 10px 0 4px; min-height: 1.5em; }
+  #asked span { display: inline-block; margin-right: .5em; padding: 0 2px; border-bottom: 2px solid transparent; }
+  #asked span.now { border-color: #6ea0ff; }
+  #heard { font-size: 1.1em; min-height: 1.5em; color: #cfe1ff; }
+  #status { font-weight: 600; min-height: 1.4em; }
+  #meter { height: 10px; background: #263243; border-radius: 5px; overflow: hidden; margin: 6px 0; }
+  #meter div { height: 100%; width: 0; background: var(--ok); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 3px 8px; border-bottom: 1px solid #263243; }
+  .right { color: var(--ok); } .octave { color: var(--oct); } .wrong, .missed { color: var(--bad); } .extra { color: var(--dim); }
+  .sum b { font-size: 1.25em; }
+</style>
+</head>
+<body>
+<h1>Listener check</h1>
+<p class="lead">Checks Tracker's own listener on your bass and cello: the same input, the same capture and the same live
+listener as the app. Play the notes shown after the four clicks, one a beat. Each heard note is then marked right,
+right name in the wrong octave, wrong, missed or extra. Pitches are sounding pitches; both instruments go down to F1
+(43.7&nbsp;Hz).</p>
+
+<fieldset><legend>Setup</legend>
+  <div class="row">
+    <span>Instrument:</span>
+    <label><input type="radio" name="inst" value="bass" checked> Bass (F-C-G-D)</label>
+    <label><input type="radio" name="inst" value="cello"> Cello (F-C-G-D-A)</label>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <label>Test <select id="test"></select></label>
+    <label>Tempo <input id="tempo" type="number" min="40" max="200" value="60"> bpm</label>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <label>Input <select id="device"><option value="">(press Start to list inputs)</option></select></label>
+    <label><input id="clickOn" type="checkbox" checked> Click all through (fine with a USB input; use headphones with a mic)</label>
+  </div>
+</fieldset>
+
+<div id="asked"></div>
+<div id="heard"></div>
+<div class="row" style="margin-top:8px">
+  <button id="go" class="go">Start</button>
+  <button id="stop" disabled>Stop</button>
+  <span id="status"></span>
+</div>
+<div id="meter"><div></div></div>
+<div id="results"></div>
+<div class="row" id="after" hidden>
+  <button id="save">Save take (WAV)</button>
+  <button id="copy">Copy results</button>
+  <span class="hint" id="afterMsg"></span>
+</div>
+<p class="hint">Saved takes can be played back through the listener with <code>node tools/listen-replay.js &lt;file&gt;</code>,
+so the listener can be tuned on your real instrument. The app itself takes notes from F1 to E4 (<code>LOW</code>,
+<code>HIGH</code> in app.js); notes above E4 are marked here so the cello's top can be judged.</p>
+
+<script src="../listen.js"></script>
+<script src="listen-test.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = window.ListenTest, $ = (id) => document.getElementById(id);
+  const inst = () => document.querySelector('input[name=inst]:checked').value;
+  const test = () => T.TESTS.find((t) => t.id === $('test').value);
+  function fillTests() {
+    const keep = $('test').value; $('test').length = 0;
+    T.TESTS.filter((t) => T.expected(t, inst()) !== null || t.id === 'free').forEach((t) => $('test').add(new Option(t.label, t.id)));
+    if ([...$('test').options].some((o) => o.value === keep)) $('test').value = keep;
+    showAsked();
+  }
+  function showAsked() {
+    const e = T.expected(test(), inst());
+    $('asked').innerHTML = e ? e.map((m, i) => `<span data-i="${i}">${T.name(m)}</span>`).join('') : '<span class="hint">Play anything, then press Stop.</span>';
+  }
+  document.querySelectorAll('input[name=inst]').forEach((r) => (r.onchange = fillTests));
+  $('test').onchange = showAsked; fillTests();
+
+  // The app's capture: an AudioWorklet posting 2048-sample blocks with the time of their first sample.
+  const CAPTURE = `class Capture extends AudioWorkletProcessor {
+    constructor() { super(); this.buf = new Float32Array(2048); this.n = 0; this.t = 0; }
+    process(inputs) {
+      const ch = inputs[0] && inputs[0][0];
+      if (ch) {
+        if (this.n === 0) this.t = currentFrame / sampleRate;
+        this.buf.set(ch, this.n); this.n += ch.length;
+        if (this.n >= this.buf.length) { this.port.postMessage({ t: this.t, data: this.buf }, [this.buf.buffer]); this.buf = new Float32Array(2048); this.n = 0; }
+      }
+      return true;
+    }
+  }
+  registerProcessor('capture', Capture);`;
+  let ctx = null, inp = null, run = null, level = 0;
+
+  async function listInputs() {
+    const md = navigator.mediaDevices;
+    let devs = (await md.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+    if (!devs.some((d) => d.label)) { (await md.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); devs = (await md.enumerateDevices()).filter((d) => d.kind === 'audioinput'); }
+    const keep = $('device').value, sel = $('device'); sel.length = 0;
+    devs.forEach((d) => sel.add(new Option(d.label || 'Input', d.deviceId)));
+    const usb = devs.find((d) => /usb|mustang/i.test(d.label)); // the input the app itself picks
+    sel.value = keep && devs.some((d) => d.deviceId === keep) ? keep : usb ? usb.deviceId : devs[0] ? devs[0].deviceId : '';
+  }
+  async function open(id) {
+    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    if (id) audio.deviceId = { exact: id };
+    const stream = await navigator.mediaDevices.getUserMedia({ audio });
+    if (!ctx.captureReady) ctx.captureReady = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], { type: 'application/javascript' })));
+    await ctx.captureReady;
+    const src = ctx.createMediaStreamSource(stream), sink = ctx.createGain();
+    const node = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+    sink.gain.value = 0; src.connect(node); node.connect(sink); sink.connect(ctx.destination);
+    return { stream, src, node, sink, label: stream.getAudioTracks()[0]?.label || '' };
+  }
+  function close() {
+    if (!inp) return;
+    inp.node.port.onmessage = null; inp.stream.getTracks().forEach((t) => t.stop());
+    try { inp.src.disconnect(); inp.node.disconnect(); inp.sink.disconnect(); } catch (e) { }
+    inp = null;
+  }
+  function click(t, accent) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = accent ? 1500 : 1000; g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
+  }
+  function tick() {
+    const db = level > 0 ? 20 * Math.log10(level) : -100;
+    $('meter').firstChild.style.width = Math.max(0, Math.min(100, ((db + 60) / 60) * 100)) + '%';
+    $('meter').firstChild.style.background = level > 0.95 ? 'var(--bad)' : 'var(--ok)';
+    level *= 0.9;
+    if (run) {
+      const k = Math.floor((ctx.currentTime - run.first) / run.beat);
+      document.querySelectorAll('#asked span[data-i]').forEach((s) => s.classList.toggle('now', +s.dataset.i === k));
+      $('status').textContent = k < 0 ? 'Count-in ' + (5 + k) : run.exp && k >= run.exp.length ? 'Finishing…' : run.exp ? 'Play' : 'Listening. Press Stop when done.';
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+
+  $('go').onclick = async () => {
+    $('go').disabled = true; $('results').innerHTML = ''; $('heard').textContent = ''; $('after').hidden = true;
+    try {
+      ctx = ctx || new AudioContext(); await ctx.resume();
+      await listInputs(); inp = await open($('device').value);
+    } catch (e) { $('status').textContent = 'No input: ' + e.message; $('go').disabled = false; return; }
+    const exp = T.expected(test(), inst()), beat = 60 / Math.max(40, Math.min(200, +$('tempo').value || 60));
+    const start = ctx.currentTime + 0.3, first = start + 4 * beat;
+    for (let i = 0; i < 4; i++) click(start + i * beat, i === 0);
+    if ($('clickOn').checked) for (let i = 0; i < (exp ? exp.length + 1 : 64); i++) click(first + i * beat, i % 4 === 0);
+    const r = run = { exp, beat, first, inst: inst(), test: test(), tempo: Math.round(60 / beat), clickOn: $('clickOn').checked, label: inp.label, sr: ctx.sampleRate, blocks: [], notes: [], dropped: [] };
+    const L = window.RP.analysis.liveListener(ctx.sampleRate, 0.5, (d) => r.dropped.push(d)); // exactly as the app opens it
+    inp.node.port.onmessage = (ev) => {
+      const d = ev.data.data; r.blocks.push(d);
+      let pk = 0; for (let i = 0; i < d.length; i += 4) pk = Math.max(pk, Math.abs(d[i])); level = Math.max(level, pk);
+      L.push(d, ev.data.t).forEach((o) => {
+        if (o.t < r.first - 0.4 * r.beat) return; // (nothing is played in the count-in)
+        r.notes.push(o);
+        $('heard').textContent = 'Heard: ' + r.notes.map((n) => T.name(Math.round(n.midi))).join(' ');
+      });
+    };
+    r.timer = exp ? setTimeout(finish, (first + (exp.length + 2) * beat - ctx.currentTime) * 1000) : null;
+    $('stop').disabled = false;
+  };
+  $('stop').onclick = finish;
+
+  const fmt = (m) => (m == null ? '–' : T.name(Math.round(m)));
+  const pct = (v) => Math.round(v * 100) + '%';
+  const label = { right: 'right', octave: 'octave off', wrong: 'wrong', missed: 'missed', extra: 'extra' };
+  function finish() {
+    const r = run; if (!r) return;
+    run = null; clearTimeout(r.timer);
+    setTimeout(() => { // the listener reports a note about a fifth of a second after it starts: let the last one in
+      close(); $('stop').disabled = true; $('go').disabled = false;
+      document.querySelectorAll('#asked span').forEach((s) => s.classList.remove('now'));
+      const n = r.blocks.reduce((a, b) => a + b.length, 0); r.x = new Float32Array(n); let o = 0; r.blocks.forEach((b) => { r.x.set(b, o); o += b.length; }); r.blocks = null;
+      r.high = r.notes.filter((x) => Math.round(x.midi) > 64).length;
+      $('status').textContent = r.notes.length + ' notes heard' + (r.dropped.length ? `, ${r.dropped.length} attacks set aside` : '') + '.';
+      r.score = r.exp ? T.align(r.exp, r.notes.map((x) => x.midi)) : null;
+      render(r); window.lastTake = r; $('after').hidden = false; $('afterMsg').textContent = '';
+    }, 400);
+  }
+  function render(r) {
+    let h = '';
+    if (r.score) {
+      const s = r.score;
+      h += `<p class="sum"><b>${pct(s.exact)}</b> exact, <b>${pct(s.noteName)}</b> right note name <span class="hint">(${s.c.right} right, ${s.c.octave} octave off, ${s.c.wrong} wrong, ${s.c.missed} missed, ${s.c.extra} extra; median tuning ±${s.cents ?? '–'} cents)</span></p>`;
+      h += '<table><tr><th>#</th><th>Asked</th><th>Heard</th><th></th><th>Cents</th></tr>' + s.rows.map((x, i) =>
+        `<tr><td>${i + 1}</td><td>${fmt(x.exp)}</td><td>${fmt(x.heard)}${x.heard != null && Math.round(x.heard) > 64 ? ' <span class="hint">(above E4)</span>' : ''}</td><td class="${x.kind}">${label[x.kind]}</td><td>${x.heard == null ? '' : Math.round((x.heard - Math.round(x.heard)) * 100)}</td></tr>`).join('') + '</table>';
+    } else {
+      h += '<table><tr><th>#</th><th>Time</th><th>Heard</th><th>Hz</th></tr>' + r.notes.map((x, i) =>
+        `<tr><td>${i + 1}</td><td>${(x.t - r.first).toFixed(2)} s</td><td>${fmt(x.midi)}</td><td>${T.hz(x.midi).toFixed(1)}</td></tr>`).join('') + '</table>';
+    }
+    if (r.dropped.length) h += '<p class="hint">Attacks the listener set aside: ' + r.dropped.map((d) => `${fmt(d.midi)} (${d.why})`).join(', ') + '. "ring" and "soft" are its guards against a string left ringing; "unsure" is a pitch it could not read clearly.</p>';
+    $('results').innerHTML = h;
+  }
+  function text(r) {
+    const L = [`Listener check: ${r.inst}, "${r.test.label}", ${r.tempo} bpm, click ${r.clickOn ? 'on' : 'count-in only'}, input "${r.label}", ${r.sr} Hz`];
+    if (r.score) {
+      const s = r.score;
+      L.push(`${pct(s.exact)} exact, ${pct(s.noteName)} note name (right ${s.c.right}, octave ${s.c.octave}, wrong ${s.c.wrong}, missed ${s.c.missed}, extra ${s.c.extra}); median tuning ${s.cents} cents`);
+      L.push(s.rows.map((x) => `${fmt(x.exp)}>${fmt(x.heard)}${x.kind === 'right' ? '' : '(' + x.kind + ')'}`).join(' '));
+    } else L.push('heard: ' + r.notes.map((x) => fmt(x.midi)).join(' '));
+    if (r.dropped.length) L.push('set aside: ' + r.dropped.map((d) => `${fmt(d.midi)}(${d.why})`).join(' '));
+    if (r.high) L.push(r.high + ' notes above E4 (the app takes F1 to E4)');
+    L.push(navigator.userAgent);
+    return L.join('\n');
+  }
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(text(window.lastTake)); $('afterMsg').textContent = 'Copied. Paste it into the chat.'; }
+    catch (e) { $('afterMsg').textContent = 'Could not copy: ' + e.message; }
+  };
+  $('save').onclick = () => {
+    const r = window.lastTake, a = document.createElement('a'), d = new Date();
+    a.href = URL.createObjectURL(new Blob([T.wav(r.x, r.sr)], { type: 'audio/wav' }));
+    a.download = `listen-test-${r.inst}-${r.test.id}-${r.tempo}bpm-${d.toISOString().slice(0, 16).replace(/[:T]/g, '')}.wav`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    $('afterMsg').textContent = 'Saved to your Downloads folder. Tell me its name.';
+  };
+})();
+</script>
+</body>
+</html>
