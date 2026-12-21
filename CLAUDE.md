@@ -79,9 +79,23 @@ The floor is now `FLOOR` = 0.002 (it was 0.004): five real takes, including a li
 notes, came out with every note and nothing extra. `TWICE` drops the same attack found twice (0.09 s apart on a
 low A). The takes are in the player's Downloads (`listen-test-bass-*.wav`, not in the repo).
 
+Levels (PLAN Phase 1, 21 Dec 2026). `LEVELS` 2-5 (Chord tones, Step into the change, Both sides every kind, Off the
+root): each has `kinds` (the exercise kinds it may open, besides `in`) and `checks` (ids in `CHECKS`, each with a goal
+and the count a session needs). `tracker-levels` holds `{ lv, tempo, target, done }` per tune (`levelOf` makes it:
+level 2 at 80 for the first tunes, later ones at the highest level passed, a tempo under their goal; `TARGET` gives
+the first goal tempo, which the player can change on the tune page). `closeSession` stores `s.lv` and `s.pass`
+(`levelCheck`), then `climb(s)`: `RUN` = 3 passes running at the tune's tempo or over moves it up a stage
+(`STAGES`), and at its goal up a level, two stages under the goal (exercises of kinds the new level lacks are
+closed). After level 5 at the goal (`done`) every kind opens exercises again. `review()` opens only `kindsNow(key)`.
+`playTune` sets the tempo to the level's. At level 2 the tune page passes `opt.allCt` (every beat judged as a chord
+tone in `placeWalk`, `ct` ghosts) and the new facet `ct` drills with Chord tones (`tones`). The report starts with
+the level's checks (`.lv-row`) and any climb (`s.climb`); the home tune card and the tune page (`whyHere`, with the
+goal-tempo `select`) show the level. Test levels with `?sim`: `sim.heard({ t, midi })` with t on `sim.run().start +
+i * sim.run().spb` and `tracker-latency` set to 0.
+
 ## app.js, top to bottom
 
-**Constants.** `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),
+**Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),
 `EXERCISES` (below), `BEBOP` (eight-note scales per type), `LOW = 29, HIGH = 64` (F1 to E4: notes outside are
 ignored by `heard()`), `LOOPS` (tempo to drum file; 160 plays the 180 loop slowed), `BUILD`, `SCALES` (seven-note
 scale per type, used by `inScale`), `KINDS`/`PBARS` (progressions 25, 51, 251 as bar patterns over `trio()`),

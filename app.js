@@ -81,7 +81,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '21 Dec b'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '21 Dec c'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -167,6 +167,8 @@
   // What is kept. 'tracker-sessions': every Walking session on a tune of eight bars or more, with every note of it
   // (see closeSession). 'tracker-work': the exercises each tune has been given, by tune: { 'pt-al-10': [exercise] }.
   const sessions = load('tracker-sessions', []), work = load('tracker-work', {});
+  // 'tracker-levels': where each tune is on the levels (see LEVELS): { 'pt-al-10': { lv: 3, tempo: '80', target: '140', done } }.
+  const levels = load('tracker-levels', {});
   Object.keys(work).forEach((key) => work[key].forEach((w) => { if (w.kind === 'mix' && w.drill && w.drill.ex === 'walk') w.drill.ex = 'approach'; })); // (this exercise was Walking at first: see drillFor)
   const sessionsOf = (key) => sessions.filter((x) => x.key === key);
   const openWork = (key) => (work[key] || []).filter((w) => !w.won && !w.parked); // (parked: set aside for now, see stuck)
@@ -191,10 +193,11 @@
   // note that was never judged (the run stopped), 4 nothing was played on that beat.
   const EV = 4;
   // Everything measured in these sessions, by name. Each is { a, n, v }: a out of n, and v = a / n, where more is better.
+  //   ct                every beat that was a chord tone (a beat with no note counts as not)   ct:Cm7   on one chord
   //   b1, b3            beats 1 and 3 that were a chord tone         b1:Cm7, b3:Cm7   the same on one chord
   //   ap                beat 4s a half step from the next note       ap>Cm7           the ones that lead into Cm7
   //   deg:Cm7:1         of the chord tones on beats 1 and 3 of Cm7, how many were its 3rd (0 root, 1 third, 2 fifth, 3 seventh)
-  //   nr1:Cm7           of the chord tones on beat 1 of Cm7, how many were not the root
+  //   nr1:Cm7           of the chord tones on beat 1 of Cm7, how many were not the root (nr1: on every chord)
   //   ord:Cm7           of the bars on Cm7, how many did not use the commonest pair of notes on beats 1 and 3 (top: that pair)
   //   mix:h, mix:s, mix:d   of the approach notes that were right, how many were half steps, scale steps, fifths
   //   bal:Cm7           of the half steps into Cm7, how many came from the side used less (lo: from below, hi: from above)
@@ -227,6 +230,7 @@
       for (let i = 0; i < ev.length; i += EV) {
         const pos = ev[i], midi = ev[i + 1], cents = ev[i + 2], st = ev[i + 3], slot = pos & 3, bi = pos % N, ch = chordOnT(tc, bi), ok = st === 1 || st === 2;
         if (st !== 4 && st !== 0 && cents !== null) R('in:' + midi, { c: [] }).c.push(cents);
+        if (st !== 3) { const ct = st !== 4 && ch.pcs.includes(midi % 12); hit('ct', ct); hit('ct:' + ch.name, ct); } // every beat a chord tone (level 2)
         if (ok) { const g = R('rng:' + ch.name, { lo: 999, hi: 0, n: 0 }); g.lo = Math.min(g.lo, midi); g.hi = Math.max(g.hi, midi); g.n++; }
         if (slot === 0 || slot === 2) {
           hit('b' + (slot + 1), ok); hit('b' + (slot + 1) + ':' + ch.name, ok);
@@ -234,7 +238,7 @@
           if (!ok || k < 0) continue;
           R('deg:' + ch.name, { k: [0, 0, 0, 0] }).k[k]++;
           if (slot === 2) continue;
-          hit('nr1:' + ch.name, k !== 0);
+          hit('nr1:' + ch.name, k !== 0); hit('nr1', k !== 0);
           const j = at[pos + 2], k3 = j === undefined ? -1 : ch.pcs.indexOf(ev[j + 1] % 12);
           if (!tc.half[bi >> 2] && k3 >= 0 && (ev[j + 3] === 1 || ev[j + 3] === 2)) { const o = R('ord:' + ch.name, { p: {} }); o.p['' + k + k3] = (o.p['' + k + k3] || 0) + 1; }
         } else if (slot === 3 && st !== 3) {
@@ -262,6 +266,7 @@
   // before anything is said. bad: an exercise is given when v is under this. goal: the exercise is over when v has been
   // at or over this in three sessions running. sev: which weaknesses come first (getting the notes right, before variety).
   const RULES = {
+    ct: { min: 8, bad: 0.7, goal: 0.85, sev: 0.95 }, // (only at level 2: see LEVELS)
     b1: { min: 4, bad: 0.7, goal: 0.85, sev: 0.9 }, b3: { min: 4, bad: 0.7, goal: 0.85, sev: 0.85 }, ap: { min: 4, bad: 0.6, goal: 0.8, sev: 0.8 },
     deg: { min: 8, bad: 0.06, goal: 0.12, sev: 0.6 }, nr1: { min: 6, bad: 0.25, goal: 0.4, sev: 0.55 }, in: { min: 8, bad: 0.5, goal: 0.7, sev: 0.5 },
     ord: { min: 6, bad: 0.41, goal: 0.55, sev: 0.45 }, bal: { min: 6, bad: 0.12, goal: 0.25, sev: 0.4 },
@@ -271,6 +276,77 @@
   const MIX_D = { bad: 0.05, goal: 0.1 }; // the fifth: under 5% of approaches is too few, 10% is enough
   const goalOf = (w) => (w.id === 'mix:d' ? MIX_D.goal : RULES[w.kind].goal);
   const OPEN_MAX = 3; // exercises open on a tune at once (and one more for a chord's range, and one for a pitch's tuning: see review)
+  // Levels (PLAN.md): what a tune is being played for. Every number above is still measured and shown, but on a tune
+  // only the kinds of its level give exercises (kinds; a pitch's tuning always may), and the level is passed by its
+  // checks alone. Each level keeps the one before it, except that from level 3 beat 4 is an approach note and need not
+  // be a chord tone. A level is passed at a tempo when all its checks are met in three sessions running there (RUN);
+  // the tune then moves up a tempo (STAGES), and at its goal tempo (target) up a level. After level 5 at the goal
+  // every kind gives exercises again (levels 6 and 7, line shape and the masters' cells, are still to come).
+  const LEVELS = {
+    2: { name: 'Chord tones', aim: 'Every beat a chord tone, four to the bar. Beat 4 does not have to lead into the next note yet.', kinds: ['ct', 'b1'], checks: ['ct'] },
+    3: { name: 'Step into the change', aim: 'Beats 1 and 3 on chord tones, and beat 4 leading into the next note.', kinds: ['b1', 'b3', 'ap'], checks: ['b1', 'b3', 'ap'] },
+    4: { name: 'Both sides, every kind', aim: 'As level 3, with beat 4 coming from above and from below, by half steps, scale steps and fifths.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal'] },
+    5: { name: 'Off the root', aim: 'As level 4, with beat 1 off the root a quarter of the time or more, and the 3rd and 7th on beats 1 and 3.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal', 'nr1', 'deg'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal', 'nr1', 'deg:1', 'deg:3'] },
+  };
+  const TOP = 5, RUN = 3, STAGES = ['60', '80', '100', '120', '140', '160'];
+  // What a check counts, its goal, and how many times it has to come up in a session for that session to count.
+  // The goals are the exercises' own (RULES, MIX_D). The root on beat 1 in at most three bars in four: the research
+  // puts the masters at 54% (Chambers, Carter) to 77% (Brown).
+  const CHECKS = {
+    ct: { label: 'Every beat a chord tone', goal: 0.85, min: 16 },
+    b1: { label: 'Beat 1 a chord tone', goal: 0.85, min: 8 },
+    b3: { label: 'Beat 3 a chord tone', goal: 0.85, min: 8 },
+    ap: { label: 'Beat 4 leading in', goal: 0.8, min: 8 },
+    'mix:h': { label: 'Half steps on beat 4', goal: 0.25, min: 16 },
+    'mix:s': { label: 'Scale steps on beat 4', goal: 0.25, min: 16 },
+    'mix:d': { label: 'Fifths on beat 4', goal: MIX_D.goal, min: 16 },
+    bal: { label: 'Half steps from the other side', goal: 0.25, min: 8 },
+    nr1: { label: 'Beat 1 off the root', goal: 0.25, min: 8 },
+    'deg:1': { label: '3rds on beats 1 and 3', goal: 0.12, min: 16 },
+    'deg:3': { label: '7ths on beats 1 and 3', goal: 0.12, min: 16 },
+  };
+  const TARGET = { bl: '160', al: '140', gs: '100' }; // a tune's goal tempo to begin with (it can be changed on the tune)
+  const stageAdd = (st, n) => STAGES[Math.max(0, Math.min(STAGES.length - 1, STAGES.indexOf(st) + n))];
+  // A tune's place on the levels, made the first time it is asked for. A tune opened later starts at the highest level
+  // passed on any tune, one tempo under its goal; the first tunes start at level 2 at 80.
+  function levelOf(key) {
+    if (levels[key]) return levels[key];
+    const o = tuneOf(key), target = (o && TARGET[o.t.id]) || '140', passed = Math.max(1, ...Object.values(levels).map((x) => (x.done ? TOP : x.lv - 1)));
+    levels[key] = passed >= 2 ? { lv: Math.min(TOP, passed), tempo: stageAdd(target, -1), target } : { lv: 2, tempo: +target < 80 ? target : '80', target };
+    save('tracker-levels', levels);
+    return levels[key];
+  }
+  // The kinds that may give an exercise on a tune now (null: all of them).
+  const kindsNow = (key) => { const L = levelOf(key); return L.done ? null : LEVELS[L.lv].kinds; };
+  // A level's checks in one session: [{ id, label, goal, a, n, v, ok, few }], and whether they were all met.
+  function levelCheck(s, lv) {
+    const F = facets(tuneChords(s.key), [s]), sum = (pre, k) => { let a = 0, n = 0; Object.keys(F).forEach((id) => { if (id.startsWith(pre) && (k === undefined || id.endsWith(':' + k))) { a += F[id].a; n += F[id].n; } }); return { a, n }; };
+    let lo = 0, hi = 0;
+    Object.keys(F).forEach((id) => { if (id.startsWith('bal:')) { const f = F[id], more = f.n - f.a; lo += f.x === 'below' ? more : f.a; hi += f.x === 'below' ? f.a : more; } });
+    const got = (id) => (id === 'bal' ? { a: Math.min(lo, hi), n: lo + hi } : id.startsWith('deg:') ? sum('deg:', id.slice(4)) : F[id] || { a: 0, n: 0 });
+    const rows = LEVELS[lv].checks.map((id) => { const c = CHECKS[id], g = got(id), v = g.n ? g.a / g.n : 0, few = g.n < c.min; return { id, label: c.label, goal: c.goal, a: g.a, n: g.n, v, few, ok: !few && v >= c.goal }; });
+    return { rows, ok: rows.every((r) => r.ok) };
+  }
+  // Sessions in a row, the latest first, that passed level lv at tempo st on a tune (at most RUN).
+  const streakAt = (key, lv, st) => { const l = sessionsOf(key).filter((x) => x.lv === lv && x.stage === st); let n = 0; while (n < l.length && l[l.length - 1 - n].pass) n++; return Math.min(RUN, n); };
+  // After a session: passed in RUN sessions running at the tune's tempo or over, it goes up a tempo, or at its goal up
+  // a level (starting again two tempos under the goal). Returns what changed, in words, or ''.
+  function climb(s) {
+    const L = levelOf(s.key), lv = L.lv;
+    if (L.done || s.lv !== lv || +s.stage < +L.tempo || streakAt(s.key, lv, s.stage) < RUN) return '';
+    let say;
+    if (+s.stage >= +L.target) {
+      if (lv >= TOP) { L.done = true; say = 'Level ' + lv + ' passed at your goal tempo, ' + L.target + '. That is the last level for now: every skill on this tune can give exercises again.'; }
+      else {
+        L.lv = lv + 1; L.tempo = stageAdd(L.target, -2);
+        (work[s.key] || []).forEach((w) => { if (!w.won && !w.parked && w.kind !== 'in' && !LEVELS[L.lv].kinds.includes(w.kind)) { w.won = s.t; w.note = 'Closed: level ' + lv + ' is passed.'; } });
+        save('tracker-work', work);
+        say = 'Level ' + lv + ' passed at your goal tempo, ' + L.target + '. Level ' + L.lv + ' opens: ' + LEVELS[L.lv].name + ', starting at ' + L.tempo + '.';
+      }
+    } else { L.tempo = stageAdd(s.stage, 1); say = 'Level ' + lv + ' passed at ' + s.stage + ', ' + RUN + ' sessions running. Next: the same at ' + L.tempo + '.'; }
+    save('tracker-levels', levels);
+    return say;
+  }
   const partsOf = (id) => { const p = id.split(/[:>]/); return { id, kind: p[0], c: p[0] === 'in' ? null : p[1], k: p[0] === 'deg' ? +p[2] : null, m: p[0] === 'in' ? +p[1] : null }; };
   function weaknesses(F) {
     return Object.keys(F).map((id) => Object.assign(partsOf(id), F[id])).filter((p) => {
@@ -296,6 +372,7 @@
     return best ? { kind: best.kind, k: best.k, minor: best.minor } : null;
   }
   // The exercise for a weakness: which one, where it is played, and what is changed about it.
+  //   notes that were not chord tones (level 2): Chord tones
   //   a chord tone missing on beat 1, or one of the chord's notes never used: Called tones (calling the unused note most of the time)
   //   a chord tone missing on beat 3, or the same two notes every bar: Targets on 1 and 3
   //   the half step missing, or always from the same side: Approach notes
@@ -314,7 +391,7 @@
       return pr ? { ex: 'approach', prog: pr, opt: { ap: k } } : { ex: 'approach', chord: spot(tc.prog[0]), opt: { ap: k } };
     }
     const ch = chordsOf(tc).find((c) => c.name === p.c);
-    const ex = { b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach', rng: 'called' }[p.kind]; // (rng: Called tones where the app calls the exact pitch, low, middle and high)
+    const ex = { ct: 'tones', b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach', rng: 'called' }[p.kind]; // (rng: Called tones where the app calls the exact pitch, low, middle and high)
     const pr = progFor(tc, ch, p.kind === 'ap' || p.kind === 'bal' ? 'into' : p.kind === 'nr1' ? 'three' : 'any');
     const o = p.kind === 'deg' ? { tone: p.k, on: ch.key } : p.kind === 'nr1' ? { noRoot: true } : p.kind === 'rng' ? { oct: true } : p.kind === 'b3' ? { free: true } : {};
     return pr ? { ex, prog: pr, opt: o } : { ex, chord: spot(ch), opt: o };
@@ -327,6 +404,7 @@
       return [{ h: 'More half steps on beat 4', s: 'More scale steps on beat 4', d: 'More fifths on beat 4' }[k], 'Of ' + w.n + ' approach notes, ' + w.a + (w.a === 1 ? ' was a ' : ' were ') + AP[k] + (w.a === 1 ? '' : 's') + ' (' + sh('h') + ' half steps, ' + sh('s') + ' scale steps, ' + sh('d') + ' fifths).', 'of approaches a ' + AP[k]];
     }
     switch (w.kind) {
+      case 'ct': return ['Only chord tones on ' + w.c, 'On ' + w.c + ', ' + of + ' beats were a chord tone.', 'of beats on a chord tone'];
       case 'b1': return ['Chord tone on beat 1 of ' + w.c, 'Beat 1 on ' + w.c + ' was a chord tone ' + of + ' times.', 'of beat 1s on a chord tone'];
       case 'b3': return ['Chord tone on beat 3 of ' + w.c, 'Beat 3 on ' + w.c + ' was a chord tone ' + of + ' times.', 'of beat 3s on a chord tone'];
       case 'ap': return ['Lead into ' + w.c, 'Beat 4 led into ' + w.c + ' ' + of + ' times.', 'of beat 4s leading in'];
@@ -383,7 +461,7 @@
     else w.note = 'Still not passing. Study it in Stepped first (no tempo, one note at a time; it does not count), then play it in Real-Time.';
   }
   function review(s) {
-    const tc = tuneChords(s.key), list = work[s.key] = work[s.key] || [], out = { won: [], fresh: [] };
+    const tc = tuneChords(s.key), list = work[s.key] = work[s.key] || [], out = { won: [], fresh: [] }, allow = kindsNow(s.key);
     list.forEach((w) => { if (!w.won && w.stage === s.stage && streakOf(w) === 3) { w.won = s.t; out.won.push(w); } });
     if (s.bars >= tc.prog.length * 2) { // two times round or more: enough to go by
       const F = facets(tc, [s]), pool = facets(tc, sessions.filter((x) => x.key === s.key && x.stage === s.stage && x.ev).slice(-3)); // (a pitch comes up less often than a chord: three sessions together)
@@ -395,6 +473,7 @@
         if ((!own(p.kind) && open.filter((w) => !own(w.kind)).length >= OPEN_MAX) || list.some((w) => w.id === p.id && (!w.won || w.won === s.t))) return;
         if (open.some((w) => (p.kind === 'mix' ? w.kind === 'mix' : p.c ? w.c === p.c : w.kind === 'in'))) return;
         if (p.kind === 'rng' && open.some((w) => w.kind === 'rng')) return; // one chord's range at a time
+        if (allow && p.kind !== 'in' && !allow.includes(p.kind)) return; // not a skill of the tune's level
         const w = { id: p.id, kind: p.kind, c: p.c, k: p.k, m: p.m, key: s.key, stage: s.stage, t: s.t, base: p.v, a: p.a, n: p.n, x: p.x, drill: drillFor(tc, p), days: [] };
         list.push(w); out.fresh.push(w);
       });
@@ -490,9 +569,12 @@
 
   // The home page is the tunes that are open, each with the exercises it has been given. Nothing else is on it: a
   // chord or a progression only has a page while an exercise is played on it.
+  // A tune's level in a line: 'Level 3 · Step into the change · at 80, goal 140 · 1 of 3'.
+  const levelLine = (key) => { const L = levelOf(key), n = streakAt(key, L.lv, L.tempo); return L.done ? 'Level ' + TOP + ' done at ' + L.target + ' · more levels to come' : 'Level ' + L.lv + ' · ' + LEVELS[L.lv].name + ' · at ' + L.tempo + ', goal ' + L.target + (n ? ' · passed ' + n + ' of ' + RUN : ''); };
   const playTune = (o) => {
     const last = sessionsOf(o.key).slice(-1)[0];
-    if (last) { prefs.mode = last.stage === 's' ? 'step' : 'rt'; if (last.stage !== 's') prefs.tempo = last.stage; save('tracker-prefs', prefs); } // the tempo it was last played at, so the sessions can be compared
+    if (last && last.stage === 's') prefs.mode = 'step'; else prefs.mode = 'rt';
+    prefs.tempo = levelOf(o.key).tempo; save('tracker-prefs', prefs); // the tempo its level is being played at
     history.pushState({ chord: 1 }, '');
     openTune(o.t, o.k);
   };
@@ -600,7 +682,7 @@
       fold.setAttribute('aria-expanded', String(!shut)); fold.setAttribute('aria-label', (shut ? 'Show' : 'Hide') + ' the skills to work on for ' + tname(o.t, o.k));
       fold.onclick = () => { prefs.shut = prefs.shut || {}; if (shut) delete prefs.shut[o.key]; else prefs.shut[o.key] = 1; save('tracker-prefs', prefs); renderHome(); };
       sec.classList.toggle('shut', shut);
-      text.append(el('b', '', tname(o.t, o.k)), el('span', '', last ? mine.length + (mine.length > 1 ? ' sessions' : ' session') + ' · last: ' + last.acc + '% of bars right' + (last.tune === null ? '' : ', ' + last.tune + '% in tune') : 'Not played yet'));
+      text.append(el('b', '', tname(o.t, o.k)), el('span', 'tune-lv', levelLine(o.key)), el('span', '', last ? mine.length + (mine.length > 1 ? ' sessions' : ' session') + ' · last: ' + last.acc + '% of bars right' + (last.tune === null ? '' : ', ' + last.tune + '% in tune') : 'Not played yet'));
       if (shut && ws.length) text.append(el('span', 'tune-count', ws.length + (ws.length === 1 ? ' skill' : ' skills') + ' to work on'));
       head.append(text);
       if (mine.length > 1) head.insertAdjacentHTML('beforeend', spark(mine.slice(-12).map((x) => x.acc)));
@@ -868,7 +950,7 @@
     box.append(el('h3', 'day-head', one ? 'Its four notes' : 'The four notes'), el('p', 'pick-note', 'Used: the share of your chord tones on beats 1 and 3 that were this note. A quarter each is even. In tune: within 20 cents.'), tones);
     if (one) box.append(chordChart(ch, st.at, what));
     box.append(el('h3', 'day-head', 'Beat by beat'));
-    box.append(row('Beat 1 on a chord tone', m.b1, per((x) => x.b1)), row('Beat 3 on a chord tone', m.b3, per((x) => x.b3)), row('Half step into ' + (one ? 'it' : 'them'), m.ap, per((x) => x.ap)));
+    box.append(row('Beat 1 on a chord tone', m.b1, per((x) => x.b1)), row('Beat 3 on a chord tone', m.b3, per((x) => x.b3)), row('Beat 4 leading into ' + (one ? 'it' : 'them'), m.ap, per((x) => x.ap)));
     if (one) {
       const from = openTunes().filter((o) => chordsOf(tuneChords(o.key)).some((c) => c.key === ch.key)), ws = [];
       Object.keys(work).forEach((key) => work[key].forEach((w) => { if (!w.won && !w.parked && w.c && chordsOf(tuneChords(key)).some((c) => c.name === w.c && c.key === ch.key)) ws.push(w); }));
@@ -902,8 +984,18 @@
   // tune's own page: the skills open on it, to keep in mind while playing it.
   function whyHere() {
     const p = $('why-here'), w = cur && cur.work, ws = !w && cur && cur.tune ? openWork(cur.key) : [];
-    p.hidden = !w && !ws.length;
+    p.hidden = !w && !ws.length && !(cur && cur.tune);
     p.textContent = '';
+    if (cur && cur.tune && !w) { // the tune's level: what it asks for, where it is on the tempos, and its goal tempo, which can be changed
+      const L = levelOf(cur.key), box = el('span', 'lv-box'), n = streakAt(cur.key, L.lv, L.tempo), sel = el('select', 'lv-goal');
+      STAGES.forEach((st) => { const op = el('option', '', st); op.value = st; if (st === L.target) op.selected = true; sel.append(op); });
+      sel.setAttribute('aria-label', 'Goal tempo for this tune');
+      sel.onchange = () => { L.target = sel.value; if (+L.tempo > +L.target) L.tempo = L.target; if (L.done && +L.target > +L.tempo) L.done = false; save('tracker-levels', levels); whyHere(); };
+      if (L.done) box.append(el('b', '', 'Level ' + TOP + ' done at ' + L.target + '. '), 'Every skill on this tune can give exercises again. More levels are to come. ');
+      else box.append(el('b', '', 'Level ' + L.lv + ': ' + LEVELS[L.lv].name + '. '), LEVELS[L.lv].aim + ' Play it at ' + L.tempo + (n ? ': passed ' + n + ' of ' + RUN + ' sessions running there. ' : ': pass it ' + RUN + ' sessions running to move up. '));
+      box.append('Goal tempo ', sel);
+      p.append(box);
+    }
     if (ws.length) p.append(el('b', '', 'Working on: '), ws.map((x) => wText(x)[0]).join(' · '));
     if (!w) return;
     const tu = tuneOf(w.key);
@@ -1048,7 +1140,7 @@
   function openTune(t, k) {
     const key = tkeyOf(t, k), tc = tuneChords(key);
     BARS = tc.prog.length;
-    cur = { prog: tc.prog, half: tc.half, tune: t, tonic: k, key, name: tname(t, k), exId: 'walk', opt: {} };
+    cur = { prog: tc.prog, half: tc.half, tune: t, tonic: k, key, name: tname(t, k), exId: 'walk', opt: levelOf(key).lv === 2 && !levelOf(key).done ? { allCt: true } : {} }; // (level 2: every beat is judged as a chord tone)
     page(cur.name, true);
   }
 
@@ -1357,7 +1449,8 @@
     // Approach notes and its relatives: an empty slot says what goes there (the degree, or the half step on beat 4).
     const ex = run ? run.ex : exercise();
     if (!cls && !name && cur && ex.line && lineAt(i).label) s.append(el('span', 'ghost', lineAt(i).label)); // every note of the line is written in
-    if (!cls && !name && ex.walk && (i & 3) !== 1) s.append(el('span', 'ghost', (i & 3) === 3 ? '→' + (opt().ap ? AP_MARK[opt().ap] : '') : 'ct')); // (the arrow: an approach note, with its kind when the exercise asks for one) // Walking: chord tone, anything, chord tone, approach note
+    if (!cls && !name && ex.walk && opt().allCt) s.append(el('span', 'ghost', 'ct')); // level 2: a chord tone on every beat
+    else if (!cls && !name && ex.walk && (i & 3) !== 1) s.append(el('span', 'ghost', (i & 3) === 3 ? '→' + (opt().ap ? AP_MARK[opt().ap] : '') : 'ct')); // (the arrow: an approach note, with its kind when the exercise asks for one) // Walking: chord tone, anything, chord tone, approach note
     if (!cls && !name && ex.pitch && (i & 1) && opt().pitch) s.append(el('span', 'ghost', noteName(opt().pitch))); // In tune: the pitch, on beats 2 and 4
     if (!cls && !name && ex.beats && ex.beats.includes(i & 3)) s.append(el('span', 'ghost', 'ct')); // Chord tones, 1 & 3: any chord tone here
     if (!cls && !name && cur && ex.join) {
@@ -1468,7 +1561,7 @@
   // note that follows it: see landWalk.
   function placeWalk(i, midi) {
     const slot = i & 3, bar = run.bars[i >> 2], pc = midi % 12, ch = chordOn(i), k = ch.pcs.indexOf(pc);
-    const state = slot === 1 ? 'free' : slot === 3 ? 'wait' : k >= 0 && !(slot === 0 && k === 0 && opt().noRoot) ? 'ok' : 'no', name = ch.scale[pc]; // (noRoot: an exercise in starting a bar off the root)
+    const state = opt().allCt ? (k >= 0 ? 'ok' : 'no') : slot === 1 ? 'free' : slot === 3 ? 'wait' : k >= 0 && !(slot === 0 && k === 0 && opt().noRoot) ? 'ok' : 'no', name = ch.scale[pc]; // (noRoot: an exercise in starting a bar off the root; allCt: level 2, every beat a chord tone)
     bar.notes[slot] = { pc, midi, k, state };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
   }
@@ -1917,12 +2010,14 @@
     chordsOf(cur).forEach((ch) => { const st = (r.stats[ch.name] || { n: {} }).n; rowsOf(ch).forEach((m) => { of++; if (st[m]) { used++; (n[ch.name] = n[ch.name] || {})[m] = st[m]; } }); });
     const s = { d: today(), t: Date.now(), key: cur.key, stage: r.stage, rounds: r.done ? ROUNDS : r.round - 1, bars: r.sBars, acc: Math.round(r.sGood / r.sBars * 100), tune: r.cN ? Math.round(r.cIn / r.cN * 100) : null, cents: r.cN ? Math.round(r.cSum / r.cN) : null, lean: r.cN ? Math.round(r.cLean / r.cN) : null, used, of, n, why: r.sWhy, ev: r.ev };
     { const L = inputLevel(r); if (L) { s.lvl = Math.round(L.mid * 1000) / 1000; if (L.clip) s.clip = L.clip; } } // the input's level (see IN_LOW)
+    s.lv = levelOf(s.key).lv; s.pass = levelCheck(s, s.lv).ok; // the level it was played at, and whether it met that level's checks
     sessions.push(s);
     chordStats(s); pitchStats(s); // its totals for each chord and each pitch, kept for the Progress page
     while (sessions.length > 600) sessions.shift();
     sessions.slice(0, -150).forEach((x) => { chordStats(x); pitchStats(x); delete x.ev; });
     const rv = review(s);
     s.won = rv.won.map((w) => w.id); s.fresh = rv.fresh.map((w) => w.id);
+    s.climb = climb(s);
     save('tracker-sessions', sessions);
     return s;
   }
@@ -1973,8 +2068,16 @@
       list.append(box);
     };
     const p100 = (v) => Math.round(v) + '%';
+    // The level it was played at: each of its checks in this session, against its goal.
+    if (s.lv) {
+      const lc = levelCheck(s, s.lv), n = streakAt(s.key, s.lv, s.stage);
+      list.append(el('h3', 'day-head first', 'Level ' + s.lv + ': ' + LEVELS[s.lv].name));
+      lc.rows.forEach((r) => { const p = el('p', 'rep-line lv-row ' + (r.ok ? 'rep-good' : r.few ? '' : 'lv-miss')); p.append(el('span', 'rep-k', r.label), el('b', '', r.n ? pct(r.v) : '–'), el('span', 'rep-d same', (r.few ? 'not enough to judge (' + r.n + ' of ' + CHECKS[r.id].min + ') · ' : '') + 'goal ' + pct(r.goal) + (r.ok ? ' ✓' : ''))); list.append(p); });
+      list.append(el('p', 'pick-note', (lc.ok ? 'Passed at ' + s.stage + ': ' + n + ' of ' + RUN + ' sessions running.' : 'Not passed this time. It takes all of these, ' + RUN + ' sessions running at the same tempo.')));
+      if (s.climb) list.append(el('p', 'rep-line rep-good lv-up', '★ ' + s.climb));
+    }
     // What went well.
-    list.append(el('h3', 'day-head first', 'What went well'));
+    list.append(el('h3', 'day-head' + (s.lv ? '' : ' first'), 'What went well'));
     strengths(s).forEach((t) => list.append(el('p', 'rep-line rep-good', '✓ ' + t)));
     // This session.
     list.append(el('h3', 'day-head', 'This session'), el('p', 'pick-note', (s.rounds >= ROUNDS ? 'All ' + ROUNDS + ' rounds, ' : s.rounds ? s.rounds + ' full round' + (s.rounds > 1 ? 's' : '') + ' and part of another, ' : 'Part of one round, ') + what + '. ' + (prev.length ? 'Against the average of your last ' + (prev.length > 1 ? prev.length + ' sessions' : 'session') + ' on this tune ' + what + '.' : 'Your first session on this tune ' + what + ': the baseline the next one is compared with.')));
@@ -2301,7 +2404,7 @@
 
   // Backup. Everything the app keeps (sessions, exercises, settings, the learned delay) goes into one small text file,
   // shared through the phone's share sheet or saved as a download. Importing a file replaces what is on this device.
-  const KEPT = ['tracker-progress', 'tracker-prefs', 'tracker-latency', 'tracker-time', 'tracker-log', 'tracker-sessions', 'tracker-work'];
+  const KEPT = ['tracker-progress', 'tracker-prefs', 'tracker-latency', 'tracker-time', 'tracker-log', 'tracker-sessions', 'tracker-work', 'tracker-levels'];
   const backupSay = (text, bad) => { $('backup-msg').textContent = text; $('backup-msg').className = bad ? 'bad' : ''; };
   function backupFile() {
     const data = {};
@@ -2348,7 +2451,7 @@
   // Start fresh: sessions, exercises and the history go; settings and the learned latency stay.
   $('reset').onclick = () => {
     if (!window.confirm('Clear all your progress? Every session, exercise and practice day on this device will be erased. This cannot be undone.')) return;
-    ['tracker-progress', 'tracker-sessions', 'tracker-work', 'tracker-log', 'tracker-time'].forEach((k) => localStorage.removeItem(k));
+    ['tracker-progress', 'tracker-sessions', 'tracker-work', 'tracker-log', 'tracker-time', 'tracker-levels'].forEach((k) => localStorage.removeItem(k));
     location.reload();
   };
   // The (i) button: on the home page how the app works, and on a page what is played there.
@@ -2360,7 +2463,7 @@
     if (ex) {
       const e = exercise(), box = $('info-ex'), w = cur.work;
       box.textContent = '';
-      if (w) { const tu = tuneOf(w.key); box.append(el('h3', '', 'Why this one'), el('p', '', tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' So the exercise is ' + drillName(w) + '. It stays on the tune until ' + wText(w)[2] + ' reaches ' + pct(RULES[w.kind].goal) + ' in three sessions running.')); }
+      if (w) { const tu = tuneOf(w.key); box.append(el('h3', '', 'Why this one'), el('p', '', tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' So the exercise is ' + drillName(w) + '. It stays on the tune until ' + wText(w)[2] + ' reaches ' + pct(goalOf(w)) + ' in three sessions running.')); }
       box.append(el('h3', '', 'What to play'));
       if (cur.tune) box.append(el('p', '', 'This is one chorus of ' + cur.name + ': ' + BARS + ' bars, the chords written above them.' + (cur.half.some(Boolean) ? ' A bar with two chords changes on beat 3: beats 1 and 2 are notes of the first chord, beats 3 and 4 notes of the second.' : '') + ' Every beat uses the chord it is on. Nothing is passed or failed on a tune: every note is kept, and the report after each session is how you tell whether you are getting better at it.'));
       else if (cur.prog) box.append(el('p', '', 'On a progression every bar is on its own chord, written above the bar: ' + cur.prog.map((c) => c.name).join(', ') + ', four times over. What follows is the exercise as it is on one chord; here each bar uses the notes of its own chord.' + (e.join && !e.called ? ' The starting notes move round one step each line (1 3 5 7, then 3 5 7 1, and so on), so every chord gets every starting note.' : '')));

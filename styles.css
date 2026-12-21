@@ -424,6 +424,13 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 #why-here[hidden] { display: none; }
 .rep-good { color: #8fd0a4; }
 .rep-warn { color: var(--warn); }
+.tune-lv { color: #9fb8ff; font-size: 13px; }
+.lv-box { display: block; margin-bottom: 4px; }
+.lv-goal { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 4px; }
+.lv-row .rep-k { min-width: 13.5em; }
+.lv-row .rep-d { margin-left: 6px; }
+.lv-miss b { color: var(--warn); }
+.lv-up { font-weight: 650; }
 .day-head.first { margin-top: 0; padding-top: 0; border-top: 0; }
 #report-list .work { margin: 4px 0 0; }
 

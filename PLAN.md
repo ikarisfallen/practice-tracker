@@ -105,6 +105,16 @@ did I hear the form? Keep the answers with the session.
 
 ## 5. Tunes
 
+**Order (decided 21 Dec 2026):** easy to hard by the number of tonal centres (keys the tune moves through: All the
+Things You Are, with its many key changes, comes late). Count them from each chart rather than by ear: every ii–V
+and V–I points at a key, so the number of different keys a tune resolves to can be computed (as `progFor` already
+finds the ii–Vs). A first guess, to be checked by that count: one centre (blues heads, Bye Bye Blackbird, Take the
+A Train, All of Me, Doxy); two (Autumn Leaves, Blue Bossa, Fly Me to the Moon, Lullaby of Birdland, There Will Never
+Be Another You, Satin Doll); three or four (Just Friends, Solar, Misty, Afternoon in Paris, Oleo, Night and Day, How
+Deep Is the Ocean); five or more (Stella by Starlight, All the Things You Are, Cherokee, Airegin, Moment's Notice),
+and Giant Steps last.
+
+
 - `TUNES` has three tunes (a blues, Autumn Leaves, Giant Steps). Levels need more, chosen to cover the situations
   in the research: minor ii–V (Autumn Leaves, Softly As In a Morning Sunrise, Yesterdays), long chords (So What,
   Summertime), rhythm changes (Oleo), a waltz (Someday My Prince Will Come), a minor blues (Mr. PC).
@@ -126,21 +136,23 @@ did I hear the form? Keep the answers with the session.
 
 | Phase | What | Done when |
 |---|---|---|
-| 0 | Check the listener on the player's bass and 5-string cello, low F (43.7 Hz) to the top of each; `HIGH` (E4) may need raising for the cello. Write a `CLAUDE.md` for this repo. | A real take on each instrument with the notes read right |
-| 1 | Levels 2 to 5 on the existing facets, the level filter on `review()`, per-tune target tempo, the tempo ladder | Autumn Leaves can be passed at level 3 at 80 and offers 100 |
+| 0 | **Done 21 Dec 2026 for the electric bass** (the cello is set aside for now, so `HIGH` stays at E4). The listener check (`tools/listen-test.html`, `tools/listen-replay.js`), a warning when the input is low or clipping, repeated notes counted on any beat, the listener's floor lowered to 0.002, one attack never counted twice, and `CLAUDE.md`. | Done: five real takes, 52 of 53 notes, nothing extra |
+| 1 | **Built 21 Dec 2026.** Levels 2 to 5 (`LEVELS`, `CHECKS`, `levelCheck`, `climb` in app.js), the level filter on `review()`, a goal tempo per tune (`tracker-levels`), the tempo ladder; level 2 judges every beat as a chord tone on the tune page, and its drill is Chord tones. | Tried with `?sim`: level 2 passed three times at the goal opened level 3 two tempos under it; three passes at 120 moved it to 140; a level-3 tune opened only a level-3 exercise |
 | 2 | Rule refinements (beat 3 colours, `b2`, the new beat-4 kinds, the root band); level 1 with a two-feel | Old sessions re-scored without errors; the changes listed in Settings' notes |
 | 3 | Cells: catalogue, `cell` exercise, spotting, exceptions, level 7 | Brown's 1-b7-5-1 passes as an exercise and is credited in a blues |
-| 4 | More tunes, importer, sight-walking | Five more tunes on the path; a sight-walk logged |
+| 4 | More tunes, importer, sight-walking. **To come straight after Phase 1** (the player's choice, 21 Dec 2026): the tunes ordered by how many tonal centres they have, counted from the charts (see section 5). | Five more tunes on the path; a sight-walk logged |
 | 5 | Feedback timing, the three questions, Progress additions | Both settings work; profile and vocabulary pages show real data |
 
 Phases 1 and 2 can be built and tried on their own. Phase 3 is the largest.
 
+## Decided (21 Dec 2026)
+
+- Every rule keeps being measured and shown; the report lists the current level's rules first and marks them. Only
+  those raise exercises and decide a pass.
+- A target tempo per tune, changeable on the tune.
+- Tunes start at level 2: level 1 (roots in a two-feel) is left out for now, so no two-feel mode is needed.
+
 ## Open questions for the player
 
-1. Should all rules keep being measured and shown, with only the current level's raising exercises (this plan), or
-   should the report hide the rules above the level?
-2. A target tempo per tune, or one for all tunes?
-3. Which tunes first?
-4. Level 1 in a two-feel: useful, or start at level 2?
-5. Marks after the chorus by default: try it, or keep live marks?
-6. Should the cello be a separate player profile (its own range and tuning stats), or share the bass's?
+1. Marks after the chorus by default: try it, or keep live marks?
+2. Should the cello be a separate player profile (its own range and tuning stats), or share the bass's?
