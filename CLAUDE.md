@@ -111,6 +111,12 @@ number has held on 3 days (`histOf` takes one value a day, from that day's first
 (`RULES` and `CHECKS` for ct, b1, b3, ap) are 90%: not 95%, as the listener still misreads the odd note. The tempo
 still comes down after two failed judged sessions in a row, same day or not.
 
+Level 2 also checks movement (21 Dec 2026), so that roots alone do not pass: `nw` (a new note each beat, 85%: the
+note differs from the beat before; another octave counts as new) and `g37` (3rds and 7ths, 30% of all beats with a
+note), and `shp` (mixed shapes: each one-chord bar of four right chord tones has a shape, its degrees in order, e.g.
+'0123' for 1-3-5-7 up; 4 shapes or more (`CHECKS.shp.shapes`) and none in over a third of the bars). All three are
+facets with no `RULES` entry, so they are judged in the level only and give no exercises.
+
 ## app.js, top to bottom
 
 **Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),

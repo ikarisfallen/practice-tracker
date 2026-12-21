@@ -426,7 +426,8 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 .rep-warn { color: var(--warn); }
 .tune-lv { color: #9fb8ff; font-size: 13px; }
 .lv-box { display: block; margin-bottom: 4px; }
-.lv-goal { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 4px; }
+.lv-goal-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.lv-goal { font: inherit; font-size: 16px; font-weight: 600; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; min-width: 88px; padding: 0 12px; }
 .lv-row .rep-k { min-width: 13.5em; }
 .lv-row .rep-d { margin-left: 6px; }
 .lv-miss b { color: var(--warn); }

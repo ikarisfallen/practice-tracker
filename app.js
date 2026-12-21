@@ -81,7 +81,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '21 Dec e'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '21 Dec g'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -231,6 +231,11 @@
         const pos = ev[i], midi = ev[i + 1], cents = ev[i + 2], st = ev[i + 3], slot = pos & 3, bi = pos % N, ch = chordOnT(tc, bi), ok = st === 1 || st === 2;
         if (st !== 4 && st !== 0 && cents !== null) R('in:' + midi, { c: [] }).c.push(cents);
         if (st !== 3) { const ct = st !== 4 && ch.pcs.includes(midi % 12); hit('ct', ct); hit('ct:' + ch.name, ct); } // every beat a chord tone (level 2)
+        if (st !== 3 && st !== 4) { // (level 2, so that roots alone do not pass it) a new note: not the one on the beat before (another octave is new); and a 3rd or 7th
+          const pj = at[pos - 1];
+          if (pj !== undefined && ev[pj + 3] !== 3 && ev[pj + 3] !== 4) hit('nw', midi !== ev[pj + 1]);
+          const kk = ch.pcs.indexOf(midi % 12); hit('g37', kk === 1 || kk === 3);
+        }
         if (ok) { const g = R('rng:' + ch.name, { lo: 999, hi: 0, n: 0 }); g.lo = Math.min(g.lo, midi); g.hi = Math.max(g.hi, midi); g.n++; }
         if (slot === 0 || slot === 2) {
           hit('b' + (slot + 1), ok); hit('b' + (slot + 1) + ':' + ch.name, ok);
@@ -249,6 +254,14 @@
           if (kind === 'h') { const b = R('bal:' + into.name, { lo: 0, hi: 0 }); if (midi < ev[j + 1]) b.lo++; else b.hi++; }
         }
       }
+      // A bar's shape (level 2): the order of its four chord tones, by degree (0 root, 1 3rd, 2 5th, 3 7th), so 1-3-5-7
+      // up, 7-5-3-1 down and 3-5-7-1 are three shapes. Only bars of one chord with four right chord tones.
+      Object.keys(at).forEach((p0) => {
+        const pos = +p0, bi = pos % N; if (pos & 3 || tc.half[bi >> 2]) return;
+        const ch = chordOnT(tc, bi); let sh = '';
+        for (let b = 0; b < 4 && sh !== null; b++) { const j = at[pos + b], k = j === undefined || !(ev[j + 3] === 1 || ev[j + 3] === 2) ? -1 : ch.pcs.indexOf(ev[j + 1] % 12); sh = k < 0 ? null : sh + k; }
+        if (sh) { const o = R('shp:', { p: {} }); o.p[sh] = (o.p[sh] || 0) + 1; }
+      });
     });
     Object.keys(F).forEach((id) => { F[id].v = F[id].a / F[id].n; });
     Object.keys(raw).forEach((id) => {
@@ -257,6 +270,7 @@
       else if (kind === 'mix') { const n = r.h + r.s + r.d; ['h', 's', 'd'].forEach((k) => { F['mix:' + k] = { a: r[k], n, v: r[k] / n }; }); }
       else if (kind === 'bal') { const n = r.lo + r.hi, a = Math.min(r.lo, r.hi); F[id] = { a, n, v: a / n, x: r.lo >= r.hi ? 'below' : 'above' }; }
       else if (kind === 'rng') F[id] = { a: r.hi - r.lo, n: r.n, v: Math.min(1, (r.hi - r.lo) / reach()), x: [r.lo, r.hi] };
+      else if (kind === 'shp') { const c = Object.values(r.p), n = c.reduce((x, y) => x + y, 0), top = Math.max(...c); F.shp = { a: n - top, n, v: 1 - top / n, x: c.length }; } // v: bars not in the most-used shape; x: how many shapes
       else if (kind === 'ord') { const keys = Object.keys(r.p), n = keys.reduce((x, k) => x + r.p[k], 0), top = keys.sort((x, y) => r.p[y] - r.p[x])[0]; F[id] = { a: n - r.p[top], n, v: 1 - r.p[top] / n, x: top }; }
       else { const c = r.c.slice().sort((x, y) => x - y), a = c.filter((x) => Math.abs(x) <= 20).length; F[id] = { a, n: c.length, v: a / c.length, x: c[c.length >> 1] }; }
     });
@@ -283,7 +297,7 @@
   // the tune then moves up a tempo (STAGES), and at its goal tempo (target) up a level. After level 5 at the goal
   // every kind gives exercises again (levels 6 and 7, line shape and the masters' cells, are still to come).
   const LEVELS = {
-    2: { name: 'Chord tones', aim: 'Every beat a chord tone, four to the bar. Beat 4 does not have to lead into the next note yet.', kinds: ['ct', 'b1'], checks: ['ct'] },
+    2: { name: 'Chord tones', aim: 'Every beat a chord tone, four to the bar, moving: a new note on most beats, plenty of 3rds and 7ths, and the bars in mixed shapes (up, down, skipping, from any chord tone), not one arpeggio over and over. Beat 4 does not have to lead into the next note yet.', kinds: ['ct', 'b1'], checks: ['ct', 'nw', 'g37', 'shp'] },
     3: { name: 'Step into the change', aim: 'Beats 1 and 3 on chord tones, and beat 4 leading into the next note.', kinds: ['b1', 'b3', 'ap'], checks: ['b1', 'b3', 'ap'] },
     4: { name: 'Both sides, every kind', aim: 'As level 3, with beat 4 coming from above and from below, by half steps, scale steps and fifths.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal'] },
     5: { name: 'Off the root', aim: 'As level 4, with beat 1 off the root a quarter of the time or more, and the 3rd and 7th on beats 1 and 3.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal', 'nr1', 'deg'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal', 'nr1', 'deg:1', 'deg:3'] },
@@ -294,6 +308,9 @@
   // puts the masters at 54% (Chambers, Carter) to 77% (Brown).
   const CHECKS = {
     ct: { label: 'Every beat a chord tone', goal: 0.9, min: 16 },
+    nw: { label: 'A new note each beat', goal: 0.85, min: 16 }, // the same note again now and then is fine (the masters do it), as a habit it is not
+    g37: { label: '3rds and 7ths', goal: 0.3, min: 16 },
+    shp: { label: 'Mixed shapes', goal: 0.66, min: 8, shapes: 4 }, // 4 shapes or more, none in over a third of the bars (min: bars) // of all beats: an arpeggio 1-3-5-7 is 50%, roots and fifths 0%
     b1: { label: 'Beat 1 a chord tone', goal: 0.9, min: 8 },
     b3: { label: 'Beat 3 a chord tone', goal: 0.9, min: 8 },
     ap: { label: 'Beat 4 leading in', goal: 0.9, min: 8 },
@@ -324,7 +341,7 @@
     let lo = 0, hi = 0;
     Object.keys(F).forEach((id) => { if (id.startsWith('bal:')) { const f = F[id], more = f.n - f.a; lo += f.x === 'below' ? more : f.a; hi += f.x === 'below' ? f.a : more; } });
     const got = (id) => (id === 'bal' ? { a: Math.min(lo, hi), n: lo + hi } : id.startsWith('deg:') ? sum('deg:', id.slice(4)) : F[id] || { a: 0, n: 0 });
-    const rows = LEVELS[lv].checks.map((id) => { const c = CHECKS[id], g = got(id), v = g.n ? g.a / g.n : 0, few = g.n < c.min; return { id, label: c.label, goal: c.goal, a: g.a, n: g.n, v, few, ok: !few && v >= c.goal }; });
+    const rows = LEVELS[lv].checks.map((id) => { const c = CHECKS[id], g = got(id), v = g.n ? g.a / g.n : 0, few = g.n < c.min; return { id, label: c.label, goal: c.goal, a: g.a, n: g.n, v, x: g.x, few, ok: !few && v >= c.goal && (!c.shapes || (g.x || 0) >= c.shapes) }; });
     return { rows, ok: rows.every((r) => r.ok) };
   }
   // Sessions passed out of those judged at a level and tempo on a tune, in all and today: [right, all, right today, all today].
@@ -1014,7 +1031,7 @@
       sel.onchange = () => { L.target = sel.value; if (+L.tempo > +L.target) L.tempo = L.target; if (L.done && +L.target > +L.tempo) L.done = false; save('tracker-levels', levels); whyHere(); };
       if (L.done) box.append(el('b', '', 'Level ' + TOP + ' done at ' + L.target + '. '), 'Every skill on this tune can give exercises again. More levels are to come. ');
       else box.append(el('b', '', 'Level ' + L.lv + ': ' + LEVELS[L.lv].name + '. '), LEVELS[L.lv].aim + ' Play it at ' + L.tempo + (n ? ': passed on ' + n + ' of ' + RUN + ' days running there. ' : ': pass it on ' + RUN + ' days running to move up (each day\'s first session there counts). ') + tallyLine(passTally(cur.key, L.lv, L.tempo), L.tempo) + ' ');
-      box.append('Goal tempo ', sel);
+      { const row = el('span', 'lv-goal-row'); row.append(el('span', '', 'Goal tempo for this tune: the speed you want to play it at in the end. When the level passes there, the next level opens.'), sel); box.append(row); }
       p.append(box);
     }
     if (ws.length) p.append(el('b', '', 'Working on: '), ws.map((x) => wText(x)[0]).join(' · '));
@@ -2094,7 +2111,7 @@
     if (s.lv) {
       const lc = levelCheck(s, s.lv), n = streakAt(s.key, s.lv, s.stage);
       list.append(el('h3', 'day-head first', 'Level ' + s.lv + ': ' + LEVELS[s.lv].name));
-      lc.rows.forEach((r) => { const p = el('p', 'rep-line lv-row ' + (r.ok ? 'rep-good' : r.few ? '' : 'lv-miss')); p.append(el('span', 'rep-k', r.label), el('b', '', r.n ? pct(r.v) : '–'), el('span', 'rep-d same', (r.few ? 'not enough to judge (' + r.n + ' of ' + CHECKS[r.id].min + ') · ' : '') + 'goal ' + pct(r.goal) + (r.ok ? ' ✓' : ''))); list.append(p); });
+      lc.rows.forEach((r) => { const p = el('p', 'rep-line lv-row ' + (r.ok ? 'rep-good' : r.few ? '' : 'lv-miss')); const sh = r.id === 'shp'; p.append(el('span', 'rep-k', r.label), el('b', '', !r.n ? '–' : sh ? (r.x || 0) + (r.x === 1 ? ' shape' : ' shapes') : pct(r.v)), el('span', 'rep-d same', (r.few ? 'not enough to judge (' + r.n + ' of ' + CHECKS[r.id].min + (sh ? ' bars' : '') + ') · ' : '') + (sh ? (r.n ? 'most-used in ' + pct(1 - r.v) + ' of bars · ' : '') + 'goal ' + CHECKS.shp.shapes + '+, none over a third' : 'goal ' + pct(r.goal)) + (r.ok ? ' ✓' : ''))); list.append(p); });
       list.append(el('p', 'pick-note', (s.few ? 'Too short to judge: some of these came up too few times. Play the whole session (four times round).' : (s.first ? 'Today\'s first session at ' + s.stage + ', so it counts: ' : 'Practice: today\'s first session at ' + s.stage + ' is the one that counts. ') + (lc.ok ? (s.first ? 'passed, ' + n + ' of ' + RUN + ' days running.' : 'Passed.') : (s.first ? 'not passed. ' : 'Not passed. ') + 'It takes all of these, on ' + RUN + ' days running at the same tempo.')) + ' ' + tallyLine(passTally(s.key, s.lv, s.stage), s.stage)));
       if (s.climb) list.append(el('p', 'rep-line lv-up ' + (s.drop ? 'rep-warn' : 'rep-good'), (s.drop ? '↓ ' : '★ ') + s.climb));
     }
