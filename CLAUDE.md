@@ -93,6 +93,16 @@ the level's checks (`.lv-row`) and any climb (`s.climb`); the home tune card and
 goal-tempo `select`) show the level. Test levels with `?sim`: `sim.heard({ t, midi })` with t on `sim.run().start +
 i * sim.run().spb` and `tracker-latency` set to 0.
 
+Not reinforcing mistakes (21 Dec 2026, the player's rule: wrong ten times and right once is not knowing it).
+Exercises: `record()` needs `CLEAN` = 2 passes in a row (`w.row`, `w.rowDay`) before an exercise is done for the day
+(`w.days`); a miss resets the count. Two misses in a row at a tempo (`w.miss`) bring that exercise down one stage
+(`w.tempo`, used by `openDrill`; `w.up` is where it came from) and stop a Walking run (`record` returns a third value,
+`again()` stops); each clean pair there takes it back up one stage. Every run is counted (`w.runs`: `{ day: [right,
+all] }`, `runsLine`, shown on the exercise's button and after each run). Tunes: `climb()` also brings a tune down a
+stage after two judged misses in a row at its level's tempo (counted since `L.since`; `s.few`, a session too short to
+judge, is neither); `passTally`/`tallyLine` give sessions passed out of judged ones, today and in all, on the tune
+page and in the report (`s.drop` marks a ↓ line there).
+
 ## app.js, top to bottom
 
 **Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),

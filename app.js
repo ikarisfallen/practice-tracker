@@ -81,7 +81,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '21 Dec c'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '21 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -327,13 +327,23 @@
     const rows = LEVELS[lv].checks.map((id) => { const c = CHECKS[id], g = got(id), v = g.n ? g.a / g.n : 0, few = g.n < c.min; return { id, label: c.label, goal: c.goal, a: g.a, n: g.n, v, few, ok: !few && v >= c.goal }; });
     return { rows, ok: rows.every((r) => r.ok) };
   }
+  // Sessions passed out of those judged at a level and tempo on a tune, in all and today: [right, all, right today, all today].
+  const passTally = (key, lv, st) => { const l = sessionsOf(key).filter((x) => x.lv === lv && x.stage === st && !x.few), d = l.filter((x) => x.d === today()); return [l.filter((x) => x.pass).length, l.length, d.filter((x) => x.pass).length, d.length]; };
+  const tallyLine = (q, st) => (q[1] ? 'Sessions passed at ' + st + ': ' + (q[3] ? q[2] + ' of ' + q[3] + ' today, ' : '') + q[0] + ' of ' + q[1] + ' in all.' : '');
   // Sessions in a row, the latest first, that passed level lv at tempo st on a tune (at most RUN).
   const streakAt = (key, lv, st) => { const l = sessionsOf(key).filter((x) => x.lv === lv && x.stage === st); let n = 0; while (n < l.length && l[l.length - 1 - n].pass) n++; return Math.min(RUN, n); };
   // After a session: passed in RUN sessions running at the tune's tempo or over, it goes up a tempo, or at its goal up
   // a level (starting again two tempos under the goal). Returns what changed, in words, or ''.
+  // Two sessions in a row under the level at the tune's tempo (since it last moved: L.since) bring it down a tempo; it
+  // comes back up the usual way. A session too short to judge (s.few) is neither.
   function climb(s) {
     const L = levelOf(s.key), lv = L.lv;
+    if (!L.done && s.lv === lv && s.stage === L.tempo && !s.pass && !s.few && L.tempo !== STAGES[0]) {
+      const l = sessionsOf(s.key).filter((x) => x.lv === lv && x.stage === s.stage && x.t > (L.since || 0) && !x.few);
+      if (l.length >= 2 && !l[l.length - 2].pass) { L.tempo = stageAdd(L.tempo, -1); L.since = s.t; save('tracker-levels', levels); s.drop = true; return 'Two sessions in a row under level ' + lv + ' at ' + s.stage + ', so this tune is now at ' + L.tempo + '. Pass it there ' + RUN + ' times running and it goes back up.'; }
+    }
     if (L.done || s.lv !== lv || +s.stage < +L.tempo || streakAt(s.key, lv, s.stage) < RUN) return '';
+    L.since = s.t;
     let say;
     if (+s.stage >= +L.target) {
       if (lv >= TOP) { L.done = true; say = 'Level ' + lv + ' passed at your goal tempo, ' + L.target + '. That is the last level for now: every skill on this tune can give exercises again.'; }
@@ -581,6 +591,7 @@
   // Open the page an exercise is played on. ret: the tune to go back to (from its report), or nothing (from the home page).
   function openDrill(w, ret) {
     const d = w.drill, extra = { exId: d.ex, opt: optOf(w), work: w, ret: ret || null };
+    if (w.tempo) { prefs.tempo = w.tempo; prefs.mode = 'rt'; save('tracker-prefs', prefs); } // brought down a tempo after two misses (see record)
     if (ret) history.replaceState({ chord: 1 }, ''); else history.pushState({ chord: 1 }, '');
     if (d.prog) openProg(d.prog.k, d.prog.minor, d.prog.kind, extra); else openChord(d.chord.root, TYPES[d.chord.t], d.chord.sharp, extra);
   }
@@ -647,6 +658,7 @@
     if (did) top.append(el('i', 'work-done', '✓ today'));
     b.append(top, el('span', 'work-where', drillName(w)));
     b.append(el('span', 'work-val', pct(w.base) + ' when found' + (h.length ? ' → ' + pct(h[h.length - 1]) + ' last time' : '') + ' · goal ' + pct(g) + (streakOf(w) ? ' · held ' + streakOf(w) + ' of 3 sessions' : '')));
+    const rl = runsLine(w); if (rl || w.tempo) b.append(el('span', 'work-runs', [rl, w.tempo ? 'at ' + w.tempo + ' for now (back up to ' + w.up + ')' : ''].filter(Boolean).join(' · ')));
     if (w.note) b.append(el('span', 'work-note', w.note));
     b.onclick = () => { if (ret) $('report').hidden = true; openDrill(w, ret); };
     return b;
@@ -992,7 +1004,7 @@
       sel.setAttribute('aria-label', 'Goal tempo for this tune');
       sel.onchange = () => { L.target = sel.value; if (+L.tempo > +L.target) L.tempo = L.target; if (L.done && +L.target > +L.tempo) L.done = false; save('tracker-levels', levels); whyHere(); };
       if (L.done) box.append(el('b', '', 'Level ' + TOP + ' done at ' + L.target + '. '), 'Every skill on this tune can give exercises again. More levels are to come. ');
-      else box.append(el('b', '', 'Level ' + L.lv + ': ' + LEVELS[L.lv].name + '. '), LEVELS[L.lv].aim + ' Play it at ' + L.tempo + (n ? ': passed ' + n + ' of ' + RUN + ' sessions running there. ' : ': pass it ' + RUN + ' sessions running to move up. '));
+      else box.append(el('b', '', 'Level ' + L.lv + ': ' + LEVELS[L.lv].name + '. '), LEVELS[L.lv].aim + ' Play it at ' + L.tempo + (n ? ': passed ' + n + ' of ' + RUN + ' sessions running there. ' : ': pass it ' + RUN + ' sessions running to move up. ') + tallyLine(passTally(cur.key, L.lv, L.tempo), L.tempo) + ' ');
       box.append('Goal tempo ', sel);
       p.append(box);
     }
@@ -1967,6 +1979,7 @@
   const ROUNDS = 4; // Walking is four times round: long enough to say something, and the same length every session
   function again() {
     const r = run, m = record(r);
+    if (m[2]) { endRun(); say('Stopped. ' + m[0], 'bad'); renderPrefs(); return; }
     if (r.round >= ROUNDS) { r.done = true; endRun(); const low = inputNote(r); say('All ' + ROUNDS + ' rounds done. Last round: ' + m[0] + low, low ? 'bad' : m[1]); renderPrefs(); sessionEnd(r, true); return; }
     r.round++; r.good = 0; r.judged = 0; r.pos = 0; r.drops = []; r.crowd = []; r.carry = null;
     r.bars = Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null }));
@@ -2010,7 +2023,7 @@
     chordsOf(cur).forEach((ch) => { const st = (r.stats[ch.name] || { n: {} }).n; rowsOf(ch).forEach((m) => { of++; if (st[m]) { used++; (n[ch.name] = n[ch.name] || {})[m] = st[m]; } }); });
     const s = { d: today(), t: Date.now(), key: cur.key, stage: r.stage, rounds: r.done ? ROUNDS : r.round - 1, bars: r.sBars, acc: Math.round(r.sGood / r.sBars * 100), tune: r.cN ? Math.round(r.cIn / r.cN * 100) : null, cents: r.cN ? Math.round(r.cSum / r.cN) : null, lean: r.cN ? Math.round(r.cLean / r.cN) : null, used, of, n, why: r.sWhy, ev: r.ev };
     { const L = inputLevel(r); if (L) { s.lvl = Math.round(L.mid * 1000) / 1000; if (L.clip) s.clip = L.clip; } } // the input's level (see IN_LOW)
-    s.lv = levelOf(s.key).lv; s.pass = levelCheck(s, s.lv).ok; // the level it was played at, and whether it met that level's checks
+    { const lc = levelCheck(s, s.lv = levelOf(s.key).lv); s.pass = lc.ok; s.few = !lc.ok && lc.rows.some((x) => x.few); } // the level it was played at, whether it met that level's checks, and whether it had too little to say (few: not a miss)
     sessions.push(s);
     chordStats(s); pitchStats(s); // its totals for each chord and each pitch, kept for the Progress page
     while (sessions.length > 600) sessions.shift();
@@ -2073,8 +2086,8 @@
       const lc = levelCheck(s, s.lv), n = streakAt(s.key, s.lv, s.stage);
       list.append(el('h3', 'day-head first', 'Level ' + s.lv + ': ' + LEVELS[s.lv].name));
       lc.rows.forEach((r) => { const p = el('p', 'rep-line lv-row ' + (r.ok ? 'rep-good' : r.few ? '' : 'lv-miss')); p.append(el('span', 'rep-k', r.label), el('b', '', r.n ? pct(r.v) : '–'), el('span', 'rep-d same', (r.few ? 'not enough to judge (' + r.n + ' of ' + CHECKS[r.id].min + ') · ' : '') + 'goal ' + pct(r.goal) + (r.ok ? ' ✓' : ''))); list.append(p); });
-      list.append(el('p', 'pick-note', (lc.ok ? 'Passed at ' + s.stage + ': ' + n + ' of ' + RUN + ' sessions running.' : 'Not passed this time. It takes all of these, ' + RUN + ' sessions running at the same tempo.')));
-      if (s.climb) list.append(el('p', 'rep-line rep-good lv-up', '★ ' + s.climb));
+      list.append(el('p', 'pick-note', (lc.ok ? 'Passed at ' + s.stage + ': ' + n + ' of ' + RUN + ' sessions running.' : s.few ? 'Too short to judge: some of these came up too few times. Play the whole session (four times round).' : 'Not passed this time. It takes all of these, ' + RUN + ' sessions running at the same tempo.') + ' ' + tallyLine(passTally(s.key, s.lv, s.stage), s.stage)));
+      if (s.climb) list.append(el('p', 'rep-line lv-up ' + (s.drop ? 'rep-warn' : 'rep-good'), (s.drop ? '↓ ' : '★ ') + s.climb));
     }
     // What went well.
     list.append(el('h3', 'day-head' + (s.lv ? '' : ' first'), 'What went well'));
@@ -2154,7 +2167,12 @@
     renderPrefs();
   }
   // A run (or one round of Walking) is over. On a tune nothing is passed or failed: its sessions are compared in the
-  // report. On a chord or a progression the best score is kept, and a pass does the exercise that led there for today.
+  // report. On a chord or a progression the best score is kept, and CLEAN passes in a row do the exercise that led
+  // there for today: right once after many misses is not knowing it, so a miss starts the count again. Two misses in a
+  // row at a tempo take the exercise one tempo down (w.tempo, used when it is opened, and w.up, where it came from);
+  // done there, it goes back up a tempo at a time. Every run is counted, right or not (w.runs: { day: [right, all] }).
+  const CLEAN = 2;
+  const runsLine = (w) => { const r = w.runs || {}, t = r[today()] || [0, 0], all = Object.keys(r).reduce((x, d) => [x[0] + r[d][0], x[1] + r[d][1]], [0, 0]); return all[1] ? 'Runs right: ' + (t[1] ? t[0] + ' of ' + t[1] + ' today, ' : '') + all[0] + ' of ' + all[1] + ' in all' : ''; };
   function record(r) {
     const key = pkey(cur.key), noteIt = () => { const d = log[today()] = log[today()] || {}, l = d[key] = d[key] || []; if (!l.includes(r.stage)) { l.push(r.stage); save('tracker-log', log); } };
     if (!r.rt) return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + '. Stepped is for study: nothing is kept. Play it in Real-Time for it to count.', '']; // Stepped: no score, no session, no exercise done
@@ -2162,13 +2180,37 @@
     const p = progress[key] = progress[key] || {}, pass = passOf(r.ex), w = cur.work;
     p[r.stage] = Math.max(p[r.stage] || 0, r.good);
     save('tracker-progress', progress);
-    let more = '';
-    if (r.good >= pass) {
-      noteIt();
-      if (w && w.at && r.stage !== w.at) more = ' It counts at ' + w.at + ': set the tempo to ' + w.at + ' and play it once more.';
-      else if (w) { const tu = tuneOf(w.key); if (!w.days.includes(today())) w.days.push(today()); w.last = Date.now(); w.fails = []; save('tracker-work', work); more = ' Done for today. Play ' + tname(tu.t, tu.k) + ' again to see whether it shows.'; }
-    } else if (w) { w.fails = w.fails || []; if (!w.fails.includes(today())) w.fails.push(today()); tooHard(w); save('tracker-work', work); }
-    return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (r.good >= pass ? '. Passed ✓' + more : '. ' + pass + ' to pass.'), r.good >= pass ? '' : 'bad'];
+    let more = '', slow = false;
+    const ok = r.good >= pass;
+    if (!w) { if (ok) noteIt(); }
+    else {
+      const t = (w.runs = w.runs || {})[today()] = (w.runs[today()] || [0, 0]); t[1]++; if (ok) t[0]++;
+      if (ok) {
+        w.miss = null;
+        if (w.at && r.stage !== w.at) more = ' It counts at ' + w.at + ': set the tempo to ' + w.at + ' and play it there.';
+        else {
+          const n = w.row = (w.rowDay === today() ? w.row || 0 : 0) + 1; w.rowDay = today();
+          if (n < CLEAN) more = ' ' + n + ' of ' + CLEAN + ' in a row: once more right and it is done for today.';
+          else {
+            const tu = tuneOf(w.key), first = !w.days.includes(today());
+            noteIt(); if (first) w.days.push(today()); w.last = Date.now(); w.fails = [];
+            more = first ? ' ' + CLEAN + ' in a row: done for today. Play ' + tname(tu.t, tu.k) + ' again to see whether it shows.' : ' Right again.';
+            if (w.up && +r.stage < +w.up) { const nx = stageAdd(r.stage, 1); w.tempo = +nx >= +w.up ? null : nx; if (!w.tempo) w.up = null; prefs.tempo = nx; save('tracker-prefs', prefs); more += ' Next run: back up to ' + nx + '.'; }
+          }
+        }
+      } else {
+        w.row = 0; w.rowDay = today();
+        w.fails = w.fails || []; if (!w.fails.includes(today())) w.fails.push(today()); tooHard(w);
+        w.miss = w.miss && w.miss.st === r.stage ? { st: r.stage, n: w.miss.n + 1 } : { st: r.stage, n: 1 };
+        if (w.miss.n >= 2 && r.stage !== STAGES[0]) { // two misses in a row here: one tempo down, to play it right
+          w.up = w.up || r.stage; w.tempo = prefs.tempo = stageAdd(r.stage, -1); w.miss = null; save('tracker-prefs', prefs);
+          more = ' Two misses in a row at ' + r.stage + ', so this exercise comes down to ' + w.tempo + '. Get it right there, then it goes back up.'; slow = true;
+        } else if (w.miss.n === 1) more = ' Another miss at ' + r.stage + ' and the tempo comes down.';
+      }
+      save('tracker-work', work);
+      const rl = runsLine(w); if (rl) more += ' ' + rl + '.';
+    }
+    return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (ok ? '. Passed ✓' : '. ' + pass + ' to pass.') + more, ok ? '' : 'bad', slow]; // (slow: the tempo came down, so a Walking run stops rather than go round again at the old one)
   }
 
   function stop(report) { const r = endRun(); if (r) { if (r.ex.walk) sessionEnd(r, !!report); const low = r.rt ? inputNote(r) : ''; say('Stopped.' + (whys.some(Boolean) ? ' Tap a red or orange bar to see why.' : '') + low, low ? 'bad' : ''); renderPrefs(); } }
