@@ -164,7 +164,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec f'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec g'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1753,6 +1753,27 @@
     bar.notes[slot] = { pc, midi, k, state, turned, side };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
   }
+  // A chord missed often in Top to bottom becomes an exercise, as a weak chord in a tune does: over the last ten runs,
+  // ten notes or more on it and 15% or more of them missed. It goes on an open tune at level 2 that has that chord (the
+  // tune the run was on, if it was), as 'Only chord tones on' it, with Top to bottom on that chord as its exercise, and
+  // it closes the usual way: the tune at its goal on three days. Nothing is added past OPEN_MAX or twice.
+  const SWEEP_BAD = 0.15;
+  function sweepWork() {
+    const t = {}; sweepLog.slice(-10).forEach((x) => Object.keys(x.m).forEach((c) => { const y = t[c] = t[c] || [0, 0]; y[0] += x.m[c][0]; y[1] += x.m[c][1]; }));
+    const own = cur.key.startsWith('sw-') ? cur.key.slice(3) : null, added = [];
+    Object.keys(t).filter((c) => t[c][1] >= 10 && t[c][0] / t[c][1] >= SWEEP_BAD).sort((x, y) => t[y][0] / t[y][1] - t[x][0] / t[x][1]).forEach((c) => {
+      const keys = openTunes().map((o) => o.key).sort((x, y) => (y === own) - (x === own));
+      const key = keys.find((k) => { const L = levelOf(k); return L.lv === 2 && !L.done && chordsOf(tuneChords(k)).some((ch) => ch.name === c); });
+      if (!key) return;
+      const list = work[key] = work[key] || [], open = list.filter((w) => !w.won && !w.parked && w.kind !== 'in' && w.kind !== 'rng');
+      if (list.some((w) => w.id === 'ct:' + c && !w.won) || open.length >= OPEN_MAX) return;
+      const tc = tuneChords(key), a = t[c][1] - t[c][0];
+      list.push({ id: 'ct:' + c, kind: 'ct', c, k: null, m: null, key, stage: levelOf(key).tempo, t: Date.now(), base: a / t[c][1], a, n: t[c][1], drill: drillFor(tc, { kind: 'ct', c }), days: [], note: 'Found in Top to bottom: ' + t[c][0] + ' of ' + t[c][1] + ' notes missed in your last runs.' });
+      const tu = tuneOf(key); added.push(c + ' (' + tname(tu.t, tu.k) + ')');
+    });
+    if (added.length) save('tracker-work', work);
+    return added.length ? ' New exercise: Top to bottom on ' + added.join(', ') + '.' : '';
+  }
   // Top to bottom: the next chord tone from the last note played, right or wrong, so a slip can be recovered from.
   function placeSweep(i, midi) {
     const b = i >> 2, slot = i & 3, bar = run.bars[b], pc = midi % 12, ch = chordOn(i), k = ch.pcs.indexOf(pc);
@@ -2381,7 +2402,7 @@
       const t = {}; r.bars.forEach((bar, b) => bar.notes.forEach((n, s) => { if (!n) return; const c = chordOn(b * 4 + s).name, x = t[c] = t[c] || [0, 0]; x[1]++; if (n.state === 'no') x[0]++; }));
       sweepLog.push({ d: today(), key: cur.key, m: t }); while (sweepLog.length > 60) sweepLog.shift(); save('tracker-sweep', sweepLog);
       const l = Object.keys(t).filter((c) => t[c][0]).sort((x, y) => t[y][0] / t[y][1] - t[x][0] / t[x][1]).slice(0, 3);
-      sweepNote = l.length ? ' Missed most on ' + l.map((c) => c + ' (' + t[c][0] + ' of ' + t[c][1] + ')').join(', ') + '.' : ' No chord tone missed.';
+      sweepNote = (l.length ? ' Missed most on ' + l.map((c) => c + ' (' + t[c][0] + ' of ' + t[c][1] + ')').join(', ') + '.' : ' No chord tone missed.') + sweepWork();
     }
     const p = progress[key] = progress[key] || {}, pass = passOf(r.ex), w = cur.work;
     p[r.stage] = Math.max(p[r.stage] || 0, r.good);
@@ -2416,7 +2437,7 @@
       save('tracker-work', work);
       const rl = runsLine(w); if (rl) more += ' ' + rl + '.';
     }
-    return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (ok ? '. Passed ✓' : '. ' + pass + ' to pass.') + sweepNote + more, ok ? '' : 'bad', slow]; // (slow: the tempo came down, so a Walking run stops rather than go round again at the old one)
+    return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (ok ? '. Passed ✓' : '. ' + Math.ceil(pass) + ' to pass.') + sweepNote + more, ok ? '' : 'bad', slow]; // (slow: the tempo came down, so a Walking run stops rather than go round again at the old one)
   }
 
   function stop(report) { const r = endRun(); if (r) { if (r.ex.walk) sessionEnd(r, !!report); const low = r.rt ? inputNote(r) : ''; say('Stopped.' + (whys.some(Boolean) ? ' Tap a red or orange bar to see why.' : '') + low, low ? 'bad' : ''); renderPrefs(); } }

@@ -115,7 +115,8 @@ Level 2 also checks movement (21 Dec 2026), so that roots alone do not pass: `nw
 note differs from the beat before; another octave counts as new) and `g37` (3rds and 7ths, 30% of all beats with a
 note), and `shp` (mixed shapes: each one-chord bar of four right chord tones has a shape, its degrees in order, e.g.
 '0123' for 1-3-5-7 up; 4 shapes or more (`CHECKS.shp.shapes`) and none in over a third of the bars). All three are
-facets with no `RULES` entry, so they are judged in the level only and give no exercises. The report says where each check lost points
+facets with no `RULES` entry, judged in the level only, except that `shp` also has a facet by chord (`shp:<chord>`,
+`RULES.shp`), which gives the Chord tones exercise on a chord played in one shape in over half its bars. The report says where each check lost points
 (`lostWhere`: the chords with most misses or repeats, the fewest 3rds and 7ths, the shapes used, named from `SHAPES` by
 `shapeName`), and at level 2 a beat that repeats the note before gets an amber `=` (`.again`, set in `placeWalk`).
 
@@ -139,7 +140,9 @@ E4 to begin with: G3, C4, D4 or E4 on the page) and back. Exact pitch, octave an
 slip is followed by judging the next note from the last note played, right or wrong (the player's rule). Nothing is
 written in the slots: finding the note is the exercise (`sweepPath()`, the line played right, only gives the first
 note and the notes after a missed beat at the start). Misses by chord are kept run by run in `tracker-sweep`
-(`sweepLog`, last 60), said after each run and summed over the last ten on the home page. It runs on each open tune's chorus (`openSweep`: its chords, but no session, level or report) and on the
+(`sweepLog`, last 60), said after each run and summed over the last ten on the home page. A chord missed 15% or more
+(`SWEEP_BAD`, ten notes or more, last ten runs) becomes an exercise (`sweepWork`): `ct:<chord>` on an open level-2 tune
+with that chord (the run's own tune first), drilled with Top to bottom on the chord, closed by the tune as usual. It runs on each open tune's chorus (`openSweep`: its chords, but no session, level or report) and on the
 ii–V–I in the cells' key. Pitches are sounding (E4 is written E5 in bass clef). It is level 2's: the drill for a `ct` weakness
 (`drillFor`), a warm-up button on the tune page at level 2 (`.lv-warm`, Back returns to the tune through `cur.ret`),
 and its home section comes first while a tune is at level 2. Pages opened from the home lists push a history entry,
