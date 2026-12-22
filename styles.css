@@ -526,3 +526,4 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 .fmap-cap { margin: 6px 0 2px; font-size: 12px; color: var(--dim); }
 .work.locked { opacity: .45; }
 .ftest { margin: 4px 0; font-size: 14px; color: var(--text); } /* a tune's stats: one test a line */
+.slot .restg svg { display: block; width: 9px; height: 22px; } /* a drill: the quarter rest on beats 2 and 3 */
