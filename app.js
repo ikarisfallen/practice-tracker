@@ -165,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec u'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec v'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1760,6 +1760,20 @@
   // whenever it can: every bar of that chord, bar the first, unless the bar before called it too.
   function newCalls() {
     const o = opt();
+    if (o.rest && exercise().called) { // a drill: on each chord, each of its four chord tones called equally often, the first bar on the root, and never the same note twice running (the last bar leads back to the first)
+      const bars = {}; for (let b = 0; b < BARS; b++) (bars[chordAt(b).key] = bars[chordAt(b).key] || []).push(b);
+      const pcOf = (b) => chordAt(b).pcs[calls[b]];
+      for (let tries = 0; tries < 2000; tries++) {
+        calls = [];
+        Object.values(bars).forEach((l) => {
+          const ks = l.map((_, j) => j % 4);
+          for (let i = ks.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ks[i], ks[j]] = [ks[j], ks[i]]; }
+          l.forEach((b, j) => { calls[b] = ks[j]; });
+        });
+        if (calls[0] === 0 && calls.every((_, b) => pcOf(b) !== pcOf((b + 1) % BARS))) return;
+      }
+      return;
+    }
     if (o.tone !== undefined && exercise().called) {
       const any = () => Math.floor(Math.random() * 4);
       do {
