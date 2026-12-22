@@ -165,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec l'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec m'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -327,17 +327,18 @@
   }
   const barsLine = (l) => (l.length === 1 ? 'bar ' : 'bars ') + l.slice(0, 6).join(', ') + (l.length > 6 ? '…' : '');
   // After a counted test: drills close (clean in the test on F_RUN tests since they opened) and open (a spot missed
-  // in F_TWICE of the last F_LOOK tests). Says what changed.
+  // in F_TWICE of the last F_LOOK tests, or in the first test while there is only one). Says what changed.
   function fSpots(key) {
     const F = fOf(key), l = testsOf(key), sets = l.map((x) => spotsOf(x)), said = [];
     F.drills.forEach((d) => { if (d.won) return; const since = l.map((x, j) => [x, sets[j]]).filter(([x]) => x.t > d.t).slice(-F_RUN); if (since.length === F_RUN && since.every(([, st]) => !st[d.id])) { d.won = Date.now(); const sp = spotById(key, d.id); said.push('Drill closed: ' + (sp ? sp.name : d.id) + ', clean in the test ' + F_RUN + ' times running.'); } });
     const recent = sets.slice(-F_LOOK), rt = l.slice(-F_LOOK), count = {}, closed = (id) => Math.max(0, ...F.drills.filter((d) => d.id === id && d.won).map((d) => d.won)); // (misses from before a spot's drill closed do not open it again)
     recent.forEach((st, j) => Object.keys(st).forEach((id) => { if (rt[j].t <= closed(id)) return; const c = count[id] = count[id] || { k: 0, n: 0, sp: st[id].sp, bars: [] }; c.k++; c.n += st[id].n; st[id].bars.forEach((b) => { if (!c.bars.includes(b)) c.bars.push(b); }); }));
-    Object.keys(count).filter((id) => count[id].k >= F_TWICE && !F.drills.some((d) => d.id === id && !d.won)).sort((a, b) => count[b].k - count[a].k || count[b].n - count[a].n).forEach((id) => {
+    const need = Math.min(F_TWICE, recent.length);
+    Object.keys(count).filter((id) => count[id].k >= need && !F.drills.some((d) => d.id === id && !d.won)).sort((a, b) => count[b].k - count[a].k || count[b].n - count[a].n).forEach((id) => {
       if (openDrills(key).length >= F_SPOTS) return;
       const c = count[id];
-      F.drills.push({ id, t: Date.now(), where: barsLine(c.bars.sort((a, b) => a - b)), found: c.k + ' of your last ' + recent.length + ' tests', won: null, days: [], row: 0, rowDay: null, runs: {} });
-      said.push('New drill: ' + c.sp.name + ' (missed in ' + c.k + ' of your last ' + recent.length + ' tests).');
+      F.drills.push({ id, t: Date.now(), where: barsLine(c.bars.sort((a, b) => a - b)), found: recent.length === 1 ? 'your first test' : c.k + ' of your last ' + recent.length + ' tests', won: null, days: [], row: 0, rowDay: null, runs: {} });
+      said.push('New drill: ' + c.sp.name + ' (missed in ' + (recent.length === 1 ? 'your first test' : c.k + ' of your last ' + recent.length + ' tests') + ').');
     });
     save('tracker-focus', fstate);
     return said.length ? ' ' + said.join(' ') : '';
@@ -899,7 +900,9 @@
     return b;
   }
   // Top to bottom first: the home page. The Next button takes the day in order: each tune's test, then its drills.
+  let fFirst = false;
   function renderFocus() {
+    if (!fFirst) { fFirst = true; focusTunes().forEach((o) => { if (testsOf(o.key).length === 1) fSpots(o.key); }); } // a first test from before drills opened on one
     const box = $('tunes'), nb = $('next'), dd = $('day-done'), mins = minsNum(), steps = [], ts = focusTunes();
     const goTest = (o) => () => { history.pushState({ chord: 1 }, ''); openTest(o); }, goDrill = (o, d) => () => { history.pushState({ chord: 1 }, ''); openFDrill(o.key, d); };
     ts.forEach((o) => { if (!testToday(o.key)) steps.push({ what: 'Test: ' + tname(o.t, o.k), sub: stName(fOf(o.key).stage) + ', cold', go: goTest(o) }); });
@@ -938,8 +941,8 @@
       const ds = openDrills(o.key);
       if (!tt && ds.length) sec.append(el('p', 'tune-note', 'Drills open after today\u2019s test, so that the test is cold.'));
       if (!mine.length) sec.append(el('p', 'tune-note', 'No test yet. Your first one is the baseline: just play it.'));
-      else if (!ds.length) sec.append(el('p', 'tune-note', mine.length < F_TWICE
-        ? 'No drill yet. A drill opens on a chord or change that is missed in ' + F_TWICE + ' tests, and this was your first test, so tomorrow\u2019s test can open one.'
+      else if (!ds.length) sec.append(el('p', 'tune-note', mine.length === 1
+        ? 'No drill open: nothing was missed in your first test.'
         : 'No drill open: no chord or change was missed in ' + F_TWICE + ' of your last ' + Math.min(F_LOOK, mine.length) + ' tests.'));
       ds.forEach((d) => {
         const sp = spotById(o.key, d.id); if (!sp) return;
@@ -2960,7 +2963,7 @@
       box.append(el('h3', '', 'Top to bottom'), el('p', '', 'One note a beat through the whole range, F1 to your top note and back, each note the next chord tone up or down of the chord on that beat. Each note shows which chord tone it is (1, 3, 5, 7) once you play it.'),
         el('h3', '', 'The daily test'), el('p', '', 'Each tune has one test a day: Top to bottom through its chorus, cold, from a start note picked for the day (so the line is never the same tune twice). Only the first full run of the day at the test\u2019s tempo counts. It is scored by notes: 95% passes. In Stepped a note counts only if it was right the first time. In Real-Time a note more than half a semitone out reads as another note, so it is missed; your in-tune share is shown but does not decide a pass.'),
         el('p', '', 'The test starts in Stepped and moves up a tempo (60, 80, up to 160) after ' + F_RUN + ' passes in a row. Two misses in a row bring it down one, to play it right there first.'),
-        el('h3', '', 'Drills'), el('p', '', 'Every miss is put down to a spot: a miss on the first note of a chord is the change into it (with a ii–V–I taken whole), and one inside a chord is that chord. A spot missed in ' + F_TWICE + ' of your last ' + F_LOOK + ' tests becomes a drill: Top to bottom looped on just those chords, from a new start each run, so you meet them in every register. ' + CLEAN + ' clean runs in a row (95%) do a drill for the day. It closes when the test is clean there ' + F_RUN + ' times running. Up to ' + F_SPOTS + ' are open on a tune, and they open only after that day\u2019s test.'),
+        el('h3', '', 'Drills'), el('p', '', 'Every miss is put down to a spot: a miss on the first note of a chord is the change into it (with a ii–V–I taken whole), and one inside a chord is that chord. A spot missed in your first test, and after that in ' + F_TWICE + ' of your last ' + F_LOOK + ' tests, becomes a drill: Top to bottom looped on just those chords, from a new start each run, so you meet them in every register. ' + CLEAN + ' clean runs in a row (95%) do a drill for the day. It closes when the test is clean there ' + F_RUN + ' times running. Up to ' + F_SPOTS + ' are open on a tune, and they open only after that day\u2019s test.'),
         el('h3', '', 'On hold'), el('p', '', 'Levels, the masters\u2019 cells and the other exercises are put away for now. What you did on them is kept.'));
     }
     if (ex) {
