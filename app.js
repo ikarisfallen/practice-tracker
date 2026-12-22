@@ -81,7 +81,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '21 Dec h'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec a'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -297,10 +297,10 @@
   // the tune then moves up a tempo (STAGES), and at its goal tempo (target) up a level. After level 5 at the goal
   // every kind gives exercises again (levels 6 and 7, line shape and the masters' cells, are still to come).
   const LEVELS = {
-    2: { name: 'Chord tones', aim: 'Every beat a chord tone, four to the bar, moving: a new note on most beats, plenty of 3rds and 7ths, and the bars in mixed shapes (up, down, skipping, from any chord tone), not one arpeggio over and over. Beat 4 does not have to lead into the next note yet.', kinds: ['ct', 'b1'], checks: ['ct', 'nw', 'g37', 'shp'] },
-    3: { name: 'Step into the change', aim: 'Beats 1 and 3 on chord tones, and beat 4 leading into the next note.', kinds: ['b1', 'b3', 'ap'], checks: ['b1', 'b3', 'ap'] },
-    4: { name: 'Both sides, every kind', aim: 'As level 3, with beat 4 coming from above and from below, by half steps, scale steps and fifths.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal'] },
-    5: { name: 'Off the root', aim: 'As level 4, with beat 1 off the root a quarter of the time or more, and the 3rd and 7th on beats 1 and 3.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal', 'nr1', 'deg'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal', 'nr1', 'deg:1', 'deg:3'] },
+    2: { name: 'Chord tones', aim: 'Every beat a chord tone, four to the bar, moving: a new note on most beats, plenty of 3rds and 7ths, and the bars in mixed shapes (up, down, skipping, from any chord tone), not one arpeggio over and over. Beat 4 does not have to lead into the next note yet. On every level: in tune, 70% of notes within 20 cents.', kinds: ['ct', 'b1'], checks: ['ct', 'nw', 'g37', 'shp', 'in'] },
+    3: { name: 'Step into the change', aim: 'Beats 1 and 3 on chord tones, and beat 4 leading into the next note.', kinds: ['b1', 'b3', 'ap'], checks: ['b1', 'b3', 'ap', 'in'] },
+    4: { name: 'Both sides, every kind', aim: 'As level 3, with beat 4 coming from above and from below, by half steps, scale steps and fifths.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal', 'in'] },
+    5: { name: 'Off the root', aim: 'As level 4, with beat 1 off the root a quarter of the time or more, and the 3rd and 7th on beats 1 and 3.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal', 'nr1', 'deg'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal', 'nr1', 'deg:1', 'deg:3', 'in'] },
   };
   const TOP = 5, RUN = 3, STAGES = ['60', '80', '100', '120', '140', '160'];
   // What a check counts, its goal, and how many times it has to come up in a session for that session to count.
@@ -310,6 +310,7 @@
     ct: { label: 'Every beat a chord tone', goal: 0.9, min: 16 },
     nw: { label: 'A new note each beat', goal: 0.85, min: 16 }, // the same note again now and then is fine (the masters do it), as a habit it is not
     g37: { label: '3rds and 7ths', goal: 0.3, min: 16 },
+    in: { label: 'In tune', goal: 0.7, min: 16 }, // every level (the player's instruments are fretless): notes within 20 cents, as the In tune exercise (RULES.in)
     shp: { label: 'Mixed shapes', goal: 0.66, min: 8, shapes: 4 }, // 4 shapes or more, none in over a third of the bars (min: bars) // of all beats: an arpeggio 1-3-5-7 is 50%, roots and fifths 0%
     b1: { label: 'Beat 1 a chord tone', goal: 0.9, min: 8 },
     b3: { label: 'Beat 3 a chord tone', goal: 0.9, min: 8 },
@@ -340,7 +341,7 @@
     const F = facets(tuneChords(s.key), [s]), sum = (pre, k) => { let a = 0, n = 0; Object.keys(F).forEach((id) => { if (id.startsWith(pre) && (k === undefined || id.endsWith(':' + k))) { a += F[id].a; n += F[id].n; } }); return { a, n }; };
     let lo = 0, hi = 0;
     Object.keys(F).forEach((id) => { if (id.startsWith('bal:')) { const f = F[id], more = f.n - f.a; lo += f.x === 'below' ? more : f.a; hi += f.x === 'below' ? f.a : more; } });
-    const got = (id) => (id === 'bal' ? { a: Math.min(lo, hi), n: lo + hi } : id.startsWith('deg:') ? sum('deg:', id.slice(4)) : F[id] || { a: 0, n: 0 });
+    const got = (id) => (id === 'in' ? sum('in:') : id === 'bal' ? { a: Math.min(lo, hi), n: lo + hi } : id.startsWith('deg:') ? sum('deg:', id.slice(4)) : F[id] || { a: 0, n: 0 });
     const rows = LEVELS[lv].checks.map((id) => { const c = CHECKS[id], g = got(id), v = g.n ? g.a / g.n : 0, few = g.n < c.min; return { id, label: c.label, goal: c.goal, a: g.a, n: g.n, v, x: g.x, few, ok: !few && v >= c.goal && (!c.shapes || (g.x || 0) >= c.shapes) }; });
     return { rows, ok: rows.every((r) => r.ok) };
   }
@@ -357,6 +358,10 @@
     if (r.id === 'ct') { const l = per('ct', (f) => f.n - f.a); return l.length ? 'Most misses on ' + l.map((x) => x.c + ' (' + (x.n - x.a) + ' of ' + x.n + ' beats)').join(', ') + '.' : ''; }
     if (r.id === 'nw') { const l = per('nw', (f) => f.n - f.a); return l.length ? 'The same note again, mostly on ' + l.map((x) => x.c + ' (' + (x.n - x.a) + ' of ' + x.n + ' beats)').join(', ') + '.' : ''; }
     if (r.id === 'g37' && !r.ok) { const l = per('g37', (f) => (f.n >= 4 ? 1 - f.a / f.n : 0)); return (l.length ? 'Fewest on ' + l.map((x) => x.c + ' (' + x.a + ' of ' + x.n + ' beats)').join(', ') + '. ' : '') + (F.g0 ? 'Roots on ' + pct(F.g0.v) + ' of beats.' : ''); }
+    if (r.id === 'in') { // the pitches most often out, and which way (by their middle reading)
+      const l = Object.keys(F).filter((id) => id.startsWith('in:') && F[id].n - F[id].a > 0).sort((x, y) => (F[y].n - F[y].a) - (F[x].n - F[x].a)).slice(0, 3);
+      return l.length ? 'Most often out: ' + l.map((id) => { const f = F[id]; return noteName(+id.slice(3)) + (Math.abs(f.x) >= 10 ? (f.x < 0 ? ' flat' : ' sharp') : '') + ' (' + (f.n - f.a) + ' of ' + f.n + ')'; }).join(', ') + '.' : '';
+    }
     if (r.id === 'shp' && F.shp) {
       const p = F.shp.p, keys = Object.keys(p).sort((x, y) => p[y] - p[x]), used = (name) => keys.some((k) => shapeName(k).startsWith(name + ' '));
       const starts = [1, 2, 3].filter((k) => !keys.some((x) => +x[0] === k)).map((k) => DEG[k]), none = SHAPES.map(([n]) => n).filter((n) => !used(n));

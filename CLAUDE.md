@@ -119,6 +119,10 @@ facets with no `RULES` entry, so they are judged in the level only and give no e
 (`lostWhere`: the chords with most misses or repeats, the fewest 3rds and 7ths, the shapes used, named from `SHAPES` by
 `shapeName`), and at level 2 a beat that repeats the note before gets an amber `=` (`.again`, set in `placeWalk`).
 
+In tune on every level (22 Dec 2026: the player's bass and cello are both fretless): the check `in` (70% of notes
+within 20 cents, summed over the `in:<midi>` facets) is in every level's checks; the report names the pitches most
+often out and whether they ran flat or sharp (their median, `x`).
+
 ## app.js, top to bottom
 
 **Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),
