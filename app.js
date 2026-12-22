@@ -164,7 +164,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec h'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec i'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1167,7 +1167,7 @@
       const sel = el('select', 'lv-goal'), row = el('span', 'lv-goal-row');
       [55, 60, 62, 64].forEach((m) => { const op = el('option', '', noteName(m)); op.value = m; if (m === sweepTop()) op.selected = true; sel.append(op); });
       sel.setAttribute('aria-label', 'Top note'); sel.onchange = () => { prefs.sweepTop = +sel.value; save('tracker-prefs', prefs); stop(); buildBars(); whyHere(); };
-      p.hidden = false; p.append(el('b', '', 'Top to bottom. '), 'The chord tones from F1 up to your top note and back down, one a beat, each the next one up or down of the chord on that beat. Notes are sounding pitch (E4 is written E5 in bass clef). ', el('span', 'cell-src', 'Why: the masters walk in every register and move between them on purpose (Blanton\u2019s low octave for support, Brown climbing over the IV in bars 5 to 8, Carter peaking and dropping): this makes the chord tones known everywhere on the neck. The sweep itself is a technical drill, not a documented habit of theirs.'));
+      p.hidden = false; p.append(el('b', '', 'Top to bottom. '), 'The chord tones from F1 up to your top note and back down, one a beat, each the next one up or down of the chord on that beat. After a slip, start again on beat 1 of the next bar: any chord tone there is right, and the line goes on from it. Notes are sounding pitch (E4 is written E5 in bass clef). ', el('span', 'cell-src', 'Why: the masters walk in every register and move between them on purpose (Blanton\u2019s low octave for support, Brown climbing over the IV in bars 5 to 8, Carter peaking and dropping): this makes the chord tones known everywhere on the neck. The sweep itself is a technical drill, not a documented habit of theirs.'));
       row.append(el('span', '', 'Top note'), sel); p.append(row); return;
     }
     const cc = cur && opt().cell && CELLS.find((x) => x.id === opt().cell);
@@ -1775,10 +1775,16 @@
     return added.length ? ' New exercise: Top to bottom on ' + added.join(', ') + '.' : '';
   }
   // Top to bottom: the next chord tone from the last note played, right or wrong, so a slip can be recovered from.
+  // After a bar with a slip (a wrong or missing note) the line starts again on beat 1: any chord tone of that chord
+  // is right there, going on the way it moved from the note before, and the bar's other notes follow on from it.
+  // The bar with the slip still loses its point; the bars after it do not.
   function placeSweep(i, midi) {
     const b = i >> 2, slot = i & 3, bar = run.bars[b], pc = midi % 12, ch = chordOn(i), k = ch.pcs.indexOf(pc);
     let prev = null; for (let j = i - 1; j >= 0 && !prev; j--) prev = run.bars[j >> 2].notes[j & 3]; // the last note played, right or wrong
-    const P = sweepPath(), [want, dir] = prev ? sweepNext(prev.midi, prev.dir, ch) : [P[i].midi, P[i].dir]; // the next chord tone from it, or, for the first note, the lowest one from F1
+    const P = sweepPath();
+    let [want, dir] = prev ? sweepNext(prev.midi, prev.dir, ch) : [P[i].midi, P[i].dir]; // the next chord tone from it, or, for the first note, the lowest one from F1
+    const fresh = slot === 0 && b > 0 && k >= 0 && run.bars[b - 1].notes.some((n) => !n || n.state === 'no'); // a new start after a slip
+    if (fresh) { want = midi; dir = prev && midi !== prev.midi ? (midi > prev.midi ? 1 : -1) : dir; if (midi >= sweepTop()) dir = -1; else if (midi <= LOW + 4) dir = 1; }
     const state = midi === want ? 'ok' : 'no', name = ch.scale[pc];
     bar.notes[slot] = { pc, midi, k, state, dir, want };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
