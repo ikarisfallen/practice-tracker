@@ -165,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec v'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec w'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -280,7 +280,10 @@
   const fOf = (key) => (fstate[key] = fstate[key] || { stage: 's', since: 0, drills: [] });
   const testsOf = (key) => ftests.filter((x) => x.key === key);
   const testToday = (key) => testsOf(key).find((x) => x.d === today());
-  const fpass = (x) => x.ok / x.n >= F_PASS;
+  // 95% of the notes, and one miss is always allowed: a drill is 16 notes, so 95% of it would be all of them, and one
+  // stray note in a rest would undo a run. On a tune's test (48 notes or more) this is the same as 95%.
+  const fOK = (ok, n) => n - ok <= Math.max(1, Math.floor(n * (1 - F_PASS) + 1e-9));
+  const fpass = (x) => fOK(x.ok, x.n);
   const stName = (st) => (st === 's' ? 'Stepped' : 'at ' + st);
   const fStreak = (key) => { const F = fOf(key), l = testsOf(key).filter((x) => x.stage === F.stage && x.t > (F.since || 0)); let n = 0; while (n < l.length && fpass(l[l.length - 1 - n])) n++; return n; };
   const openDrills = (key) => fOf(key).drills.filter((d) => !d.won);
@@ -1339,7 +1342,7 @@
       if (cur.focus) { // Top to bottom first: what this run is
         const done = !!testToday(cur.focus.key), F = fOf(cur.focus.key);
         if (cur.focus.kind === 'test') p.append(el('b', '', done ? 'Practice. ' : 'Today\u2019s test, ' + stName(F.stage) + '. '), done ? 'The test is done for today: this is practice, at any tempo, and nothing is kept. ' : 'Cold, and only this first full run counts: 95% of the notes passes. ', 'Start on ' + noteName(cur.start.midi) + ', going ' + (cur.start.dir > 0 ? 'up' : 'down') + '.');
-        else p.append(el('b', '', 'Drill: ' + cur.focus.sp.name + '. '), 'The called chord tone on beat 1, rests on 2 and 3, an approach note on 4. ' + CLEAN + ' clean runs in a row (95%) do it for today.');
+        else p.append(el('b', '', 'Drill: ' + cur.focus.sp.name + '. '), 'The called chord tone on beat 1, rests on 2 and 3, an approach note on 4. ' + CLEAN + ' clean runs in a row (one miss at most) do it for today.');
       } else p.append(el('b', '', 'Top to bottom'));
       return;
     }
@@ -1893,7 +1896,7 @@
     let state = 'free', join = null, aim = null, order = 0, apk = null; // apk: the kind of approach note (see apKind); aim: the pitch an enclosure leads to; order: 0 above then below, 1 below then above
     const free = !!opt().free; // Targets played as Walking: beat 1 any chord tone, beat 4 judged by the note it lands on (see landWalk)
     if (exit && slot < 3) state = 'free';
-    else if (opt().rest && (slot === 1 || slot === 2)) state = 'no'; // a drill: beats 2 and 3 are rests
+    else if (opt().rest && (slot === 1 || slot === 2)) state = 'over'; // a drill: beats 2 and 3 are rests (a note there, often a string ringing on, is shown grey and costs nothing)
     else if (free && slot === 0) state = k >= 0 ? 'ok' : 'no';
     else if (free && slot === 3) state = 'wait';
     else if (slot === 0) {
@@ -2162,7 +2165,6 @@
         : opt().rest && bar.high ? 'beat 1 has to be in your range, F1 to ' + noteName(sweepTop()) + ' (the top note, in Settings)'
         : bad(bar.notes[0]) ? 'has to start on the ' + tgt(b)
         : opt().rest && bar.same ? 'the same ' + noteName(bar.notes[0].midi) + ' as in bar ' + bar.same + ': play this note in another octave'
-        : opt().rest && (bar.notes[1] || bar.notes[2]) ? 'beats 2 and 3 are rests: play nothing there'
         : run.ex.climb && (bad(bar.notes[1]) || bad(bar.notes[2])) ? 'beats 2 and 3 have to climb to the next chord tones'
         : run.ex.enc && (bad(bar.notes[2]) || bad(bar.notes[3])) ? 'beats 3 and 4 have to enclose the next ' + tgt(b + 1) + ': one just above it, one a half step below'
         : run.ex.beat3 && bad(bar.notes[2]) ? 'beat 3 has to be a chord tone other than the ' + tgt(b)
@@ -2634,7 +2636,7 @@
     let ok = 0, cN = 0, cIn = 0; const miss = [], out = {}, rest = !!opt().rest;
     for (let i = 0; i < BARS * 4; i++) {
       const n = r.bars[i >> 2].notes[i & 3];
-      if (rest && ((i & 3) === 1 || (i & 3) === 2)) { if (n) { ok = Math.max(0, ok - 1); miss.push(i); } continue; } // a drill's rests: nothing to score, and a note there costs one
+      if (rest && ((i & 3) === 1 || (i & 3) === 2)) continue; // a drill's rests: nothing to score
       if (n && n.state === 'ok' && !n.near && !(r.slip && r.slip[i])) ok++; else miss.push(i);
       if (n && n.cents !== undefined) { cN++; if (Math.abs(n.cents) <= 20) cIn++; else { const o = out[n.midi] = out[n.midi] || [0, 0]; o[0]++; o[1] += n.cents; } }
     }
@@ -2643,7 +2645,7 @@
   }
   const fN = () => BARS * (opt().rest ? 2 : 4); // the notes a Top to bottom first run is out of: a drill has rests on beats 2 and 3
   function focusRecord(r) {
-    const F = cur.focus, N = fN(), R = fRight(r), pc = Math.round(R.ok / N * 100), pass = R.ok / N >= F_PASS, st = fOf(F.key);
+    const F = cur.focus, N = fN(), R = fRight(r), pc = Math.round(R.ok / N * 100), pass = fOK(R.ok, N), st = fOf(F.key);
     const head = R.ok + ' of ' + N + ' notes (' + pc + '%)', tn = R.tn === null ? '' : ' In tune: ' + R.tn + '%' + (R.worst.length ? ', most often out ' + R.worst.join(', ') : '') + '.';
     const lg = () => { const d = log[today()] = log[today()] || {}, l = d[pkey(cur.key)] = d[pkey(cur.key)] || []; if (!l.includes(r.stage)) { l.push(r.stage); save('tracker-log', log); } };
     const fresh = () => { if (F.kind !== 'test') return ' Next run: new calls.'; cur.start = pickStart(chordOn(0), Math.random()); return ' Next run: ' + startLine(cur.start) + '.'; };
@@ -2659,7 +2661,7 @@
     t[1]++; if (pass) t[0]++;
     let more;
     if (FSTAGES.indexOf(r.stage) < FSTAGES.indexOf(st.stage)) more = ' It counts ' + stName(st.stage) + ' or faster, like the test.';
-    else if (!pass) { d.row = 0; d.rowDay = today(); more = ' Under 95%: the count of clean runs starts again.'; }
+    else if (!pass) { d.row = 0; d.rowDay = today(); more = ' More than one miss: the count of clean runs starts again.'; }
     else { d.row = (d.rowDay === today() ? d.row || 0 : 0) + 1; d.rowDay = today(); if (d.row < CLEAN) more = ' ' + d.row + ' of ' + CLEAN + ' clean in a row.'; else { const first = !d.days.includes(today()); if (first) { d.days.push(today()); lg(); } more = first ? ' ' + CLEAN + ' clean in a row: done for today.' : ' Clean again.'; } }
     save('tracker-focus', fstate);
     return [head + (pass ? ' ✓' : '') + '.' + more + ' Runs clean today: ' + t[0] + ' of ' + t[1] + '.' + tn + fresh(), pass ? '' : 'bad'];
@@ -3013,7 +3015,7 @@
       box.append(el('h3', '', 'Top to bottom'), el('p', '', 'One note a beat through the whole range, F1 to your top note and back, each note the next chord tone up or down of the chord on that beat. Each note shows which chord tone it is (1, 3, 5, 7) once you play it.'),
         el('h3', '', 'The daily test'), el('p', '', 'Each tune has one test a day: Top to bottom through its chorus, cold, from a start note picked for the day (so the line is never the same tune twice). Only the first full run of the day at the test\u2019s tempo counts. It is scored by notes: 95% passes. In Stepped a note counts only if it was right the first time. In Real-Time a note more than half a semitone out reads as another note, so it is missed; your in-tune share is shown but does not decide a pass.'),
         el('p', '', 'The test starts in Stepped and moves up a tempo (60, 80, up to 160) after ' + F_RUN + ' passes in a row. Two misses in a row bring it down one, to play it right there first.'),
-        el('h3', '', 'Drills'), el('p', '', 'Every miss is put down to a spot: a miss on the first note of a chord is the change into it (with a ii–V–I taken whole), and one inside a chord is that chord. A spot missed in your first test, and after that in ' + F_TWICE + ' of your last ' + F_LOOK + ' tests, becomes a drill: Called tones on just those chords, with rests on beats 2 and 3. The app calls a chord tone for beat 1 of each bar, you wait two beats, and beat 4 is an approach note into the next called tone, so you learn where each chord tone is. ' + CLEAN + ' clean runs in a row (95%) do a drill for the day. It closes when the test is clean there ' + F_RUN + ' times running. Up to ' + F_SPOTS + ' are open on a tune, and they open only after that day\u2019s test.'),
+        el('h3', '', 'Drills'), el('p', '', 'Every miss is put down to a spot: a miss on the first note of a chord is the change into it (with a ii–V–I taken whole), and one inside a chord is that chord. A spot missed in your first test, and after that in ' + F_TWICE + ' of your last ' + F_LOOK + ' tests, becomes a drill: Called tones on just those chords, with rests on beats 2 and 3. The app calls a chord tone for beat 1 of each bar, you wait two beats, and beat 4 is an approach note into the next called tone, so you learn where each chord tone is. ' + CLEAN + ' clean runs in a row do a drill for the day: a run is clean with one miss at most, and a note played in a rest is a miss. It closes when the test is clean there ' + F_RUN + ' times running. Up to ' + F_SPOTS + ' are open on a tune, and they open only after that day\u2019s test.'),
         el('h3', '', 'On hold'), el('p', '', 'Levels, the masters\u2019 cells and the other exercises are put away for now. What you did on them is kept.'));
     }
     if (ex) {
@@ -3027,7 +3029,7 @@
       if (oneKind(e)) box.append(el('p', '', 'Here beat 4 has to be ' + (opt().ap === 'd' ? 'the fifth above the note that starts the next bar (marked V). The fifth is kept in the scale: where a perfect fifth would be a note outside it, the flat fifth is the one to play (into the D of B♭7 from Fm7 it is A♭, not A)' : 'a ' + AP[opt().ap] + ' above or below the note that starts the next bar (marked ' + AP_MARK[opt().ap] + ')') + ': the other approaches are not taken. The grid has one square for each of the four notes, and every landing adds a mark: four on each.'));
       if (opt().free) box.append(el('p', '', 'Here it is played as Walking: beat 1 is any chord tone, beat 2 anything, beat 3 any chord tone, and beat 4 leads into whatever note you play next. Only beat 3 scores, as before: put each of the four chord tones on beat 3 four times.'));
       if (opt().rest) box.append(el('p', '', 'Spread the called notes over your whole range, F1 to your top note (in Settings). When a note is called again, play it in another octave: the same pitch again does not count, until that note has been played in two octaves. Above the top note is wrong.'));
-      if (opt().rest) box.append(el('p', '', 'Here, in a drill, beats 2 and 3 are rests: play the called note on beat 1, wait two beats, then the approach note on beat 4 into the next called note. The rests are time to find it. A note played on a rest costs one.'));
+      if (opt().rest) box.append(el('p', '', 'Here, in a drill, beats 2 and 3 are rests: play the called note on beat 1, wait two beats, then the approach note on beat 4 into the next called note. The rests are time to find it. A note heard on a rest (a string ringing on, say) is shown grey and costs nothing.'));
       if (opt().noRoot) box.append(el('p', '', 'Here beat 1 may not be the root: start every bar on the 3, the 5 or the 7.'));
       if (opt().oct) box.append(el('p', '', 'Here the app calls the exact pitch, not only the chord tone: G3 means that G and no other. The calls move between the low, the middle and the high part of the range you play in, so the line has to travel to get there. A half step or a scale step has to lead to that very pitch; the fifth can be in any octave.'));
       if (opt().tone !== undefined) box.append(el('p', '', 'Here the app calls the note you have not been using nearly every time its chord comes round.'));
@@ -3035,7 +3037,7 @@
       if (e.sweep) box.append(el('h3', '', 'Why'), el('p', '', 'The masters walk in every register and move between them on purpose (Blanton\u2019s low octave for support, Brown climbing over the IV in bars 5 to 8, Carter peaking and dropping): this makes the chord tones known everywhere on the neck. The sweep itself is a technical drill, not a documented habit of theirs.'));
       { const cc = opt().cell && CELLS.find((x) => x.id === opt().cell); if (cc) box.append(el('h3', '', cc.name + ' (' + cc.who + ')'), el('p', '', cc.where + ' Here: ' + cc.ex + '.'), el('p', 'cap', 'Source: ' + cc.src)); }
       if (e.demo) box.append(el('p', 'cap', e.cap || 'Example in C△7:'), demo(e.demo));
-      if (cur.focus) box.append(el('h3', '', 'Passing'), el('p', '', '95% of the notes. ' + (cur.focus.kind === 'test' ? 'The test counts once a day, its first full run at the test\u2019s tempo.' : CLEAN + ' clean runs in a row do the drill for today, at the test\u2019s tempo or faster.')));
+      if (cur.focus) box.append(el('h3', '', 'Passing'), el('p', '', (cur.focus.kind === 'test' ? '95% of the notes. The test counts once a day, its first full run at the test\u2019s tempo.' : 'One miss at most in a run. ' + CLEAN + ' clean runs in a row do the drill for today, at the test\u2019s tempo or faster.')));
       else if (!cur.tune) box.append(el('h3', '', 'Passing'), el('p', '', 'A pass is ' + passOf(e) + ' of ' + maxOf(e) + (marks(e) ? ' marks' : e.pitch ? '' : ' bars') + ', in Real-Time (Stepped is for study, on your instrument or on the keyboard under the bars, and never counts)' + (e.walk ? ', in any one of the four rounds' : '') + '. One pass does the exercise for today. Whether it worked is decided on the tune, not here.'));
     }
     $('info').hidden = false;
