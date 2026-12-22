@@ -123,6 +123,23 @@ In tune on every level (22 Dec 2026: the player's bass and cello are both fretle
 within 20 cents, summed over the `in:<midi>` facets) is in every level's checks; the report names the pitches most
 often out and whether they ran flat or sharp (their median, `x`).
 
+Masters' cells (PLAN Phase 3, first part, 22 Dec 2026). `CELLS` holds four, each from the walking-bass reference
+(practice-calendar/reports/Walking bass expert reference.md, with its sources in `src`): Chambers's slide to the 5th
+(four forms), Brown's 1-♭7-5-1, Brown's walk-ups chosen by root motion, Crosby's ii–V. A cell has `fits(a, nx)` (the
+chord and the next), `vs` (the forms a bar may take: any one is right, see `cellWant`), `land` (beat 1 of the bar
+after) and the progression it is practised on (`kind`). The exercise `cells` is Walking with `opt.cell`: `cellPlan()`
+lays the cell wherever it fits on the page, `placeWalk` judges those beats against it, the other bars are Walking.
+Each cell keeps its own best score (`pkey` adds the cell's id). The home page lists them with a key picker
+(`prefs.cellKey`, B♭ to begin with) and where each fits on the open tunes (`cellSpots`). Not yet: spotting cells in
+tune sessions, and cells relaxing the level checks.
+
+Top to bottom (22 Dec 2026, the player's own design). Exercise `sweep`: one note a beat, each the next chord tone up
+(or down) from the note played before, of the chord on that beat, from F1 (`LOW`) to the top note (`prefs.sweepTop`,
+E4 to begin with: G3, C4, D4 or E4 on the page) and back. Exact pitch, octave and all (`placeSweep`, `sweepNext`); a
+slip is followed by judging the next note from what was played. `sweepPath()` is the line played right, written in
+the slots. It runs on each open tune's chorus (`openSweep`: its chords, but no session, level or report) and on the
+ii–V–I in the cells' key. Pitches are sounding (E4 is written E5 in bass clef).
+
 ## app.js, top to bottom
 
 **Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),

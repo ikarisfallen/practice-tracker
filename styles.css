@@ -508,3 +508,12 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 .ncell i { position: absolute; top: 0; right: 2px; font-style: normal; font-size: 9px; color: #ffe08a; }
 .ncell u { position: absolute; left: 0; bottom: 0; height: 3px; background: #9fc0ff; }
 .cchart { display: block; width: 100%; height: auto; flex: none; }
+
+/* The masters' cells on the home page */
+.cells { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.cells-head { display: flex; align-items: center; gap: 8px; }
+.cells-head h2 { font-size: 16px; margin: 0; flex: 1; }
+.cells-in { color: var(--dim); font-size: 14px; }
+.cells-key { font: inherit; font-size: 16px; font-weight: 600; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; min-width: 72px; padding: 0 10px; }
+.slot .ghost.cellg { color: #e0b23a; opacity: .9; }
+.cell-src { display: block; margin-top: 4px; font-size: 12px; color: var(--dim); }
