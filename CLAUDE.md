@@ -150,6 +150,24 @@ ii–V–I in the cells' key. Pitches are sounding (E4 is written E5 in bass cle
 and its home section comes first while a tune is at level 2. Pages opened from the home lists push a history entry,
 as Back is `history.back()`.
 
+Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true). The home page is `renderFocus`, not the levels:
+three tunes (`FOCUS_TUNES`: B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first), each with
+a daily test (`openTest`, key `ft-<tune key>`): Top to bottom through the chorus from a start note picked for the day
+(`pickStart`, seeded by tune and date, written in beat 1 with its direction; `cur.start`, used by `sweepPath`). Only
+the first full run of the day at the tune's test tempo is kept (`tracker-tests`: `ftests`); later runs are practice
+from a random start. Scored by notes (`fRight`): right means the wanted note, not `near`, and in Stepped right the
+first time (`run.slip`); 95% passes (`F_PASS`). Tempos `FSTAGES` (Stepped, then 60 to 160): three passes in a row up,
+two misses in a row down (`fClimb`); the tune page has a select to set it by hand. Intonation (share within 20 cents,
+pitches most often out) is shown, not judged. Each miss is a spot (`spotOfMiss`): the first beat of a chord is the
+change into it (taken as the whole ii–V–I when it is part of one), any other beat is the chord. A spot missed in 2 of
+the last 5 tests (misses before a closed drill of it do not count) becomes a drill (`fSpots`, up to 3 open per tune,
+`tracker-focus`: `fstate[key].drills`), played on its own page (`openFDrill`, key `fd-<tune key>-<spot id>`, about
+eight bars of just those chords, a new random start each run). `CLEAN` runs in a row at 95%, at the test tempo or
+faster, do it for the day; it closes when the test is clean there on three tests since it opened. Drills are locked
+until that day's test. The home page has a map of misses by bar over the last five tests (`.fmap`). Levels, cells and
+the other exercises are on hold: their code and data stay (set `FOCUS` false to bring them back). All of Me has no 6
+chords: C6 and F6 are △7, Fm6 is Fm7.
+
 ## app.js, top to bottom
 
 **Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),

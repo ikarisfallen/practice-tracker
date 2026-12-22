@@ -5,6 +5,15 @@ Written 21 December 2026. Not built yet. The research behind it is in
 "How the masters compare", the recipes table and "A practice sequence". Slowdowner stays a separate app for
 transcribing the masters; this plan does not depend on it.
 
+## Now: Top to bottom first (22 Dec 2026)
+
+The player put the levels and the cells on hold to work on Top to bottom alone, as the daily test of knowing a tune:
+B♭ blues, Autumn Leaves and All of Me, each tested cold once a day (95% of notes, three days in a row before the next
+tempo, Stepped then 60 up to 160), its misses broken into drills on the chords and changes missed in 2 of the last 5
+tests. Built 22 Dec 2026 (see CLAUDE.md). Later, the same test and drills with other lines: chord tones on 1 to 3 and a
+passing tone on 4; enclosures; chord tones on 1 and 3 and scale tones on 2 and 4. The sections below are the plan
+before this, on hold.
+
 ## The goal
 
 The player learns to walk by a small set of rules the research supports, tested on tunes, with exercises pulled out of

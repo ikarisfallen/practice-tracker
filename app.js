@@ -49,7 +49,7 @@
     { id: 'cells', demo: 'C3:1 B2:7 B♭2:♭7 A2:6 | G2:5 A2:any F2:ct G♭2:→ | F2:1', label: 'Masters\u2019 cells', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
       play: 'A short pattern of a master\u2019s, played wherever it fits the chords: every note of it is written in its beat (in any octave). The bars around it are Walking: chord tones on beats 1 and 3, anything on beat 2, and beat 4 leading into the next note. A cell with several forms (Chambers\u2019s slide, Brown\u2019s walk-ups) takes any of them. Every bar with all four beats right is a mark: 14 of 16 to pass.' },
     { id: 'sweep', label: 'Top to bottom', tones: 4, first: null, noRepeat: 0, sweep: true, max: 16, pass: 14,
-      play: 'Through the whole range on the chord tones, one note a beat. Start on the lowest chord tone from F1 and climb: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. Notes are sounding pitch (E4 is written E5 in bass clef). Each note you play shows above it which chord tone it is (1, 3, 5, 7), so the number goes in with the sound. In Real-Time, if you slip, the next note is judged from the one you played, so carry on from there; or start again on beat 1 of the next bar, where any chord tone is right and the line goes on from it. The bar with the slip loses its mark, the ones after it do not. In Stepped a wrong note does not move you on: find the right one. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
+      play: 'Through the whole range on the chord tones, one note a beat. Start on the note written in the first beat, going the way its arrow points (with none written: the lowest chord tone from F1, going up), and carry on: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. Notes are sounding pitch (E4 is written E5 in bass clef). Each note you play shows above it which chord tone it is (1, 3, 5, 7), so the number goes in with the sound. In Real-Time, if you slip, the next note is judged from the one you played, so carry on from there; or start again on beat 1 of the next bar, where any chord tone is right and the line goes on from it. The bar with the slip loses its mark, the ones after it do not. In Stepped a wrong note does not move you on: find the right one. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
     { id: 'intone', label: 'In tune', tones: 4, first: null, noRepeat: 0, pitch: true, max: 32, pass: 26,
       play: 'One pitch, played in tune from wherever you are. Beats 2 and 4 of every bar are that pitch, in that octave: it is written in the bar. Beats 1 and 3 are anything else, so that you leave the note and have to find it again, from below and from above, from near and from far. Each time you play it, the number under it is how many cents sharp (+) or flat (−) it was. Within 20 cents it is green and scores; further out it is orange and does not. There are 32 of them, and 26 pass. Stepped is the place to start: there is no beat to keep, so you can listen to each one.' },
   ];
@@ -149,10 +149,11 @@
   }
   // The line played right, from the lowest chord tone of the first chord: [{ midi, dir }] for every beat of the page.
   function sweepPath() {
-    if (cur._sweep && cur._sweep.top === sweepTop()) return cur._sweep;
+    if (cur._sweep && cur._sweep.top === sweepTop() && cur._sweep.from === cur.start) return cur._sweep;
     const ch0 = chordOn(0), p = [];
     let m = LOW; while (!ch0.pcs.includes(m % 12)) m++;
-    p.push({ midi: m, dir: 1 });
+    p.push(cur.start && cur.start.midi <= sweepTop() ? cur.start : { midi: m, dir: 1 }); // (a test or a drill: its start note)
+    p.from = cur.start;
     for (let i = 1; i < BARS * 4; i++) { const [n, d] = sweepNext(p[i - 1].midi, p[i - 1].dir, chordOn(i)); p.push({ midi: n, dir: d }); }
     p.top = sweepTop();
     return (cur._sweep = p);
@@ -164,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec j'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec k'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -229,6 +230,7 @@
   const TUNES = [
     { id: 'bl', name: 'Blues', title: (k) => ROOTS[k] + ' blues', chords: { a: [0, 1], b: [5, 1], g: [2, 2], h: [7, 1] }, bars: 'a b a a b b a a g h a h' }, // the plain blues of Tenor Madness (the player's choice as a first tune): I7 IV7 I7 I7 | IV7 IV7 I7 I7 | ii7 V7 I7 V7
     { id: 'al', name: 'Autumn Leaves', minor: true, chords: { a: [2, 2], b: [7, 1], c: [0, 0], d: [5, 0], e: [11, 3], f: [4, 1], g: [9, 2], h: [2, 1], i: [7, 2], j: [0, 1] }, bars: 'a b c d e f g g a b c d e f g g e f g g a b c d e f gh ij e f g g' }, // (bars 27 and 28: Gm7 C7, Fm7 B♭7)
+    { id: 'am', name: 'All of Me', chords: { a: [0, 0], b: [4, 1], c: [9, 1], d: [2, 2], e: [9, 2], f: [2, 1], g: [7, 1], h: [5, 0], i: [5, 2], k: [4, 2] }, bars: 'a a b b c c d d b b e e f f d g a a b b c c d d h i k c d g a dg' }, // the common changes (lead sheets differ in bars 25-26 and 31); C6 and F6 are played as △7 and Fm6 as Fm7, as the app has no 6 chords
     { id: 'gs', name: 'Giant Steps', chords: { a: [0, 0], b: [3, 1], c: [8, 0], d: [11, 1], e: [4, 0], f: [10, 2], g: [7, 1, 1], h: [6, 2], i: [2, 2, 1] }, bars: 'ab cd e fb cd eg a hd e fb c ig a hd e ig' },
   ];
   // The order tunes open in: [tune, key]. The first two are there from the start. Another opens each time one of the
@@ -257,6 +259,99 @@
   const sessionsOf = (key) => sessions.filter((x) => x.key === key);
   const openWork = (key) => (work[key] || []).filter((w) => !w.won && !w.parked); // (parked: set aside for now, see stuck)
   const settled = (key) => sessionsOf(key).length >= 3 && !openWork(key).length;
+  // ---------------- Top to bottom first (22 Dec 2026, the player's plan) ----------------
+  // Levels, the masters' cells and the other exercises are on hold (FOCUS): their code and data stay. Each tune has a
+  // daily test: Top to bottom through its chorus, cold, from a start note picked for the day. Only the first full run
+  // of the day at the tune's test tempo counts. Scored by notes: 95% passes (F_PASS); three passes in a row move the
+  // test up a tempo (FSTAGES, Stepped first), two misses in a row bring it down one. In Stepped a note counts only if
+  // it was right the first time. Misses are sorted by where they were (see spotOfMiss): a miss on the first note of a
+  // chord is the change into it, one inside a chord is the chord. A spot missed in 2 of the last 5 tests becomes a
+  // drill (Top to bottom looped on that spot, a new start each run), up to F_SPOTS open per tune; it is done for the
+  // day by CLEAN runs in a row at 95%, and closes when the test is clean there three times running. A tune's drills
+  // open only after its test that day, so that the test is always cold.
+  const FOCUS = true;
+  const FOCUS_TUNES = [['bl', 10], ['al', 10], ['am', 0]]; // fewest tonal centres first: B♭ blues, Autumn Leaves in G minor, All of Me in C
+  const FSTAGES = ['s', '60', '80', '100', '120', '140', '160'];
+  const F_PASS = 0.95, F_RUN = 3, F_SPOTS = 3, F_LOOK = 5, F_TWICE = 2;
+  const ftests = load('tracker-tests', []); // [{ d, t, key, stage, n, ok, miss: [beat], tn, out, start }]
+  const fstate = load('tracker-focus', {}); // { tune key: { stage, since, drills: [{ id, t, where, won, days, row, rowDay, runs }] } }
+  const focusTunes = () => FOCUS_TUNES.map(([id, k]) => { const t = TUNES.find((x) => x.id === id); return { t, k, key: tkeyOf(t, k) }; });
+  const fOf = (key) => (fstate[key] = fstate[key] || { stage: 's', since: 0, drills: [] });
+  const testsOf = (key) => ftests.filter((x) => x.key === key);
+  const testToday = (key) => testsOf(key).find((x) => x.d === today());
+  const fpass = (x) => x.ok / x.n >= F_PASS;
+  const stName = (st) => (st === 's' ? 'Stepped' : 'at ' + st);
+  const fStreak = (key) => { const F = fOf(key), l = testsOf(key).filter((x) => x.stage === F.stage && x.t > (F.since || 0)); let n = 0; while (n < l.length && fpass(l[l.length - 1 - n])) n++; return n; };
+  const openDrills = (key) => fOf(key).drills.filter((d) => !d.won);
+  const hashOf = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  function pickStart(ch, seed) { // a chord tone of the first chord, anywhere from F1 to the top note, and a way to go
+    const t = []; for (let m = LOW; m <= sweepTop(); m++) if (ch.pcs.includes(m % 12)) t.push(m);
+    const h = typeof seed === 'number' ? Math.floor(seed * 1e9) : hashOf(seed), j = h % t.length;
+    return { midi: t[j], dir: j === 0 ? 1 : j === t.length - 1 ? -1 : (h >> 5) & 1 ? 1 : -1 };
+  }
+  const startLine = (st) => 'start on ' + noteName(st.midi) + ', going ' + (st.dir > 0 ? 'up' : 'down');
+  // The chorus as chords one after another: [{ ch, at (its first beat), len (beats) }].
+  const segsC = {};
+  function segsOf(key) {
+    if (segsC[key]) return segsC[key];
+    const tc = tuneChords(key), out = [];
+    for (let i = 0; i < tc.prog.length * 4; i++) { const c = chordOnT(tc, i), l = out[out.length - 1]; if (l && l.ch.name === c.name) l.len++; else out.push({ ch: c, at: i, len: 1 }); }
+    return (segsC[key] = out);
+  }
+  const fourthUp = (a, b) => (b.root - a.root + 12) % 12 === 5, minorish = (a) => a.type.deg[1] === '♭3', isDom = (a) => a.type.id === '7';
+  // A missed beat's spot: { id, name, segs }. A change that is part of a ii–V–I is the whole ii–V–I, so that both of
+  // its changes drill the same thing.
+  function spotOfMiss(key, i) {
+    const segs = segsOf(key), s = segs.findIndex((x) => i >= x.at && i < x.at + x.len), g = segs[s];
+    if (i !== g.at || s === 0) return { id: 'c-' + g.ch.name, name: g.ch.name, segs: [{ ch: g.ch, len: 4 }] };
+    const p = segs[s - 1], n = segs[s + 1], pp = segs[s - 2];
+    let l = [p, g], kind = '';
+    if (minorish(p.ch) && isDom(g.ch) && fourthUp(p.ch, g.ch)) { if (n && fourthUp(g.ch, n.ch)) { l = [p, g, n]; kind = 'ii–V–I'; } else kind = 'ii–V'; }
+    else if (isDom(p.ch) && fourthUp(p.ch, g.ch) && pp && minorish(pp.ch) && fourthUp(pp.ch, p.ch)) { l = [pp, p, g]; kind = 'ii–V–I'; }
+    const segs2 = l.map((x) => ({ ch: x.ch, len: Math.min(4, x.len) }));
+    return { id: 'x-' + segs2.map((x) => x.ch.name + '/' + x.len).join('>'), name: segs2.map((x) => x.ch.name).join(' → ') + (kind ? ' (' + kind + ')' : '') + (segs2.some((x) => x.len === 2) ? ', two beats each' : ''), segs: segs2 };
+  }
+  function spotById(key, id) { // back from a stored id to its chords
+    const all = chordsOf(tuneChords(key)), find = (nm) => all.find((c) => c.name === nm);
+    if (id.startsWith('c-')) { const ch = find(id.slice(2)); return ch && { id, name: ch.name, segs: [{ ch, len: 4 }] }; }
+    const segs = id.slice(2).split('>').map((x) => { const j = x.lastIndexOf('/'); return { ch: find(x.slice(0, j)), len: +x.slice(j + 1) }; });
+    if (segs.some((x) => !x.ch)) return null;
+    const sp = segs.length > 1 && minorish(segs[0].ch) && isDom(segs[1].ch) && fourthUp(segs[0].ch, segs[1].ch) ? (segs[2] ? 'ii–V–I' : 'ii–V') : '';
+    return { id, name: segs.map((x) => x.ch.name).join(' → ') + (sp ? ' (' + sp + ')' : '') + (segs.some((x) => x.len === 2) ? ', two beats each' : ''), segs };
+  }
+  // A test's spots: { id: { sp, n (beats missed), bars: [bar numbers] } }.
+  function spotsOf(x) {
+    const out = {};
+    x.miss.forEach((i) => { const sp = spotOfMiss(x.key, i), o = out[sp.id] = out[sp.id] || { sp, n: 0, bars: [] }; o.n++; if (!o.bars.includes((i >> 2) + 1)) o.bars.push((i >> 2) + 1); });
+    return out;
+  }
+  const barsLine = (l) => (l.length === 1 ? 'bar ' : 'bars ') + l.slice(0, 6).join(', ') + (l.length > 6 ? '…' : '');
+  // After a counted test: drills close (clean in the test on F_RUN tests since they opened) and open (a spot missed
+  // in F_TWICE of the last F_LOOK tests). Says what changed.
+  function fSpots(key) {
+    const F = fOf(key), l = testsOf(key), sets = l.map((x) => spotsOf(x)), said = [];
+    F.drills.forEach((d) => { if (d.won) return; const since = l.map((x, j) => [x, sets[j]]).filter(([x]) => x.t > d.t).slice(-F_RUN); if (since.length === F_RUN && since.every(([, st]) => !st[d.id])) { d.won = Date.now(); const sp = spotById(key, d.id); said.push('Drill closed: ' + (sp ? sp.name : d.id) + ', clean in the test ' + F_RUN + ' times running.'); } });
+    const recent = sets.slice(-F_LOOK), rt = l.slice(-F_LOOK), count = {}, closed = (id) => Math.max(0, ...F.drills.filter((d) => d.id === id && d.won).map((d) => d.won)); // (misses from before a spot's drill closed do not open it again)
+    recent.forEach((st, j) => Object.keys(st).forEach((id) => { if (rt[j].t <= closed(id)) return; const c = count[id] = count[id] || { k: 0, n: 0, sp: st[id].sp, bars: [] }; c.k++; c.n += st[id].n; st[id].bars.forEach((b) => { if (!c.bars.includes(b)) c.bars.push(b); }); }));
+    Object.keys(count).filter((id) => count[id].k >= F_TWICE && !F.drills.some((d) => d.id === id && !d.won)).sort((a, b) => count[b].k - count[a].k || count[b].n - count[a].n).forEach((id) => {
+      if (openDrills(key).length >= F_SPOTS) return;
+      const c = count[id];
+      F.drills.push({ id, t: Date.now(), where: barsLine(c.bars.sort((a, b) => a - b)), found: c.k + ' of your last ' + recent.length + ' tests', won: null, days: [], row: 0, rowDay: null, runs: {} });
+      said.push('New drill: ' + c.sp.name + ' (missed in ' + c.k + ' of your last ' + recent.length + ' tests).');
+    });
+    save('tracker-focus', fstate);
+    return said.length ? ' ' + said.join(' ') : '';
+  }
+  // After a counted test: the test's tempo moves (three passes in a row up, two misses in a row down).
+  function fClimb(key) {
+    const F = fOf(key), l = testsOf(key).filter((x) => x.stage === F.stage && x.t > (F.since || 0)), i = FSTAGES.indexOf(F.stage), n = fStreak(key);
+    let out = '';
+    if (n >= F_RUN && i < FSTAGES.length - 1) { F.stage = FSTAGES[i + 1]; F.since = Date.now(); out = ' Passed ' + F_RUN + ' test days in a row: from tomorrow the test is ' + stName(F.stage) + '.'; }
+    else if (l.length >= 2 && !fpass(l[l.length - 1]) && !fpass(l[l.length - 2]) && i > 0) { F.stage = FSTAGES[i - 1]; F.since = Date.now(); out = ' Two test days in a row under 95%: from tomorrow the test is ' + stName(F.stage) + '. Get it right there, then it goes back up.'; }
+    else if (n) out = ' Passed ' + n + ' of ' + F_RUN + ' days in a row ' + stName(F.stage) + '.';
+    save('tracker-focus', fstate);
+    return out;
+  }
   function openTunes() {
     const out = [];
     let going = 0; // open and not settled: there are always two of those, while the list lasts
@@ -675,6 +770,8 @@
   function keyName(key) {
     const i = key.indexOf(':'), p = key.slice(0, i), rest = key.slice(i + 1), j = rest.indexOf('-'), a = rest.slice(0, j), b = rest.slice(j + 1);
     const ex = EXERCISES.find((e) => pre(e.id) === p), type = TYPES.find((t) => t.id === b), m = /^p(25|51|251)-(maj|min)-(\d+)$/.exec(rest), tu = tuneOf(rest), label = ex ? ex.label : p;
+    const fm = /^f([td])-(pt-\w+-\d+)(?:-(.+))?$/.exec(rest), ft = fm && tuneOf(fm[2]);
+    if (ft) { const sp = fm[3] && spotById(fm[2], fm[3]); return fm[1] === 't' ? 'Top to bottom test, ' + tname(ft.t, ft.k) : 'Top to bottom drill, ' + (sp ? sp.name : fm[3]) + ' (' + tname(ft.t, ft.k) + ')'; }
     if (tu) return tname(tu.t, tu.k);
     if (m) return label + ' on ' + keyLabel(+m[3], m[2] === 'min') + ' ' + pname(+m[1], m[2] === 'min');
     return label + ' on ' + (type ? rootName(+a, type) + type.label : rest);
@@ -801,7 +898,62 @@
     b.onclick = () => { if (ret) $('report').hidden = true; openDrill(w, ret); };
     return b;
   }
+  // Top to bottom first: the home page. The Next button takes the day in order: each tune's test, then its drills.
+  function renderFocus() {
+    const box = $('tunes'), nb = $('next'), dd = $('day-done'), mins = minsNum(), steps = [], ts = focusTunes();
+    const goTest = (o) => () => { history.pushState({ chord: 1 }, ''); openTest(o); }, goDrill = (o, d) => () => { history.pushState({ chord: 1 }, ''); openFDrill(o.key, d); };
+    ts.forEach((o) => { if (!testToday(o.key)) steps.push({ what: 'Test: ' + tname(o.t, o.k), sub: stName(fOf(o.key).stage) + ', cold', go: goTest(o) }); });
+    ts.forEach((o) => { if (testToday(o.key)) openDrills(o.key).forEach((d) => { const sp = spotById(o.key, d.id); if (sp && !d.days.includes(today())) steps.push({ what: 'Drill: ' + sp.name, sub: tname(o.t, o.k), go: goDrill(o, d) }); }); });
+    const nx = steps[0];
+    nb.classList.toggle('done', !nx);
+    $('next-what').textContent = '';
+    if (nx) $('next-what').append(el('span', 'next-tag', 'Next'), nx.what); else $('next-what').textContent = 'Done for today';
+    nb.setAttribute('aria-label', nx ? 'Next: ' + nx.what : 'Done for today. Open the practice history');
+    $('today-min').textContent = minsToday();
+    $('today-btn').setAttribute('aria-label', 'Practice history. ' + minsToday() + ' today');
+    $('next-count').textContent = (nx ? nx.sub + ' · ' : '') + mins + ' of ' + target() + ' min';
+    nb.onclick = nx ? nx.go : openToday;
+    dd.textContent = ''; dd.hidden = !!nx;
+    if (!nx) dd.append(el('p', '', 'Every test and drill is done for today. Play anything again whenever you like: it is practice, and nothing is kept.'));
+    box.textContent = '';
+    ts.forEach((o) => {
+      const F = fOf(o.key), mine = testsOf(o.key), tt = testToday(o.key), sec = el('section', 'tune'), head = el('button', 'tune-head'), text = el('span', 'tune-text'), n = fStreak(o.key);
+      const tc = tuneChords(o.key), st = tt ? null : pickStart(chordOnT(tc, 0), o.key + '|' + today());
+      text.append(el('b', '', tname(o.t, o.k)), el('span', 'tune-lv', 'Test ' + stName(F.stage) + (n ? ' · passed ' + n + ' of ' + F_RUN + ' days in a row' : ' · pass it ' + F_RUN + ' days in a row to move up')));
+      text.append(el('span', '', tt ? 'Today: ' + tt.ok + ' of ' + tt.n + ' notes (' + Math.round(tt.ok / tt.n * 100) + '%)' + (fpass(tt) ? ' ✓' : '') + (tt.tn === null ? '' : ' · in tune ' + tt.tn + '%') : 'Today\u2019s test: ' + startLine(st)));
+      head.append(text);
+      if (mine.length > 1) head.insertAdjacentHTML('beforeend', spark(mine.slice(-12).map((x) => Math.round(x.ok / x.n * 100))));
+      head.onclick = goTest(o);
+      const row = el('div', 'tune-row'); row.append(head); sec.append(row);
+      // The weak map: each bar of the chorus, redder the more of its notes were missed in the last five tests.
+      const last = mine.slice(-F_LOOK), map = el('div', 'fmap');
+      for (let b = 0; b < tc.prog.length; b++) {
+        let m = 0; last.forEach((x) => x.miss.forEach((i) => { if (i >> 2 === b) m++; }));
+        const v = last.length ? m / (4 * last.length) : null, c = el('span', '', tc.prog[b].name + (tc.half[b] ? ' ' + tc.half[b].name : ''));
+        if (v !== null) c.style.background = 'hsl(' + Math.round(130 * Math.max(0, 1 - v / 0.25)) + ' 45% ' + (v ? 26 : 20) + '%)';
+        c.title = 'Bar ' + (b + 1) + (v === null ? '' : ': ' + Math.round(v * 100) + '% of its notes missed');
+        map.append(c);
+      }
+      if (last.length) sec.append(el('p', 'fmap-cap', 'Misses by bar, last ' + (last.length === 1 ? 'test' : last.length + ' tests') + ' (redder: missed more)'), map);
+      const ds = openDrills(o.key);
+      if (!tt && ds.length) sec.append(el('p', 'tune-note', 'Drills open after today\u2019s test, so that the test is cold.'));
+      if (!mine.length) sec.append(el('p', 'tune-note', 'No test yet. Your first one is the baseline: just play it.'));
+      else if (!ds.length) sec.append(el('p', 'tune-note', 'No drill open: nothing has been missed in ' + F_TWICE + ' of your last ' + F_LOOK + ' tests.'));
+      ds.forEach((d) => {
+        const sp = spotById(o.key, d.id); if (!sp) return;
+        const b = el('button', 'work'), top = el('span', 'work-top'), r = (d.runs || {})[today()];
+        top.append(el('b', '', sp.name)); if (d.days.includes(today())) top.append(el('i', 'work-done', '✓ today'));
+        b.append(top, el('span', 'work-where', 'Top to bottom on ' + d.where + ' · missed in ' + d.found), el('span', 'work-val', (d.days.length ? 'Done on ' + d.days.length + (d.days.length === 1 ? ' day' : ' days') : 'Not done yet') + (r ? ' · clean today: ' + r[0] + ' of ' + r[1] : '') + ' · closes when the test is clean here ' + F_RUN + ' times running'));
+        if (!tt) { b.disabled = true; b.classList.add('locked'); } else b.onclick = goDrill(o, d);
+        sec.append(b);
+      });
+      F.drills.filter((d) => d.won).slice(-2).forEach((d) => { const sp = spotById(o.key, d.id); sec.append(el('p', 'tune-won', '✓ ' + (sp ? sp.name : d.id) + ': clean in the test ' + F_RUN + ' times running.')); });
+      box.append(sec);
+    });
+    box.append(el('p', 'tune-locked', 'Levels, the masters\u2019 cells and the other exercises are on hold while you work on Top to bottom. Your progress on them is kept.'));
+  }
   function renderHome() {
+    if (FOCUS) return renderFocus();
     const box = $('tunes'), nb = $('next'), step = nextStep(), mins = minsNum(), over = mins >= target() && going !== today(), nx = over ? null : step, dd = $('day-done');
     nb.classList.toggle('done', !nx);
     $('next-what').textContent = '';
@@ -1165,9 +1317,18 @@
     p.textContent = '';
     if (cur && cur.exId === 'sweep') {
       const sel = el('select', 'lv-goal'), row = el('span', 'lv-goal-row');
+      if (cur.focus) { // Top to bottom first: what this run is, and its tempo
+        const F = fOf(cur.focus.key), tsel = el('select', 'lv-goal'), trow = el('span', 'lv-goal-row'), done = !!testToday(cur.focus.key);
+        p.hidden = false;
+        if (cur.focus.kind === 'test') p.append(el('b', '', done ? 'Practice. ' : 'Today\u2019s test. '), done ? 'The test is done for today: this is practice, and nothing is kept. ' : 'Cold, and only this first full run counts: 95% of the notes passes. ', 'Start on ' + noteName(cur.start.midi) + ', going ' + (cur.start.dir > 0 ? 'up' : 'down') + '.');
+        else p.append(el('b', '', 'Drill: ' + cur.focus.sp.name + '. '), 'From ' + tname(tuneOf(cur.focus.key).t, tuneOf(cur.focus.key).k) + ', ' + cur.focus.d.where + '. ' + CLEAN + ' clean runs in a row (95%) do it for today. Start on ' + noteName(cur.start.midi) + ', going ' + (cur.start.dir > 0 ? 'up' : 'down') + '.');
+        FSTAGES.forEach((x) => { const op = el('option', '', x === 's' ? 'Stepped' : x); op.value = x; if (x === F.stage) op.selected = true; tsel.append(op); });
+        tsel.setAttribute('aria-label', 'Test tempo for this tune'); tsel.onchange = () => { F.stage = tsel.value; F.since = Date.now(); save('tracker-focus', fstate); stop(); setStage(F.stage); renderPrefs(); whyHere(); };
+        trow.append(el('span', '', 'Test tempo for this tune (it moves by itself: up after ' + F_RUN + ' passes in a row, down after 2 misses)'), tsel); p.append(trow);
+      }
       [55, 60, 62, 64].forEach((m) => { const op = el('option', '', noteName(m)); op.value = m; if (m === sweepTop()) op.selected = true; sel.append(op); });
-      sel.setAttribute('aria-label', 'Top note'); sel.onchange = () => { prefs.sweepTop = +sel.value; save('tracker-prefs', prefs); stop(); buildBars(); whyHere(); };
-      p.hidden = false; p.append(el('b', '', 'Top to bottom'));
+      sel.setAttribute('aria-label', 'Top note'); sel.onchange = () => { prefs.sweepTop = +sel.value; save('tracker-prefs', prefs); stop(); if (cur.start && cur.start.midi > sweepTop()) cur.start = pickStart(chordOn(0), cur.focus && cur.focus.kind === 'test' && !testToday(cur.focus.key) ? cur.focus.key + '|' + today() : Math.random()); buildBars(); whyHere(); };
+      p.hidden = false; if (!cur.focus) p.append(el('b', '', 'Top to bottom'));
       row.append(el('span', '', 'Top note'), sel); p.append(row); return; // (what to play, and why: in the info)
     }
     const cc = cur && opt().cell && CELLS.find((x) => x.id === opt().cell);
@@ -1329,6 +1490,26 @@
     cur = { prog: tc.prog, half: tc.half, key: 'sw-' + o.key, name: tname(o.t, o.k), exId: 'sweep', ret: ret || null };
     page(tname(o.t, o.k) + ' · range', true);
   }
+  // Top to bottom first: a tune's test, and a drill on one of its spots.
+  const setStage = (st) => { if (st === 's') prefs.mode = 'step'; else { prefs.mode = 'rt'; prefs.tempo = st; } save('tracker-prefs', prefs); };
+  function openTest(o) {
+    const tc = tuneChords(o.key), done = !!testToday(o.key);
+    BARS = tc.prog.length;
+    setStage(fOf(o.key).stage);
+    cur = { prog: tc.prog, half: tc.half, key: 'ft-' + o.key, name: tname(o.t, o.k), exId: 'sweep', focus: { kind: 'test', key: o.key }, start: pickStart(chordOnT(tc, 0), done ? Math.random() : o.key + '|' + today()) }; // (the day's start is the same all day; after the test, practice starts anywhere)
+    page(tname(o.t, o.k) + (done ? ' · practice' : ' · test'), true);
+  }
+  function openFDrill(key, d) {
+    const sp = spotById(key, d.id), prog = [], half = [];
+    if (!sp) return;
+    let open = false;
+    sp.segs.forEach((x) => { if (x.len === 2 && open) { half[half.length - 1] = x.ch; open = false; } else { prog.push(x.ch); half.push(null); open = x.len === 2; } });
+    BARS = prog.length * Math.max(1, Math.round(8 / prog.length)); // about eight bars: once up and down
+    const tu = tuneOf(key);
+    setStage(fOf(key).stage);
+    cur = { prog, half, key: 'fd-' + key + '-' + d.id, name: sp.name, exId: 'sweep', focus: { kind: 'drill', key, d, sp }, start: pickStart(prog[0], Math.random()) };
+    page(sp.name.replace(/ \(.*$/, '').replace(/, two beats each$/, '') + ' · ' + tu.t.name.replace('Autumn Leaves', 'Leaves'), true);
+  }
   // A tune's page: one chorus, the chord of each bar above it. Walking is what is played on it.
   function openTune(t, k) {
     const key = tkeyOf(t, k), tc = tuneChords(key);
@@ -1364,13 +1545,14 @@
   // The running score at the bottom: points so far out of 16, and a bar that fills toward the pass mark.
   function score(points) {
     $('score').hidden = false;
-    const ex = run.ex, max = maxOf(ex);
+    const ex = run.ex, fo = cur && cur.focus, max = fo ? BARS * 4 : maxOf(ex), pm = fo ? Math.ceil(F_PASS * max) : passOf(ex);
+    if (fo) points = fRight(run).ok; // Top to bottom first: notes right so far
     const st = $('score-text'); // the score over the total, with a line between: narrower than '88 / 100'
     st.textContent = ''; st.append(el('b', '', String(points)), el('span', '', String(max)));
     st.setAttribute('aria-label', points + ' out of ' + max);
     $('score-fill').style.width = (points / max) * 100 + '%';
-    $('scorebar').querySelector('b').style.left = (passOf(ex) / max) * 100 + '%'; // the pass mark
-    $('score').classList.toggle('pass', points >= passOf(ex));
+    $('scorebar').querySelector('b').style.left = (pm / max) * 100 + '%'; // the pass mark
+    $('score').classList.toggle('pass', points >= pm);
     const grid = marks(ex);
     // Chord tones has two pictures of the same run, and a switch between them: the marks, or the sixteen bars.
     const asBars = !!ex.moves && prefs.view === 'bars';
@@ -1642,7 +1824,8 @@
     // Approach notes and its relatives: an empty slot says what goes there (the degree, or the half step on beat 4).
     const ex = run ? run.ex : exercise();
     if (!cls && !name && cur && ex.line && lineAt(i).label) s.append(el('span', 'ghost', lineAt(i).label)); // every note of the line is written in
-    // (Top to bottom shows nothing: finding the note is the exercise. What it had to be is said after, on the bar.)
+    // (Top to bottom shows nothing but its start note: finding the rest is the exercise. What a note had to be is said after, on the bar.)
+    if (!cls && !name && ex.sweep && cur && cur.start && i === 0) s.append(el('span', 'ghost', noteName(cur.start.midi)), el('small', 'ghost', cur.start.dir > 0 ? '↑' : '↓'));
     if (!cls && !name && ex.walk && opt().cell && cellWant(i)) s.append(el('span', 'ghost cellg', cellWant(i).l)); // a note of the cell
     else if (!cls && !name && ex.walk && opt().allCt) s.append(el('span', 'ghost', 'ct')); // level 2: a chord tone on every beat
     else if (!cls && !name && ex.walk && (i & 3) !== 1) s.append(el('span', 'ghost', (i & 3) === 3 ? '→' + (opt().ap ? AP_MARK[opt().ap] : '') : 'ct')); // (the arrow: an approach note, with its kind when the exercise asks for one) // Walking: chord tone, anything, chord tone, approach note
@@ -2077,7 +2260,7 @@
       const got = take(run.pos, note, moved);
       if (got === null) return;
       midi = run.last = got; run.lastExact = note.midi; run.lastAt = note.t; run.sameOkAfter = 0;
-      if (bar.notes[slot].state === 'no') { bar.notes[slot] = null; bar.slips = (bar.slips || 0) + 1; if (!slot) bar.missed = true; return; } // stays red until a right note comes
+      if (bar.notes[slot].state === 'no') { bar.notes[slot] = null; bar.slips = (bar.slips || 0) + 1; if (!slot) bar.missed = true; (run.slip = run.slip || {})[run.pos] = 1; return; } // stays red until a right note comes (slip: this beat was not right the first time)
       run.pos++;
       if (slot === 3) {
         const ban = banned(b);
@@ -2399,7 +2582,42 @@
   // done there, it goes back up a tempo at a time. Every run is counted, right or not (w.runs: { day: [right, all] }).
   const CLEAN = 2;
   const runsLine = (w) => { const r = w.runs || {}, t = r[today()] || [0, 0], all = Object.keys(r).reduce((x, d) => [x[0] + r[d][0], x[1] + r[d][1]], [0, 0]); return all[1] ? 'Runs right: ' + (t[1] ? t[0] + ' of ' + t[1] + ' today, ' : '') + all[0] + ' of ' + all[1] + ' in all' : ''; };
+  // A beat is right when its note is the one wanted, in tune enough to be read as it (not 'near'), and in Stepped
+  // right the first time. Also the intonation of every note measured, and the pitches most often out.
+  function fRight(r) {
+    let ok = 0, cN = 0, cIn = 0; const miss = [], out = {};
+    for (let i = 0; i < BARS * 4; i++) {
+      const n = r.bars[i >> 2].notes[i & 3];
+      if (n && n.state === 'ok' && !n.near && !(r.slip && r.slip[i])) ok++; else miss.push(i);
+      if (n && n.cents !== undefined) { cN++; if (Math.abs(n.cents) <= 20) cIn++; else { const o = out[n.midi] = out[n.midi] || [0, 0]; o[0]++; o[1] += n.cents; } }
+    }
+    const worst = Object.keys(out).filter((m) => out[m][0] >= 2).sort((a, b) => out[b][0] - out[a][0]).slice(0, 2).map((m) => noteName(+m) + ' ' + (out[m][1] > 0 ? 'sharp' : 'flat'));
+    return { ok, miss, tn: cN ? Math.round(cIn / cN * 100) : null, worst };
+  }
+  function focusRecord(r) {
+    const F = cur.focus, N = BARS * 4, R = fRight(r), pc = Math.round(R.ok / N * 100), pass = R.ok / N >= F_PASS, st = fOf(F.key);
+    const head = R.ok + ' of ' + N + ' notes (' + pc + '%)', tn = R.tn === null ? '' : ' In tune: ' + R.tn + '%' + (R.worst.length ? ', most often out ' + R.worst.join(', ') : '') + '.';
+    const lg = () => { const d = log[today()] = log[today()] || {}, l = d[pkey(cur.key)] = d[pkey(cur.key)] || []; if (!l.includes(r.stage)) { l.push(r.stage); save('tracker-log', log); } };
+    const fresh = () => { cur.start = pickStart(chordOn(0), Math.random()); return ' Next run: ' + startLine(cur.start) + '.'; };
+    if (F.kind === 'test') {
+      if (testToday(F.key)) return [head + (pass ? ' ✓' : '') + '. Practice: today\u2019s test is done, so this run is not kept.' + tn + fresh(), pass ? '' : 'bad'];
+      if (r.stage !== st.stage) return [head + '. Not kept: the test is ' + stName(st.stage) + '. Set it to that and play it again: that run will be today\u2019s test.', 'bad'];
+      const x = { d: today(), t: Date.now(), key: F.key, stage: r.stage, n: N, ok: R.ok, miss: R.miss, tn: R.tn, out: R.worst, start: cur.start };
+      ftests.push(x); while (ftests.length > 500) ftests.shift(); save('tracker-tests', ftests); lg();
+      const sp = spotsOf(x), ids = Object.keys(sp).sort((a, b) => sp[b].n - sp[a].n), where = ids.length ? ' Missed: ' + ids.slice(0, 4).map((id) => sp[id].sp.name + ' (' + barsLine(sp[id].bars) + ')').join('; ') + (ids.length > 4 ? '; and more' : '') + '.' : '';
+      return ['Today\u2019s test: ' + head + '. ' + (pass ? 'Passed ✓' : 'Under 95%: not passed.') + fClimb(F.key) + where + fSpots(F.key) + tn + (openDrills(F.key).length ? ' Your drills are open now.' : ''), pass ? '' : 'bad'];
+    }
+    const d = F.d, t = (d.runs = d.runs || {})[today()] = (d.runs[today()] || [0, 0]);
+    t[1]++; if (pass) t[0]++;
+    let more;
+    if (FSTAGES.indexOf(r.stage) < FSTAGES.indexOf(st.stage)) more = ' It counts ' + stName(st.stage) + ' or faster, like the test.';
+    else if (!pass) { d.row = 0; d.rowDay = today(); more = ' Under 95%: the count of clean runs starts again.'; }
+    else { d.row = (d.rowDay === today() ? d.row || 0 : 0) + 1; d.rowDay = today(); if (d.row < CLEAN) more = ' ' + d.row + ' of ' + CLEAN + ' clean in a row.'; else { const first = !d.days.includes(today()); if (first) { d.days.push(today()); lg(); } more = first ? ' ' + CLEAN + ' clean in a row: done for today.' : ' Clean again.'; } }
+    save('tracker-focus', fstate);
+    return [head + (pass ? ' ✓' : '') + '.' + more + ' Runs clean today: ' + t[0] + ' of ' + t[1] + '.' + tn + fresh(), pass ? '' : 'bad'];
+  }
   function record(r) {
+    if (r.ex.sweep && cur.focus) return focusRecord(r);
     const key = pkey(cur.key), noteIt = () => { const d = log[today()] = log[today()] || {}, l = d[key] = d[key] || []; if (!l.includes(r.stage)) { l.push(r.stage); save('tracker-log', log); } };
     if (!r.rt) return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + '. Stepped is for study: nothing is kept. Play it in Real-Time for it to count.', '']; // Stepped: no score, no session, no exercise done
     if (cur.tune) { noteIt(); return [r.good + ' of ' + maxOf(r.ex) + ' bars.', '']; }
@@ -2679,7 +2897,7 @@
 
   // Backup. Everything the app keeps (sessions, exercises, settings, the learned delay) goes into one small text file,
   // shared through the phone's share sheet or saved as a download. Importing a file replaces what is on this device.
-  const KEPT = ['tracker-progress', 'tracker-prefs', 'tracker-latency', 'tracker-time', 'tracker-log', 'tracker-sessions', 'tracker-work', 'tracker-levels', 'tracker-sweep'];
+  const KEPT = ['tracker-progress', 'tracker-prefs', 'tracker-latency', 'tracker-time', 'tracker-log', 'tracker-sessions', 'tracker-work', 'tracker-levels', 'tracker-sweep', 'tracker-tests', 'tracker-focus'];
   const backupSay = (text, bad) => { $('backup-msg').textContent = text; $('backup-msg').className = bad ? 'bad' : ''; };
   function backupFile() {
     const data = {};
@@ -2726,7 +2944,7 @@
   // Start fresh: sessions, exercises and the history go; settings and the learned latency stay.
   $('reset').onclick = () => {
     if (!window.confirm('Clear all your progress? Every session, exercise and practice day on this device will be erased. This cannot be undone.')) return;
-    ['tracker-progress', 'tracker-sessions', 'tracker-work', 'tracker-log', 'tracker-time', 'tracker-levels', 'tracker-sweep'].forEach((k) => localStorage.removeItem(k));
+    ['tracker-progress', 'tracker-sessions', 'tracker-work', 'tracker-log', 'tracker-time', 'tracker-levels', 'tracker-sweep', 'tracker-tests', 'tracker-focus'].forEach((k) => localStorage.removeItem(k));
     location.reload();
   };
   // The (i) button: on the home page how the app works, and on a page what is played there.
@@ -2734,7 +2952,15 @@
     const ex = !!cur;
     history.pushState({ info: 1 }, '');
     $('info-title').textContent = ex ? exercise().label : 'How it works';
-    $('info-list').hidden = ex; $('info-ex').hidden = !ex;
+    $('info-list').hidden = ex || FOCUS; $('info-ex').hidden = !ex && !FOCUS;
+    if (!ex && FOCUS) { // Top to bottom first: the method
+      const box = $('info-ex'); box.textContent = '';
+      box.append(el('h3', '', 'Top to bottom'), el('p', '', 'One note a beat through the whole range, F1 to your top note and back, each note the next chord tone up or down of the chord on that beat. Each note shows which chord tone it is (1, 3, 5, 7) once you play it.'),
+        el('h3', '', 'The daily test'), el('p', '', 'Each tune has one test a day: Top to bottom through its chorus, cold, from a start note picked for the day (so the line is never the same tune twice). Only the first full run of the day at the test\u2019s tempo counts. It is scored by notes: 95% passes. In Stepped a note counts only if it was right the first time. In Real-Time a note more than half a semitone out reads as another note, so it is missed; your in-tune share is shown but does not decide a pass.'),
+        el('p', '', 'The test starts in Stepped and moves up a tempo (60, 80, up to 160) after ' + F_RUN + ' passes in a row. Two misses in a row bring it down one, to play it right there first.'),
+        el('h3', '', 'Drills'), el('p', '', 'Every miss is put down to a spot: a miss on the first note of a chord is the change into it (with a ii–V–I taken whole), and one inside a chord is that chord. A spot missed in ' + F_TWICE + ' of your last ' + F_LOOK + ' tests becomes a drill: Top to bottom looped on just those chords, from a new start each run, so you meet them in every register. ' + CLEAN + ' clean runs in a row (95%) do a drill for the day. It closes when the test is clean there ' + F_RUN + ' times running. Up to ' + F_SPOTS + ' are open on a tune, and they open only after that day\u2019s test.'),
+        el('h3', '', 'On hold'), el('p', '', 'Levels, the masters\u2019 cells and the other exercises are put away for now. What you did on them is kept.'));
+    }
     if (ex) {
       const e = exercise(), box = $('info-ex'), w = cur.work;
       box.textContent = '';
@@ -2752,7 +2978,8 @@
       if (e.sweep) box.append(el('h3', '', 'Why'), el('p', '', 'The masters walk in every register and move between them on purpose (Blanton\u2019s low octave for support, Brown climbing over the IV in bars 5 to 8, Carter peaking and dropping): this makes the chord tones known everywhere on the neck. The sweep itself is a technical drill, not a documented habit of theirs.'));
       { const cc = opt().cell && CELLS.find((x) => x.id === opt().cell); if (cc) box.append(el('h3', '', cc.name + ' (' + cc.who + ')'), el('p', '', cc.where + ' Here: ' + cc.ex + '.'), el('p', 'cap', 'Source: ' + cc.src)); }
       if (e.demo) box.append(el('p', 'cap', e.cap || 'Example in C△7:'), demo(e.demo));
-      if (!cur.tune) box.append(el('h3', '', 'Passing'), el('p', '', 'A pass is ' + passOf(e) + ' of ' + maxOf(e) + (marks(e) ? ' marks' : e.pitch ? '' : ' bars') + ', in Real-Time (Stepped is for study, on your instrument or on the keyboard under the bars, and never counts)' + (e.walk ? ', in any one of the four rounds' : '') + '. One pass does the exercise for today. Whether it worked is decided on the tune, not here.'));
+      if (cur.focus) box.append(el('h3', '', 'Passing'), el('p', '', '95% of the notes. ' + (cur.focus.kind === 'test' ? 'The test counts once a day, its first full run at the test\u2019s tempo.' : CLEAN + ' clean runs in a row do the drill for today, at the test\u2019s tempo or faster.')));
+      else if (!cur.tune) box.append(el('h3', '', 'Passing'), el('p', '', 'A pass is ' + passOf(e) + ' of ' + maxOf(e) + (marks(e) ? ' marks' : e.pitch ? '' : ' bars') + ', in Real-Time (Stepped is for study, on your instrument or on the keyboard under the bars, and never counts)' + (e.walk ? ', in any one of the four rounds' : '') + '. One pass does the exercise for today. Whether it worked is decided on the tune, not here.'));
     }
     $('info').hidden = false;
     $('info-list').scrollTop = $('info-ex').scrollTop = 0;

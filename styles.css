@@ -520,3 +520,7 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 .lv-warm { display: block; width: 100%; margin-top: 10px; min-height: 44px; font: inherit; font-weight: 600; color: inherit; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; }
 .slot .deg { order: -1; font-size: 10px; line-height: 1; font-weight: 700; color: #9fb4d0; } /* Top to bottom: which chord tone, above the note */
 .slot.no .deg { color: #fff; }
+.fmap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 2px 0 8px; } /* Top to bottom first: misses by bar */
+.fmap span { font-size: 11px; line-height: 1.2; padding: 4px 2px; text-align: center; border-radius: 4px; background: var(--panel); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmap-cap { margin: 6px 0 2px; font-size: 12px; color: var(--dim); }
+.work.locked { opacity: .45; }
