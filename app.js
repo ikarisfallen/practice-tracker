@@ -164,7 +164,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec c'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -514,7 +514,7 @@
     return best ? { kind: best.kind, k: best.k, minor: best.minor } : null;
   }
   // The exercise for a weakness: which one, where it is played, and what is changed about it.
-  //   notes that were not chord tones (level 2): Chord tones
+  //   notes that were not chord tones (level 2): Top to bottom, on the chord's place in the tune (knowing the chord tones everywhere)
   //   a chord tone missing on beat 1, or one of the chord's notes never used: Called tones (calling the unused note most of the time)
   //   a chord tone missing on beat 3, or the same two notes every bar: Targets on 1 and 3
   //   the half step missing, or always from the same side: Approach notes
@@ -533,7 +533,7 @@
       return pr ? { ex: 'approach', prog: pr, opt: { ap: k } } : { ex: 'approach', chord: spot(tc.prog[0]), opt: { ap: k } };
     }
     const ch = chordsOf(tc).find((c) => c.name === p.c);
-    const ex = { ct: 'tones', b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach', rng: 'called' }[p.kind]; // (rng: Called tones where the app calls the exact pitch, low, middle and high)
+    const ex = { ct: 'sweep', b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach', rng: 'called' }[p.kind]; // (rng: Called tones where the app calls the exact pitch, low, middle and high)
     const pr = progFor(tc, ch, p.kind === 'ap' || p.kind === 'bal' ? 'into' : p.kind === 'nr1' ? 'three' : 'any');
     const o = p.kind === 'deg' ? { tone: p.k, on: ch.key } : p.kind === 'nr1' ? { noRoot: true } : p.kind === 'rng' ? { oct: true } : p.kind === 'b3' ? { free: true } : {};
     return pr ? { ex, prog: pr, opt: o } : { ex, chord: spot(ch), opt: o };
@@ -853,17 +853,19 @@
         top.append(el('b', '', c.name)); if (log[today()] && log[today()][pk]) top.append(el('i', 'work-done', '✓ today'));
         const spots = open.map((o) => { const l = cellSpots(c, o.key); return l.length ? tname(o.t, o.k) + ' bar' + (l.length > 1 ? 's ' : ' ') + (l.length > 6 ? l.slice(0, 6).join(', ') + '…' : l.join(', ')) : ''; }).filter(Boolean);
         b.append(top, el('span', 'work-where', c.who + ' · ' + kroot(ck, false) + ' ' + pname(c.kind, false) + (best !== undefined ? ' · best at ' + prefs.tempo + ': ' + best + ' of ' + ex.max : '')), el('span', 'work-val', spots.length ? 'Fits ' + spots.join('; ') : 'Not on your open tunes yet'));
-        b.onclick = () => openProg(ck, false, c.kind, { exId: 'cells', opt: { cell: c.id } });
+        b.onclick = () => { history.pushState({ chord: 1 }, ''); openProg(ck, false, c.kind, { exId: 'cells', opt: { cell: c.id } }); }; // (an entry of its own, for Back)
         sec.append(b);
       });
       box.append(sec); }
     // Top to bottom: on each open tune's chorus, and on the ii–V–I in the cells' key.
-    { const sec = el('section', 'cells'), head = el('div', 'cells-head'), ck = prefs.cellKey === undefined ? 10 : prefs.cellKey;
+    { const sec = el('section', 'cells'), head = el('div', 'cells-head'), ck = prefs.cellKey === undefined ? 10 : prefs.cellKey, lv2 = open.some((o) => levelOf(o.key).lv === 2 && !levelOf(o.key).done);
       head.append(el('h2', '', 'Top to bottom')); sec.append(head);
-      const row = (what, where, pk, go) => { const b = el('button', 'work'), top = el('span', 'work-top'), best = progress[pk] && progress[pk][prefs.tempo]; top.append(el('b', '', what)); if (log[today()] && log[today()][pk]) top.append(el('i', 'work-done', '✓ today')); b.append(top, el('span', 'work-where', where + (best !== undefined ? ' · best at ' + prefs.tempo + ': ' + best : ''))); b.onclick = go; sec.append(b); };
+      if (lv2) sec.append(el('p', 'tune-note', 'Level 2\u2019s warm-up: the chord tones all over the neck, before you play the tune.'));
+      const row = (what, where, pk, go) => { const b = el('button', 'work'), top = el('span', 'work-top'), best = progress[pk] && progress[pk][prefs.tempo]; top.append(el('b', '', what)); if (log[today()] && log[today()][pk]) top.append(el('i', 'work-done', '✓ today')); b.append(top, el('span', 'work-where', where + (best !== undefined ? ' · best at ' + prefs.tempo + ': ' + best : ''))); b.onclick = () => { history.pushState({ chord: 1 }, ''); go(); }; sec.append(b); };
       open.forEach((o) => row(tname(o.t, o.k), 'The chorus, F1 to ' + noteName(sweepTop()) + ' and back', 'sweep:sw-' + o.key, () => openSweep(o)));
       row(kroot(ck, false) + ' ii–V–I', 'F1 to ' + noteName(sweepTop()) + ' and back', 'sweep:' + pkeyOf(251, ck, false), () => openProg(ck, false, 251, { exId: 'sweep' }));
-      box.append(sec); }
+      const cellsSec = box.querySelector('section.cells');
+      if (lv2 && cellsSec) box.insertBefore(sec, cellsSec); else box.append(sec); } // at level 2 it comes first: it is that level's warm-up
     const nextUp = PATH.map(([id, k]) => ({ t: TUNES.find((x) => x.id === id), k })).find((p) => !open.some((o) => o.key === tkeyOf(p.t, p.k)));
     if (nextUp) box.append(el('p', 'tune-locked', tname(nextUp.t, nextUp.k) + ' opens when a tune above has been played three times and has no exercise open.'));
   }
@@ -1171,6 +1173,7 @@
       if (L.done) box.append(el('b', '', 'Level ' + TOP + ' done at ' + L.target + '. '), 'Every skill on this tune can give exercises again. More levels are to come. ');
       else box.append(el('b', '', 'Level ' + L.lv + ': ' + LEVELS[L.lv].name + '. '), LEVELS[L.lv].aim + ' Play it at ' + L.tempo + (n ? ': passed on ' + n + ' of ' + RUN + ' days running there. ' : ': pass it on ' + RUN + ' days running to move up (each day\'s first session there counts). ') + tallyLine(passTally(cur.key, L.lv, L.tempo), L.tempo) + ' ');
       { const row = el('span', 'lv-goal-row'); row.append(el('span', '', 'Goal tempo for this tune: the speed you want to play it at in the end. When the level passes there, the next level opens.'), sel); box.append(row); }
+      if (L.lv === 2 && !L.done) { const o = { t: cur.tune, k: cur.tonic, key: cur.key }, wu = el('button', 'lv-warm', 'Warm up: Top to bottom on this tune'); wu.onclick = () => { const back = { t: cur.tune, k: cur.tonic }; stop(); history.pushState({ chord: 1 }, ''); openSweep(o, back); }; box.append(wu); } // level 2's warm-up: the chord tones all over the neck
       p.append(box);
     }
     if (ws.length) p.append(el('b', '', 'Working on: '), ws.map((x) => wText(x)[0]).join(' · '));
@@ -1314,10 +1317,10 @@
   }
 
   // Top to bottom on a tune's chorus: its chords, but not a session of the tune (no level, no report).
-  function openSweep(o) {
+  function openSweep(o, ret) { // (ret: opened from the tune's page, so Back goes back to it)
     const tc = tuneChords(o.key);
     BARS = tc.prog.length;
-    cur = { prog: tc.prog, half: tc.half, key: 'sw-' + o.key, name: tname(o.t, o.k), exId: 'sweep' };
+    cur = { prog: tc.prog, half: tc.half, key: 'sw-' + o.key, name: tname(o.t, o.k), exId: 'sweep', ret: ret || null };
     page(tname(o.t, o.k) + ' · range', true);
   }
   // A tune's page: one chorus, the chord of each bar above it. Walking is what is played on it.

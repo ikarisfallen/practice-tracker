@@ -138,7 +138,10 @@ Top to bottom (22 Dec 2026, the player's own design). Exercise `sweep`: one note
 E4 to begin with: G3, C4, D4 or E4 on the page) and back. Exact pitch, octave and all (`placeSweep`, `sweepNext`); a
 slip is followed by judging the next note from what was played. `sweepPath()` is the line played right, written in
 the slots. It runs on each open tune's chorus (`openSweep`: its chords, but no session, level or report) and on the
-ii–V–I in the cells' key. Pitches are sounding (E4 is written E5 in bass clef).
+ii–V–I in the cells' key. Pitches are sounding (E4 is written E5 in bass clef). It is level 2's: the drill for a `ct` weakness
+(`drillFor`), a warm-up button on the tune page at level 2 (`.lv-warm`, Back returns to the tune through `cur.ret`),
+and its home section comes first while a tune is at level 2. Pages opened from the home lists push a history entry,
+as Back is `history.back()`.
 
 ## app.js, top to bottom
 
