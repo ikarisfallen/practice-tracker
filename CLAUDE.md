@@ -150,7 +150,21 @@ ii–V–I in the cells' key. Pitches are sounding (E4 is written E5 in bass cle
 and its home section comes first while a tune is at level 2. Pages opened from the home lists push a history entry,
 as Back is `history.back()`.
 
-Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true). The home page is `renderFocus`, not the levels:
+The exercise list (22 Dec 2026, the player's design; `EXLIST` = true, which takes over from the daily test below).
+Home (`renderExHome`) lists the tunes (`focusTunes`); tapping one shows its exercises (`homeTune`, a history entry of
+its own, so Back returns to the list). Exercises (`EXL`), in order: Top to bottom two a bar (`opt.half`: a chord tone
+on beats 1 and 3, rests on 2 and 4; a note on a rest costs a note; Stepped skips the rests), Top to bottom on every
+beat, then the masters' patterns, each a fixed run of degrees on every chord (`pat`, read by `patWant` through
+`cellNote`; any octave counts; a bar with two chords takes the first half on each; Crosby's has two forms, odd and
+even bars): Chambers 1-7-♭7-6, Brown 1-7-5-1 and 1-2-♭3-3, Mitchell 1-♯1-2-3 and 5-6-1-2, Crosby 1-3-5-7 | 3-5-9-1,
+each with its source in `src`. Each has seven tempos (`EXSTAGES`: Stepped, 60 to 160). One run passing `fOK` (95%,
+one miss always allowed) passes a tempo (`texRecord`, kept in `tracker-ex`: best, day last passed, runs, misses in a
+row). A tempo opens when the one below is passed and an exercise when the one before is passed at any tempo
+(`stageOpen`, `exOpen`; locked tempo buttons are greyed in `renderPrefs`). After a pass the page moves to the next
+tempo; two misses in a row suggest the one below. Freshness: passed within `FRESH` (7) days green, `FADING` (30)
+amber, older grey. The daily test, drills, levels and cells are on hold; their code and data stay.
+
+Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
 three tunes (`FOCUS_TUNES`: B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first), each with
 a daily test (`openTest`, key `ft-<tune key>`): Top to bottom through the chorus from a start note picked for the day
 (`pickStart`, seeded by tune and date, written in beat 1 with its direction; `cur.start`, used by `sweepPath`). Only

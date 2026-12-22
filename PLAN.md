@@ -5,7 +5,15 @@ Written 21 December 2026. Not built yet. The research behind it is in
 "How the masters compare", the recipes table and "A practice sequence". Slowdowner stays a separate app for
 transcribing the masters; this plan does not depend on it.
 
-## Now: Top to bottom first (22 Dec 2026)
+## Now: the exercise list (22 Dec 2026, evening)
+
+The player's design, like Guitar Hero: a list of tunes; each tune a list of exercises (Top to bottom two a bar, Top
+to bottom on every beat, then the masters' patterns through the whole chorus); each exercise seven tempos, Stepped to
+160, one run at 95% passing a tempo and opening the next, each exercise opening when the one before is passed. The
+list shows each tempo's best score and how fresh its pass is. The goal is every exercise on a tune passed at 160.
+The daily test and its drills (below) are on hold. More tunes later.
+
+## Before that: Top to bottom first (22 Dec 2026), on hold
 
 The player put the levels and the cells on hold to work on Top to bottom alone, as the daily test of knowing a tune:
 B♭ blues, Autumn Leaves and All of Me, each tested cold once a day (95% of notes, three days in a row before the next
