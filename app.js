@@ -49,7 +49,7 @@
     { id: 'cells', demo: 'C3:1 B2:7 B♭2:♭7 A2:6 | G2:5 A2:any F2:ct G♭2:→ | F2:1', label: 'Masters\u2019 cells', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
       play: 'A short pattern of a master\u2019s, played wherever it fits the chords: every note of it is written in its beat (in any octave). The bars around it are Walking: chord tones on beats 1 and 3, anything on beat 2, and beat 4 leading into the next note. A cell with several forms (Chambers\u2019s slide, Brown\u2019s walk-ups) takes any of them. Every bar with all four beats right is a mark: 14 of 16 to pass.' },
     { id: 'sweep', label: 'Top to bottom', tones: 4, first: null, noRepeat: 0, sweep: true, max: 16, pass: 14,
-      play: 'Through the whole range on the chord tones, one note a beat. Start on the lowest chord tone from F1 and climb: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all: it is written in each beat for a line played right. If you slip, the next note is judged from the one you played. Every bar with all four right is a mark.' },
+      play: 'Through the whole range on the chord tones, one note a beat. Start on the lowest chord tone from F1 and climb: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. If you slip, the next note is judged from the one you played, so carry on from there. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
     { id: 'intone', label: 'In tune', tones: 4, first: null, noRepeat: 0, pitch: true, max: 32, pass: 26,
       play: 'One pitch, played in tune from wherever you are. Beats 2 and 4 of every bar are that pitch, in that octave: it is written in the bar. Beats 1 and 3 are anything else, so that you leave the note and have to find it again, from below and from above, from near and from far. Each time you play it, the number under it is how many cents sharp (+) or flat (−) it was. Within 20 cents it is green and scores; further out it is orange and does not. There are 32 of them, and 26 pass. Stepped is the place to start: there is no beat to keep, so you can listen to each one.' },
   ];
@@ -164,7 +164,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec f'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -203,6 +203,7 @@
   const time = load('tracker-time', {});
   // Everything played, for the practice history ('tracker-log'): { day: { key: [how] } }, where how is 's' (stepped) or a tempo.
   const log = load('tracker-log', {});
+  const sweepLog = load('tracker-sweep', []); // Top to bottom, run by run: [{ d, key, m: { chord name: [missed, played] } }] (see record)
   setInterval(() => { if (run && !document.hidden && (run.rt || Date.now() - run.act < 30000)) { time[today()] = (time[today()] || 0) + 1; save('tracker-time', time); } }, 1000);
   const minsToday = () => Math.round((time[today()] || 0) / 60) + ' min';
   const OPEN_ALL = new URLSearchParams(location.search).has('all'); // ?all opens every tune
@@ -343,7 +344,7 @@
         const pos = +p0, bi = pos % N; if (pos & 3 || tc.half[bi >> 2]) return;
         const ch = chordOnT(tc, bi); let sh = '';
         for (let b = 0; b < 4 && sh !== null; b++) { const j = at[pos + b], k = j === undefined || !(ev[j + 3] === 1 || ev[j + 3] === 2) ? -1 : ch.pcs.indexOf(ev[j + 1] % 12); sh = k < 0 ? null : sh + k; }
-        if (sh) { const o = R('shp:', { p: {} }); o.p[sh] = (o.p[sh] || 0) + 1; }
+        if (sh) { [R('shp:', { p: {} }), R('shp:' + ch.name, { p: {} })].forEach((o) => { o.p[sh] = (o.p[sh] || 0) + 1; }); } // (in all, and by chord: a chord's own shapes give its exercise)
       });
     });
     Object.keys(F).forEach((id) => { F[id].v = F[id].a / F[id].n; });
@@ -353,7 +354,7 @@
       else if (kind === 'mix') { const n = r.h + r.s + r.d; ['h', 's', 'd'].forEach((k) => { F['mix:' + k] = { a: r[k], n, v: r[k] / n }; }); }
       else if (kind === 'bal') { const n = r.lo + r.hi, a = Math.min(r.lo, r.hi); F[id] = { a, n, v: a / n, x: r.lo >= r.hi ? 'below' : 'above' }; }
       else if (kind === 'rng') F[id] = { a: r.hi - r.lo, n: r.n, v: Math.min(1, (r.hi - r.lo) / reach()), x: [r.lo, r.hi] };
-      else if (kind === 'shp') { const c = Object.values(r.p), n = c.reduce((x, y) => x + y, 0), top = Math.max(...c); F.shp = { a: n - top, n, v: 1 - top / n, x: c.length, p: r.p }; } // v: bars not in the most-used shape; x: how many shapes
+      else if (kind === 'shp') { const c = Object.values(r.p), n = c.reduce((x, y) => x + y, 0), top = Math.max(...c); F[id === 'shp:' ? 'shp' : id] = { a: n - top, n, v: 1 - top / n, x: c.length, p: r.p }; } // v: bars not in the most-used shape; x: how many shapes
       else if (kind === 'ord') { const keys = Object.keys(r.p), n = keys.reduce((x, k) => x + r.p[k], 0), top = keys.sort((x, y) => r.p[y] - r.p[x])[0]; F[id] = { a: n - r.p[top], n, v: 1 - r.p[top] / n, x: top }; }
       else { const c = r.c.slice().sort((x, y) => x - y), a = c.filter((x) => Math.abs(x) <= 20).length; F[id] = { a, n: c.length, v: a / c.length, x: c[c.length >> 1] }; }
     });
@@ -368,7 +369,8 @@
     deg: { min: 8, bad: 0.06, goal: 0.12, sev: 0.6 }, nr1: { min: 6, bad: 0.25, goal: 0.4, sev: 0.55 }, in: { min: 8, bad: 0.5, goal: 0.7, sev: 0.5 },
     ord: { min: 6, bad: 0.41, goal: 0.55, sev: 0.45 }, bal: { min: 6, bad: 0.12, goal: 0.25, sev: 0.4 },
     rng: { min: 12, bad: 0.5, goal: 0.75, sev: 0.5 }, // a chord played in a tight box: under half of the player's own range (see reach), over 12 right notes or more
-    mix: { min: 16, bad: 0.15, goal: 0.25, sev: 0.75 }, // a kind of approach hardly used (the fifth is the rarest in any line: see MIX_D)
+    mix: { min: 16, bad: 0.15, goal: 0.25, sev: 0.75 },
+    shp: { min: 4, bad: 0.5, goal: 0.66, sev: 0.6 }, // (level 2) a chord played in one shape in over half its bars: Chord tones, which goes through every order // a kind of approach hardly used (the fifth is the rarest in any line: see MIX_D)
   };
   const MIX_D = { bad: 0.05, goal: 0.1 }; // the fifth: under 5% of approaches is too few, 10% is enough
   const goalOf = (w) => (w.id === 'mix:d' ? MIX_D.goal : RULES[w.kind].goal);
@@ -380,7 +382,7 @@
   // the tune then moves up a tempo (STAGES), and at its goal tempo (target) up a level. After level 5 at the goal
   // every kind gives exercises again (levels 6 and 7, line shape and the masters' cells, are still to come).
   const LEVELS = {
-    2: { name: 'Chord tones', aim: 'Every beat a chord tone, four to the bar, moving: a new note on most beats, plenty of 3rds and 7ths, and the bars in mixed shapes (up, down, skipping, from any chord tone), not one arpeggio over and over. Beat 4 does not have to lead into the next note yet. On every level: in tune, 70% of notes within 20 cents.', kinds: ['ct', 'b1'], checks: ['ct', 'nw', 'g37', 'shp', 'in'] },
+    2: { name: 'Chord tones', aim: 'Every beat a chord tone, four to the bar, moving: a new note on most beats, plenty of 3rds and 7ths, and the bars in mixed shapes (up, down, skipping, from any chord tone), not one arpeggio over and over. Beat 4 does not have to lead into the next note yet. On every level: in tune, 70% of notes within 20 cents.', kinds: ['ct', 'b1', 'shp'], checks: ['ct', 'nw', 'g37', 'shp', 'in'] },
     3: { name: 'Step into the change', aim: 'Beats 1 and 3 on chord tones, and beat 4 leading into the next note.', kinds: ['b1', 'b3', 'ap'], checks: ['b1', 'b3', 'ap', 'in'] },
     4: { name: 'Both sides, every kind', aim: 'As level 3, with beat 4 coming from above and from below, by half steps, scale steps and fifths.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal', 'in'] },
     5: { name: 'Off the root', aim: 'As level 4, with beat 1 off the root a quarter of the time or more, and the 3rd and 7th on beats 1 and 3.', kinds: ['b1', 'b3', 'ap', 'mix', 'bal', 'nr1', 'deg'], checks: ['b1', 'b3', 'ap', 'mix:h', 'mix:s', 'mix:d', 'bal', 'nr1', 'deg:1', 'deg:3', 'in'] },
@@ -514,6 +516,7 @@
     return best ? { kind: best.kind, k: best.k, minor: best.minor } : null;
   }
   // The exercise for a weakness: which one, where it is played, and what is changed about it.
+  //   one shape in most bars of a chord (level 2): Chord tones, which goes through every order of them
   //   notes that were not chord tones (level 2): Top to bottom, on the chord's place in the tune (knowing the chord tones everywhere)
   //   a chord tone missing on beat 1, or one of the chord's notes never used: Called tones (calling the unused note most of the time)
   //   a chord tone missing on beat 3, or the same two notes every bar: Targets on 1 and 3
@@ -533,7 +536,7 @@
       return pr ? { ex: 'approach', prog: pr, opt: { ap: k } } : { ex: 'approach', chord: spot(tc.prog[0]), opt: { ap: k } };
     }
     const ch = chordsOf(tc).find((c) => c.name === p.c);
-    const ex = { ct: 'sweep', b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach', rng: 'called' }[p.kind]; // (rng: Called tones where the app calls the exact pitch, low, middle and high)
+    const ex = { ct: 'sweep', shp: 'tones', b1: 'called', b3: 'targets', ap: 'approach', deg: 'called', nr1: 'walk', ord: 'targets', bal: 'approach', rng: 'called' }[p.kind]; // (rng: Called tones where the app calls the exact pitch, low, middle and high)
     const pr = progFor(tc, ch, p.kind === 'ap' || p.kind === 'bal' ? 'into' : p.kind === 'nr1' ? 'three' : 'any');
     const o = p.kind === 'deg' ? { tone: p.k, on: ch.key } : p.kind === 'nr1' ? { noRoot: true } : p.kind === 'rng' ? { oct: true } : p.kind === 'b3' ? { free: true } : {};
     return pr ? { ex, prog: pr, opt: o } : { ex, chord: spot(ch), opt: o };
@@ -546,6 +549,7 @@
       return [{ h: 'More half steps on beat 4', s: 'More scale steps on beat 4', d: 'More fifths on beat 4' }[k], 'Of ' + w.n + ' approach notes, ' + w.a + (w.a === 1 ? ' was a ' : ' were ') + AP[k] + (w.a === 1 ? '' : 's') + ' (' + sh('h') + ' half steps, ' + sh('s') + ' scale steps, ' + sh('d') + ' fifths).', 'of approaches a ' + AP[k]];
     }
     switch (w.kind) {
+      case 'shp': return ['Mixed shapes on ' + w.c, 'On ' + w.c + ', ' + (w.n - w.a) + ' of ' + w.n + ' bars were the same shape.', 'of bars not in the most-used shape'];
       case 'ct': return ['Only chord tones on ' + w.c, 'On ' + w.c + ', ' + of + ' beats were a chord tone.', 'of beats on a chord tone'];
       case 'b1': return ['Chord tone on beat 1 of ' + w.c, 'Beat 1 on ' + w.c + ' was a chord tone ' + of + ' times.', 'of beat 1s on a chord tone'];
       case 'b3': return ['Chord tone on beat 3 of ' + w.c, 'Beat 3 on ' + w.c + ' was a chord tone ' + of + ' times.', 'of beat 3s on a chord tone'];
@@ -861,6 +865,9 @@
     { const sec = el('section', 'cells'), head = el('div', 'cells-head'), ck = prefs.cellKey === undefined ? 10 : prefs.cellKey, lv2 = open.some((o) => levelOf(o.key).lv === 2 && !levelOf(o.key).done);
       head.append(el('h2', '', 'Top to bottom')); sec.append(head);
       if (lv2) sec.append(el('p', 'tune-note', 'Level 2\u2019s warm-up: the chord tones all over the neck, before you play the tune.'));
+      { const last = sweepLog.slice(-10), t = {}; last.forEach((x) => Object.keys(x.m).forEach((c) => { const y = t[c] = t[c] || [0, 0]; y[0] += x.m[c][0]; y[1] += x.m[c][1]; }));
+        const l = Object.keys(t).filter((c) => t[c][0] && t[c][1] >= 8).sort((x, y) => t[y][0] / t[y][1] - t[x][0] / t[x][1]).slice(0, 3);
+        if (last.length) sec.append(el('p', 'tune-note', 'Your last ' + (last.length === 1 ? 'run' : last.length + ' runs') + ': ' + (l.length ? 'chord tones missed most on ' + l.map((c) => c + ' (' + Math.round(100 * t[c][0] / t[c][1]) + '%, ' + t[c][0] + ' of ' + t[c][1] + ')').join(', ') + '.' : 'no chord stands out.'))); }
       const row = (what, where, pk, go) => { const b = el('button', 'work'), top = el('span', 'work-top'), best = progress[pk] && progress[pk][prefs.tempo]; top.append(el('b', '', what)); if (log[today()] && log[today()][pk]) top.append(el('i', 'work-done', '✓ today')); b.append(top, el('span', 'work-where', where + (best !== undefined ? ' · best at ' + prefs.tempo + ': ' + best : ''))); b.onclick = () => { history.pushState({ chord: 1 }, ''); go(); }; sec.append(b); };
       open.forEach((o) => row(tname(o.t, o.k), 'The chorus, F1 to ' + noteName(sweepTop()) + ' and back', 'sweep:sw-' + o.key, () => openSweep(o)));
       row(kroot(ck, false) + ' ii–V–I', 'F1 to ' + noteName(sweepTop()) + ' and back', 'sweep:' + pkeyOf(251, ck, false), () => openProg(ck, false, 251, { exId: 'sweep' }));
@@ -1636,7 +1643,7 @@
     // Approach notes and its relatives: an empty slot says what goes there (the degree, or the half step on beat 4).
     const ex = run ? run.ex : exercise();
     if (!cls && !name && cur && ex.line && lineAt(i).label) s.append(el('span', 'ghost', lineAt(i).label)); // every note of the line is written in
-    if (!cls && !name && ex.sweep && cur) { const m = sweepPath()[i].midi; s.append(el('span', 'ghost', chordOn(i).scale[m % 12]), el('small', 'ghost', String(Math.floor(m / 12) - 1))); } // the line played right: the note over its octave, as a played note shows
+    // (Top to bottom shows nothing: finding the note is the exercise. What it had to be is said after, on the bar.)
     if (!cls && !name && ex.walk && opt().cell && cellWant(i)) s.append(el('span', 'ghost cellg', cellWant(i).l)); // a note of the cell
     else if (!cls && !name && ex.walk && opt().allCt) s.append(el('span', 'ghost', 'ct')); // level 2: a chord tone on every beat
     else if (!cls && !name && ex.walk && (i & 3) !== 1) s.append(el('span', 'ghost', (i & 3) === 3 ? '→' + (opt().ap ? AP_MARK[opt().ap] : '') : 'ct')); // (the arrow: an approach note, with its kind when the exercise asks for one) // Walking: chord tone, anything, chord tone, approach note
@@ -1746,11 +1753,11 @@
     bar.notes[slot] = { pc, midi, k, state, turned, side };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
   }
-  // Top to bottom: the next chord tone from the note played on the beat before (or, with none, the line played right).
+  // Top to bottom: the next chord tone from the last note played, right or wrong, so a slip can be recovered from.
   function placeSweep(i, midi) {
     const b = i >> 2, slot = i & 3, bar = run.bars[b], pc = midi % 12, ch = chordOn(i), k = ch.pcs.indexOf(pc);
-    const prev = slot ? bar.notes[slot - 1] : b ? run.bars[b - 1].notes[3] : null, P = sweepPath();
-    const [want, dir] = i && prev ? sweepNext(prev.midi, prev.dir, ch) : [P[i].midi, P[i].dir];
+    let prev = null; for (let j = i - 1; j >= 0 && !prev; j--) prev = run.bars[j >> 2].notes[j & 3]; // the last note played, right or wrong
+    const P = sweepPath(), [want, dir] = prev ? sweepNext(prev.midi, prev.dir, ch) : [P[i].midi, P[i].dir]; // the next chord tone from it, or, for the first note, the lowest one from F1
     const state = midi === want ? 'ok' : 'no', name = ch.scale[pc];
     bar.notes[slot] = { pc, midi, k, state, dir, want };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
@@ -2369,6 +2376,13 @@
     const key = pkey(cur.key), noteIt = () => { const d = log[today()] = log[today()] || {}, l = d[key] = d[key] || []; if (!l.includes(r.stage)) { l.push(r.stage); save('tracker-log', log); } };
     if (!r.rt) return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + '. Stepped is for study: nothing is kept. Play it in Real-Time for it to count.', '']; // Stepped: no score, no session, no exercise done
     if (cur.tune) { noteIt(); return [r.good + ' of ' + maxOf(r.ex) + ' bars.', '']; }
+    let sweepNote = '';
+    if (r.ex.sweep) { // which chords' tones were missed: kept run by run ('tracker-sweep'), shown here and on the home page
+      const t = {}; r.bars.forEach((bar, b) => bar.notes.forEach((n, s) => { if (!n) return; const c = chordOn(b * 4 + s).name, x = t[c] = t[c] || [0, 0]; x[1]++; if (n.state === 'no') x[0]++; }));
+      sweepLog.push({ d: today(), key: cur.key, m: t }); while (sweepLog.length > 60) sweepLog.shift(); save('tracker-sweep', sweepLog);
+      const l = Object.keys(t).filter((c) => t[c][0]).sort((x, y) => t[y][0] / t[y][1] - t[x][0] / t[x][1]).slice(0, 3);
+      sweepNote = l.length ? ' Missed most on ' + l.map((c) => c + ' (' + t[c][0] + ' of ' + t[c][1] + ')').join(', ') + '.' : ' No chord tone missed.';
+    }
     const p = progress[key] = progress[key] || {}, pass = passOf(r.ex), w = cur.work;
     p[r.stage] = Math.max(p[r.stage] || 0, r.good);
     save('tracker-progress', progress);
@@ -2402,7 +2416,7 @@
       save('tracker-work', work);
       const rl = runsLine(w); if (rl) more += ' ' + rl + '.';
     }
-    return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (ok ? '. Passed ✓' : '. ' + pass + ' to pass.') + more, ok ? '' : 'bad', slow]; // (slow: the tempo came down, so a Walking run stops rather than go round again at the old one)
+    return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (ok ? '. Passed ✓' : '. ' + pass + ' to pass.') + sweepNote + more, ok ? '' : 'bad', slow]; // (slow: the tempo came down, so a Walking run stops rather than go round again at the old one)
   }
 
   function stop(report) { const r = endRun(); if (r) { if (r.ex.walk) sessionEnd(r, !!report); const low = r.rt ? inputNote(r) : ''; say('Stopped.' + (whys.some(Boolean) ? ' Tap a red or orange bar to see why.' : '') + low, low ? 'bad' : ''); renderPrefs(); } }
@@ -2638,7 +2652,7 @@
 
   // Backup. Everything the app keeps (sessions, exercises, settings, the learned delay) goes into one small text file,
   // shared through the phone's share sheet or saved as a download. Importing a file replaces what is on this device.
-  const KEPT = ['tracker-progress', 'tracker-prefs', 'tracker-latency', 'tracker-time', 'tracker-log', 'tracker-sessions', 'tracker-work', 'tracker-levels'];
+  const KEPT = ['tracker-progress', 'tracker-prefs', 'tracker-latency', 'tracker-time', 'tracker-log', 'tracker-sessions', 'tracker-work', 'tracker-levels', 'tracker-sweep'];
   const backupSay = (text, bad) => { $('backup-msg').textContent = text; $('backup-msg').className = bad ? 'bad' : ''; };
   function backupFile() {
     const data = {};
@@ -2685,7 +2699,7 @@
   // Start fresh: sessions, exercises and the history go; settings and the learned latency stay.
   $('reset').onclick = () => {
     if (!window.confirm('Clear all your progress? Every session, exercise and practice day on this device will be erased. This cannot be undone.')) return;
-    ['tracker-progress', 'tracker-sessions', 'tracker-work', 'tracker-log', 'tracker-time', 'tracker-levels'].forEach((k) => localStorage.removeItem(k));
+    ['tracker-progress', 'tracker-sessions', 'tracker-work', 'tracker-log', 'tracker-time', 'tracker-levels', 'tracker-sweep'].forEach((k) => localStorage.removeItem(k));
     location.reload();
   };
   // The (i) button: on the home page how the app works, and on a page what is played there.

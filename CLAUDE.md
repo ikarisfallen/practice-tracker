@@ -136,8 +136,10 @@ tune sessions, and cells relaxing the level checks.
 Top to bottom (22 Dec 2026, the player's own design). Exercise `sweep`: one note a beat, each the next chord tone up
 (or down) from the note played before, of the chord on that beat, from F1 (`LOW`) to the top note (`prefs.sweepTop`,
 E4 to begin with: G3, C4, D4 or E4 on the page) and back. Exact pitch, octave and all (`placeSweep`, `sweepNext`); a
-slip is followed by judging the next note from what was played. `sweepPath()` is the line played right, written in
-the slots. It runs on each open tune's chorus (`openSweep`: its chords, but no session, level or report) and on the
+slip is followed by judging the next note from the last note played, right or wrong (the player's rule). Nothing is
+written in the slots: finding the note is the exercise (`sweepPath()`, the line played right, only gives the first
+note and the notes after a missed beat at the start). Misses by chord are kept run by run in `tracker-sweep`
+(`sweepLog`, last 60), said after each run and summed over the last ten on the home page. It runs on each open tune's chorus (`openSweep`: its chords, but no session, level or report) and on the
 ii–V–I in the cells' key. Pitches are sounding (E4 is written E5 in bass clef). It is level 2's: the drill for a `ct` weakness
 (`drillFor`), a warm-up button on the tune page at level 2 (`.lv-warm`, Back returns to the tune through `cur.ret`),
 and its home section comes first while a tune is at level 2. Pages opened from the home lists push a history entry,
