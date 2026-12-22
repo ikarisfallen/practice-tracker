@@ -165,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec n'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec o'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -928,17 +928,10 @@
       head.append(text);
       if (mine.length > 1) head.insertAdjacentHTML('beforeend', spark(mine.slice(-12).map((x) => Math.round(x.ok / x.n * 100))));
       head.onclick = goTest(o);
-      const row = el('div', 'tune-row'); row.append(head); sec.append(row);
-      // The weak map: each bar of the chorus, redder the more of its notes were missed in the last five tests.
-      const last = mine.slice(-F_LOOK), map = el('div', 'fmap');
-      for (let b = 0; b < tc.prog.length; b++) {
-        let m = 0; last.forEach((x) => x.miss.forEach((i) => { if (i >> 2 === b) m++; }));
-        const v = last.length ? m / (4 * last.length) : null, c = el('span', '', tc.prog[b].name + (tc.half[b] ? ' ' + tc.half[b].name : ''));
-        if (v !== null) c.style.background = 'hsl(' + Math.round(130 * Math.max(0, 1 - v / 0.25)) + ' 45% ' + (v ? 26 : 20) + '%)';
-        c.title = 'Bar ' + (b + 1) + (v === null ? '' : ': ' + Math.round(v * 100) + '% of its notes missed');
-        map.append(c);
-      }
-      if (last.length) sec.append(el('p', 'fmap-cap', 'Misses by bar, last ' + (last.length === 1 ? 'test' : last.length + ' tests') + ' (redder: missed more)'), map);
+      const row = el('div', 'tune-row'), sb = el('button', 'tune-fold');
+      sb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 15.5l4-4 3 2.5 4.5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      sb.setAttribute('aria-label', 'Stats for ' + tname(o.t, o.k)); sb.onclick = () => { $('progress').hidden = false; pstack = []; pushView({ kind: 'ftune', key: o.key }); };
+      row.append(head, sb); sec.append(row);
       const ds = openDrills(o.key);
       if (!tt && ds.length) sec.append(el('p', 'tune-note', 'Drills open after today\u2019s test, so that the test is cold.'));
       if (!mine.length) sec.append(el('p', 'tune-note', 'No test yet. Your first one is the baseline: just play it.'));
@@ -953,7 +946,6 @@
         if (!tt) { b.disabled = true; b.classList.add('locked'); } else b.onclick = goDrill(o, d);
         sec.append(b);
       });
-      F.drills.filter((d) => d.won).slice(-2).forEach((d) => { const sp = spotById(o.key, d.id); sec.append(el('p', 'tune-won', '✓ ' + (sp ? sp.name : d.id) + ': clean in the test ' + F_RUN + ' times running.')); });
       box.append(sec);
     });
     box.append(el('p', 'tune-locked', 'Levels, the masters\u2019 cells and the other exercises are on hold while you work on Top to bottom. Your progress on them is kept.'));
@@ -1223,9 +1215,30 @@
     return { all, at: all.includes(prefs.pstage) ? prefs.pstage : all.slice().sort((x, y) => n[y] - n[x])[0] || null };
   };
   function pushView(v) { pstack.push(v); history.pushState({ progress: pstack.length }, ''); renderProgress(); $('progress-body').scrollTop = 0; }
+  // A tune's stats (Top to bottom first): its tests, and its bars redder the more of their notes were missed.
+  function fTuneStats(box, key) {
+    const tu = tuneOf(key), tc = tuneChords(key), mine = testsOf(key), F = fOf(key);
+    $('progress-title').textContent = tname(tu.t, tu.k);
+    if (!mine.length) { box.append(el('p', 'pick-note', 'No test yet.')); return; }
+    if (mine.length > 1) { const c = el('div', 'pline'); c.append(el('span', '', 'Notes right in the test')); c.insertAdjacentHTML('beforeend', trend(mine.slice(-12).map((x) => x.ok / x.n))); c.append(el('b', '', Math.round(mine[mine.length - 1].ok / mine[mine.length - 1].n * 100) + '%')); box.append(c); }
+    const last = mine.slice(-F_LOOK), map = el('div', 'fmap');
+    for (let b = 0; b < tc.prog.length; b++) {
+      let m = 0; last.forEach((x) => x.miss.forEach((i) => { if (i >> 2 === b) m++; }));
+      const v = m / (4 * last.length), c = el('span', '', tc.prog[b].name + (tc.half[b] ? ' ' + tc.half[b].name : ''));
+      c.style.background = 'hsl(' + Math.round(130 * Math.max(0, 1 - v / 0.25)) + ' 45% ' + (v ? 26 : 20) + '%)';
+      c.title = 'Bar ' + (b + 1) + ': ' + Math.round(v * 100) + '% of its notes missed';
+      map.append(c);
+    }
+    box.append(el('h3', '', 'Misses by bar'), el('p', 'fmap-cap', 'Last ' + (last.length === 1 ? 'test' : last.length + ' tests') + ' (redder: missed more)'), map);
+    box.append(el('h3', '', 'Tests'));
+    mine.slice(-14).reverse().forEach((x) => box.append(el('p', 'ftest', x.d + ' · ' + stName(x.stage) + ' · ' + x.ok + ' of ' + x.n + ' notes (' + Math.round(x.ok / x.n * 100) + '%)' + (fpass(x) ? ' ✓' : '') + (x.tn === null ? '' : ' · in tune ' + x.tn + '%'))));
+    const won = F.drills.filter((d) => d.won);
+    if (won.length) { box.append(el('h3', '', 'Drills closed')); won.forEach((d) => { const sp = spotById(key, d.id); box.append(el('p', 'tune-won', '✓ ' + (sp ? sp.name : d.id))); }); }
+  }
   function renderProgress() {
     const box = $('progress-body'), v = pstack[pstack.length - 1], st = pstage(), W = st.at ? weeksAt(st.at) : {};
     box.textContent = '';
+    if (v.kind === 'ftune') return fTuneStats(box, v.key);
     if (!st.at) { $('progress-title').textContent = 'Progress'; box.append(el('p', 'pick-note', 'Nothing yet. Play a tune, and every chord in it will show here.')); return; }
     // The tempo: sessions at different tempos are not mixed, since the same chord is harder faster.
     const seg = el('div', 'pseg');
@@ -1392,12 +1405,15 @@
     box.textContent = '';
     $('fb-title').textContent = cur.name;
     let chords;
-    if (cur.tune) {
+    const uniq = () => { const every = cur.prog.flatMap((ch, b) => (cur.half && cur.half[b] ? [ch, cur.half[b]] : [ch])); return every.filter((ch, i) => every.findIndex((o) => o.key === ch.key) === i); };
+    if (cur.prog && !cur.kind && !cur.tune && uniq().length <= 3) chords = uniq().map((ch, i) => ({ ch, col: uniq().length === 1 ? FB_ONE : FB_COL[i] })); // (a drill: its one to three chords, drawn)
+    else if (cur.tune || (cur.prog && !cur.kind)) { // (a tune, a test or Top to bottom on a chorus: too many chords to draw, so each one's notes)
       const every = cur.prog.flatMap((ch, b) => (cur.half[b] ? [ch, cur.half[b]] : [ch]));
       every.filter((ch, i) => every.findIndex((o) => o.key === ch.key) === i).forEach((ch) => { const p = el('p', 'fb-line'); p.append(el('b', '', ch.name), ' ' + ch.names.join(' ')); box.append(p); });
       return box.append(namesSwitch());
     }
-    if (cur.prog) { const tr = trio(cur.tonic, cur.minor); chords = [...new Set(PBARS[cur.kind])].sort().map((i) => ({ ch: chordOf(tr[i][0], TYPES[tr[i][1]]), col: FB_COL[i] })); }
+    else if (chords) ;
+    else if (cur.prog) { const tr = trio(cur.tonic, cur.minor); chords = [...new Set(PBARS[cur.kind])].sort().map((i) => ({ ch: chordOf(tr[i][0], TYPES[tr[i][1]]), col: FB_COL[i] })); }
     else chords = [{ ch: cur, col: FB_ONE }];
     // On a progression each chord has a mute and a solo button, as on a mixer: with any chord soloed only the soloed
     // ones are drawn, otherwise every chord that is not muted.
