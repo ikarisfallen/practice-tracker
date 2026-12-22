@@ -165,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec k'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec l'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -938,7 +938,9 @@
       const ds = openDrills(o.key);
       if (!tt && ds.length) sec.append(el('p', 'tune-note', 'Drills open after today\u2019s test, so that the test is cold.'));
       if (!mine.length) sec.append(el('p', 'tune-note', 'No test yet. Your first one is the baseline: just play it.'));
-      else if (!ds.length) sec.append(el('p', 'tune-note', 'No drill open: nothing has been missed in ' + F_TWICE + ' of your last ' + F_LOOK + ' tests.'));
+      else if (!ds.length) sec.append(el('p', 'tune-note', mine.length < F_TWICE
+        ? 'No drill yet. A drill opens on a chord or change that is missed in ' + F_TWICE + ' tests, and this was your first test, so tomorrow\u2019s test can open one.'
+        : 'No drill open: no chord or change was missed in ' + F_TWICE + ' of your last ' + Math.min(F_LOOK, mine.length) + ' tests.'));
       ds.forEach((d) => {
         const sp = spotById(o.key, d.id); if (!sp) return;
         const b = el('button', 'work'), top = el('span', 'work-top'), r = (d.runs || {})[today()];
