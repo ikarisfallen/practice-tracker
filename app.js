@@ -49,7 +49,7 @@
     { id: 'cells', demo: 'C3:1 B2:7 B♭2:♭7 A2:6 | G2:5 A2:any F2:ct G♭2:→ | F2:1', label: 'Masters\u2019 cells', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
       play: 'A short pattern of a master\u2019s, played wherever it fits the chords: every note of it is written in its beat (in any octave). The bars around it are Walking: chord tones on beats 1 and 3, anything on beat 2, and beat 4 leading into the next note. A cell with several forms (Chambers\u2019s slide, Brown\u2019s walk-ups) takes any of them. Every bar with all four beats right is a mark: 14 of 16 to pass.' },
     { id: 'sweep', label: 'Top to bottom', tones: 4, first: null, noRepeat: 0, sweep: true, max: 16, pass: 14,
-      play: 'Through the whole range on the chord tones, one note a beat. Start on the lowest chord tone from F1 and climb: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. Each note you play shows above it which chord tone it is (1, 3, 5, 7), so the number goes in with the sound. In Real-Time, if you slip, the next note is judged from the one you played, so carry on from there. In Stepped a wrong note does not move you on: find the right one. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
+      play: 'Through the whole range on the chord tones, one note a beat. Start on the lowest chord tone from F1 and climb: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. Notes are sounding pitch (E4 is written E5 in bass clef). Each note you play shows above it which chord tone it is (1, 3, 5, 7), so the number goes in with the sound. In Real-Time, if you slip, the next note is judged from the one you played, so carry on from there; or start again on beat 1 of the next bar, where any chord tone is right and the line goes on from it. The bar with the slip loses its mark, the ones after it do not. In Stepped a wrong note does not move you on: find the right one. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
     { id: 'intone', label: 'In tune', tones: 4, first: null, noRepeat: 0, pitch: true, max: 32, pass: 26,
       play: 'One pitch, played in tune from wherever you are. Beats 2 and 4 of every bar are that pitch, in that octave: it is written in the bar. Beats 1 and 3 are anything else, so that you leave the note and have to find it again, from below and from above, from near and from far. Each time you play it, the number under it is how many cents sharp (+) or flat (−) it was. Within 20 cents it is green and scores; further out it is orange and does not. There are 32 of them, and 26 pass. Stepped is the place to start: there is no beat to keep, so you can listen to each one.' },
   ];
@@ -164,7 +164,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec i'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec j'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1167,11 +1167,11 @@
       const sel = el('select', 'lv-goal'), row = el('span', 'lv-goal-row');
       [55, 60, 62, 64].forEach((m) => { const op = el('option', '', noteName(m)); op.value = m; if (m === sweepTop()) op.selected = true; sel.append(op); });
       sel.setAttribute('aria-label', 'Top note'); sel.onchange = () => { prefs.sweepTop = +sel.value; save('tracker-prefs', prefs); stop(); buildBars(); whyHere(); };
-      p.hidden = false; p.append(el('b', '', 'Top to bottom. '), 'The chord tones from F1 up to your top note and back down, one a beat, each the next one up or down of the chord on that beat. After a slip, start again on beat 1 of the next bar: any chord tone there is right, and the line goes on from it. Notes are sounding pitch (E4 is written E5 in bass clef). ', el('span', 'cell-src', 'Why: the masters walk in every register and move between them on purpose (Blanton\u2019s low octave for support, Brown climbing over the IV in bars 5 to 8, Carter peaking and dropping): this makes the chord tones known everywhere on the neck. The sweep itself is a technical drill, not a documented habit of theirs.'));
-      row.append(el('span', '', 'Top note'), sel); p.append(row); return;
+      p.hidden = false; p.append(el('b', '', 'Top to bottom'));
+      row.append(el('span', '', 'Top note'), sel); p.append(row); return; // (what to play, and why: in the info)
     }
     const cc = cur && opt().cell && CELLS.find((x) => x.id === opt().cell);
-    if (cc) { p.hidden = false; p.append(el('b', '', cc.name + ' (' + cc.who + '). '), cc.where + ' Here: ' + cc.ex + '. ', el('span', 'cell-src', 'Source: ' + cc.src)); return; }
+    if (cc) { p.hidden = false; p.append(el('b', '', cc.name + ' (' + cc.who + ')')); return; } // (where it is from and the source: in the info)
     if (cur && cur.tune && !w) { // the tune's level: what it asks for, where it is on the tempos, and its goal tempo, which can be changed
       const L = levelOf(cur.key), box = el('span', 'lv-box'), n = streakAt(cur.key, L.lv, L.tempo), sel = el('select', 'lv-goal');
       STAGES.forEach((st) => { const op = el('option', '', st); op.value = st; if (st === L.target) op.selected = true; sel.append(op); });
@@ -1185,8 +1185,7 @@
     }
     if (ws.length) p.append(el('b', '', 'Working on: '), ws.map((x) => wText(x)[0]).join(' · '));
     if (!w) return;
-    const tu = tuneOf(w.key);
-    p.append(el('b', '', wText(w)[0] + '. '), tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' ' + (EXERCISES.find((e) => e.id === w.drill.ex).why || ''), el('span', 'work-where', ' ' + drillName(w) + '.'));
+    p.append(el('b', '', wText(w)[0] + '. '), el('span', 'work-where', drillName(w) + '.')); // (what was seen on the tune, and why: in the info)
   }
   function page(title, small) {
     $('title').textContent = title; $('title').classList.toggle('prog', !!small);
@@ -2750,6 +2749,8 @@
       if (opt().oct) box.append(el('p', '', 'Here the app calls the exact pitch, not only the chord tone: G3 means that G and no other. The calls move between the low, the middle and the high part of the range you play in, so the line has to travel to get there. A half step or a scale step has to lead to that very pitch; the fifth can be in any octave.'));
       if (opt().tone !== undefined) box.append(el('p', '', 'Here the app calls the note you have not been using nearly every time its chord comes round.'));
       if (opt().pitch) box.append(el('p', '', 'Here the pitch is ' + noteName(opt().pitch) + '.'));
+      if (e.sweep) box.append(el('h3', '', 'Why'), el('p', '', 'The masters walk in every register and move between them on purpose (Blanton\u2019s low octave for support, Brown climbing over the IV in bars 5 to 8, Carter peaking and dropping): this makes the chord tones known everywhere on the neck. The sweep itself is a technical drill, not a documented habit of theirs.'));
+      { const cc = opt().cell && CELLS.find((x) => x.id === opt().cell); if (cc) box.append(el('h3', '', cc.name + ' (' + cc.who + ')'), el('p', '', cc.where + ' Here: ' + cc.ex + '.'), el('p', 'cap', 'Source: ' + cc.src)); }
       if (e.demo) box.append(el('p', 'cap', e.cap || 'Example in C△7:'), demo(e.demo));
       if (!cur.tune) box.append(el('h3', '', 'Passing'), el('p', '', 'A pass is ' + passOf(e) + ' of ' + maxOf(e) + (marks(e) ? ' marks' : e.pitch ? '' : ' bars') + ', in Real-Time (Stepped is for study, on your instrument or on the keyboard under the bars, and never counts)' + (e.walk ? ', in any one of the four rounds' : '') + '. One pass does the exercise for today. Whether it worked is decided on the tune, not here.'));
     }
