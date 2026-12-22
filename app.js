@@ -49,7 +49,7 @@
     { id: 'cells', demo: 'C3:1 B2:7 B♭2:♭7 A2:6 | G2:5 A2:any F2:ct G♭2:→ | F2:1', label: 'Masters\u2019 cells', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
       play: 'A short pattern of a master\u2019s, played wherever it fits the chords: every note of it is written in its beat (in any octave). The bars around it are Walking: chord tones on beats 1 and 3, anything on beat 2, and beat 4 leading into the next note. A cell with several forms (Chambers\u2019s slide, Brown\u2019s walk-ups) takes any of them. Every bar with all four beats right is a mark: 14 of 16 to pass.' },
     { id: 'sweep', label: 'Top to bottom', tones: 4, first: null, noRepeat: 0, sweep: true, max: 16, pass: 14,
-      play: 'Through the whole range on the chord tones, one note a beat. Start on the note written in the first beat, going the way its arrow points (with none written: the lowest chord tone from F1, going up), and carry on: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. Notes are sounding pitch (E4 is written E5 in bass clef). Each note you play shows above it which chord tone it is (1, 3, 5, 7), so the number goes in with the sound. In Real-Time, if you slip, the next note is judged from the one you played, so carry on from there; or start again on beat 1 of the next bar, where any chord tone is right and the line goes on from it. The bar with the slip loses its mark, the ones after it do not. In Stepped a wrong note does not move you on: find the right one. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
+      play: 'Through the whole range on the chord tones, one note a beat. Start on the note written in the first beat, going the way its arrow points (with none written: the lowest chord tone from F1, going up), and carry on: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note (set in Settings, on the home screen), turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. Notes are sounding pitch (E4 is written E5 in bass clef). Each note you play shows above it which chord tone it is (1, 3, 5, 7), so the number goes in with the sound. In Real-Time, if you slip, the next note is judged from the one you played, so carry on from there; or start again on beat 1 of the next bar, where any chord tone is right and the line goes on from it. The bar with the slip loses its mark, the ones after it do not. In Stepped a wrong note does not move you on: find the right one. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
     { id: 'intone', label: 'In tune', tones: 4, first: null, noRepeat: 0, pitch: true, max: 32, pass: 26,
       play: 'One pitch, played in tune from wherever you are. Beats 2 and 4 of every bar are that pitch, in that octave: it is written in the bar. Beats 1 and 3 are anything else, so that you leave the note and have to find it again, from below and from above, from near and from far. Each time you play it, the number under it is how many cents sharp (+) or flat (−) it was. Within 20 cents it is green and scores; further out it is orange and does not. There are 32 of them, and 26 pass. Stepped is the place to start: there is no beat to keep, so you can listen to each one.' },
   ];
@@ -140,8 +140,8 @@
   // Where a cell fits on a tune: the bar numbers (1 on) where it could start.
   const cellSpots = (c, key) => { const tc = tuneChords(key), L = tc.prog.length, out = []; for (let b = 0; b < L; b++) { const whole = Array.from({ length: c.len }, (_, j) => !tc.half[(b + j) % L]).every(Boolean); if (whole && c.fits(tc.prog[b], tc.prog[(b + 1) % L])) out.push(b + 1); } return out; };
   // Top to bottom (22 Dec 2026, the player's design): one note a beat, the next chord tone up (or down) from the note
-  // before, of the chord on that beat, turning at the top (prefs.sweepTop, E4 to begin with) and at F1 (LOW).
-  const sweepTop = () => prefs.sweepTop || HIGH;
+  // before, of the chord on that beat, turning at the top (prefs.top, set in Settings, E4 to begin with) and at F1 (LOW).
+  const sweepTop = () => +prefs.top || HIGH;
   function sweepNext(prev, dir, ch) { // [midi, dir]: the next chord tone from prev, turning at an end
     const t = []; for (let m = LOW; m <= sweepTop(); m++) if (ch.pcs.includes(m % 12)) t.push(m);
     const up = t.find((m) => m > prev), dn = t.slice().reverse().find((m) => m < prev);
@@ -165,13 +165,14 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec m'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec n'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or off */ } };
   const progress = load('tracker-progress', {}); // { 'called:p25-maj-10': { s: 16, 80: 12 } } = best score per stage, for an exercise on a chord or progression
   const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80', target: '60', drumVol: 40, pianoVol: 50 }, load('tracker-prefs', {})); // (the volumes: 0 to 100)
+  if (!prefs.top) prefs.top = String(prefs.sweepTop || 64); // (the top note was once a number set on the page)
   // Music has a drum loop for some tempos only (LOOPS); the metronome has more. With Music on, a tempo it has no loop for gives way to the nearest one that it has (the lower of two as near).
   const musicTempo = () => { if (prefs.backing === 'drums' && !LOOPS[prefs.tempo]) { prefs.tempo = String(Object.keys(LOOPS).map(Number).sort((a, b) => Math.abs(a - prefs.tempo) - Math.abs(b - prefs.tempo) || a - b)[0]); save('tracker-prefs', prefs); } };
   // The exercise is set by the page: Walking on a tune, and on a chord or progression whatever the exercise that led there asks for.
@@ -1320,21 +1321,14 @@
     const p = $('why-here'), w = cur && cur.work, ws = !w && cur && cur.tune ? openWork(cur.key) : [];
     p.hidden = !w && !ws.length && !(cur && cur.tune);
     p.textContent = '';
-    if (cur && cur.exId === 'sweep') {
-      const sel = el('select', 'lv-goal'), row = el('span', 'lv-goal-row');
-      if (cur.focus) { // Top to bottom first: what this run is, and its tempo
-        const F = fOf(cur.focus.key), tsel = el('select', 'lv-goal'), trow = el('span', 'lv-goal-row'), done = !!testToday(cur.focus.key);
-        p.hidden = false;
-        if (cur.focus.kind === 'test') p.append(el('b', '', done ? 'Practice. ' : 'Today\u2019s test. '), done ? 'The test is done for today: this is practice, and nothing is kept. ' : 'Cold, and only this first full run counts: 95% of the notes passes. ', 'Start on ' + noteName(cur.start.midi) + ', going ' + (cur.start.dir > 0 ? 'up' : 'down') + '.');
+    if (cur && cur.exId === 'sweep') { // (the top note is in Settings; what to play, and why: in the info)
+      p.hidden = false;
+      if (cur.focus) { // Top to bottom first: what this run is
+        const done = !!testToday(cur.focus.key), F = fOf(cur.focus.key);
+        if (cur.focus.kind === 'test') p.append(el('b', '', done ? 'Practice. ' : 'Today\u2019s test, ' + stName(F.stage) + '. '), done ? 'The test is done for today: this is practice, at any tempo, and nothing is kept. ' : 'Cold, and only this first full run counts: 95% of the notes passes. ', 'Start on ' + noteName(cur.start.midi) + ', going ' + (cur.start.dir > 0 ? 'up' : 'down') + '.');
         else p.append(el('b', '', 'Drill: ' + cur.focus.sp.name + '. '), 'From ' + tname(tuneOf(cur.focus.key).t, tuneOf(cur.focus.key).k) + ', ' + cur.focus.d.where + '. ' + CLEAN + ' clean runs in a row (95%) do it for today. Start on ' + noteName(cur.start.midi) + ', going ' + (cur.start.dir > 0 ? 'up' : 'down') + '.');
-        FSTAGES.forEach((x) => { const op = el('option', '', x === 's' ? 'Stepped' : x); op.value = x; if (x === F.stage) op.selected = true; tsel.append(op); });
-        tsel.setAttribute('aria-label', 'Test tempo for this tune'); tsel.onchange = () => { F.stage = tsel.value; F.since = Date.now(); save('tracker-focus', fstate); stop(); setStage(F.stage); renderPrefs(); whyHere(); };
-        trow.append(el('span', '', 'Test tempo for this tune (it moves by itself: up after ' + F_RUN + ' passes in a row, down after 2 misses)'), tsel); p.append(trow);
-      }
-      [55, 60, 62, 64].forEach((m) => { const op = el('option', '', noteName(m)); op.value = m; if (m === sweepTop()) op.selected = true; sel.append(op); });
-      sel.setAttribute('aria-label', 'Top note'); sel.onchange = () => { prefs.sweepTop = +sel.value; save('tracker-prefs', prefs); stop(); if (cur.start && cur.start.midi > sweepTop()) cur.start = pickStart(chordOn(0), cur.focus && cur.focus.kind === 'test' && !testToday(cur.focus.key) ? cur.focus.key + '|' + today() : Math.random()); buildBars(); whyHere(); };
-      p.hidden = false; if (!cur.focus) p.append(el('b', '', 'Top to bottom'));
-      row.append(el('span', '', 'Top note'), sel); p.append(row); return; // (what to play, and why: in the info)
+      } else p.append(el('b', '', 'Top to bottom'));
+      return;
     }
     const cc = cur && opt().cell && CELLS.find((x) => x.id === opt().cell);
     if (cc) { p.hidden = false; p.append(el('b', '', cc.name + ' (' + cc.who + ')')); return; } // (where it is from and the source: in the info)
@@ -2995,7 +2989,7 @@
       prefs[pref] = b.dataset.v; save('tracker-prefs', prefs);
       musicTempo();
       renderPrefs();
-      if (pref === 'target') renderHome();
+      if (pref === 'target' || pref === 'top') renderHome();
     };
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && run) stop(); });
