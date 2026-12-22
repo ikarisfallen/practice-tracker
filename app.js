@@ -165,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec x'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec y'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -2663,6 +2663,11 @@
     if (FSTAGES.indexOf(r.stage) < FSTAGES.indexOf(st.stage)) more = ' It counts ' + stName(st.stage) + ' or faster, like the test.';
     else if (!pass) { d.row = 0; d.rowDay = today(); more = ' More than one miss: the count of clean runs starts again.'; }
     else { d.row = (d.rowDay === today() ? d.row || 0 : 0) + 1; d.rowDay = today(); if (d.row < CLEAN) more = ' ' + d.row + ' of ' + CLEAN + ' clean in a row.'; else { const first = !d.days.includes(today()); if (first) { d.days.push(today()); lg(); } more = first ? ' ' + CLEAN + ' clean in a row: done for today.' : ' Clean again.'; } }
+    // Losing again and again at one tempo: suggest the next one down (from 60, Stepped). Three misses in a row there.
+    const L = d.lose && d.lose.day === today() && d.lose.st === r.stage ? d.lose : { day: today(), st: r.stage, n: 0 };
+    L.n = pass ? 0 : L.n + 1; d.lose = L;
+    const i = FSTAGES.indexOf(r.stage), slow = !pass && L.n >= 3 && i > 0 ? FSTAGES[i - 1] : null;
+    if (slow) more += ' ' + L.n + ' runs in a row missed ' + stName(r.stage) + ': try it ' + (slow === 's' ? 'in Stepped' : 'at ' + slow) + ' until it is clean, then come back up' + (FSTAGES.indexOf(slow) < FSTAGES.indexOf(st.stage) ? ' (only runs ' + stName(st.stage) + ' or faster count for today)' : '') + '.';
     save('tracker-focus', fstate);
     return [head + (pass ? ' ✓' : '') + '.' + more + ' Runs clean today: ' + t[0] + ' of ' + t[1] + '.' + tn + fresh(), pass ? '' : 'bad'];
   }
