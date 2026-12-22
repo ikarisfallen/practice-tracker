@@ -165,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec t'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec u'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1890,6 +1890,14 @@
       else if (ex.enc ? midi !== prev.aim : apKind(prev.midi, midi, chordAt(b - 1), ch) === null || (only && apKind(prev.midi, midi, chordAt(b - 1), ch) !== only)) state = 'no'; // (a half step or a scale step: the note right next to it; the fifth: that note in any octave)
       else { join = { row: k, col: ex.called || only ? 0 : ex.enc ? prev.order : midi > prev.midi ? 0 : 1 }; state = full(join) ? 'over' : 'ok'; }
       if (ex.called && bar.missed && state === 'ok') { state = 'over'; join = null; } // stepped: found, but not on the first try
+      // A drill: the called notes spread over the range, F1 to the top note. Above the top note is wrong, and a note
+      // called again has to come in another octave until it has been played in two.
+      if (opt().rest) bar.high = bar.same = 0;
+      if (opt().rest && state !== 'no' && midi > sweepTop()) { state = 'no'; join = null; bar.high = true; }
+      else if (opt().rest && state !== 'no') {
+        const before = run.bars.slice(0, b).map((o, j) => [o.notes[0], j]).filter(([n]) => n && n.state !== 'no' && n.pc === pc);
+        if (before.length && before.every(([n]) => n.midi === midi)) { state = 'over'; join = null; bar.same = before[before.length - 1][1] + 1; } // (taken, but it does not count: the approach note before it already chose the octave)
+      }
     } else if ((slot < 3 && ex.climb) || arp) {
       const prev = bar.notes[slot - 1]; // (in real time it can be missing or wrong: then only the note's name is checked)
       state = k === (startOf(b) + slot) % 4 && (!prev || prev.k !== (k + 3) % 4 || (midi > prev.midi && midi - prev.midi < 12)) ? 'ok' : 'no';
@@ -2137,7 +2145,9 @@
       const tgt = (x) => { const c = chordAt(x), d = c.degs[startOf(x)]; return callM[x] !== undefined ? 'called ' + callName(x) : cur.prog ? d + ' of ' + c.name : d; }; // the note bar x starts on
       why = opt().free ? (bad(bar.notes[0]) ? 'beat 1 has to be a chord tone' : bad(bar.notes[2]) ? 'beat 3 has to be a chord tone' : bad(bar.notes[3]) ? 'beat 4 has to lead into the note you land on: a half step or a scale step from it, or the fifth above it' : '')
         : run.ex.two ? (b & 1 ? (bad(bar.notes[3]) ? 'beat 4 has to lead into the next ' + tgt(b + 1) + ': a half step or a scale step from it, or the fifth above it' : '') : bar.notes.some(bad) ? 'has to be ' + [0, 1, 2, 3].map((n) => cur.degs[(startOf(b) + n) % 4]).join(' ') + ' going up' : '')
+        : opt().rest && bar.high ? 'beat 1 has to be in your range, F1 to ' + noteName(sweepTop()) + ' (the top note, in Settings)'
         : bad(bar.notes[0]) ? 'has to start on the ' + tgt(b)
+        : opt().rest && bar.same ? 'the same ' + noteName(bar.notes[0].midi) + ' as in bar ' + bar.same + ': play this note in another octave'
         : opt().rest && (bar.notes[1] || bar.notes[2]) ? 'beats 2 and 3 are rests: play nothing there'
         : run.ex.climb && (bad(bar.notes[1]) || bad(bar.notes[2])) ? 'beats 2 and 3 have to climb to the next chord tones'
         : run.ex.enc && (bad(bar.notes[2]) || bad(bar.notes[3])) ? 'beats 3 and 4 have to enclose the next ' + tgt(b + 1) + ': one just above it, one a half step below'
@@ -3002,6 +3012,7 @@
       box.append(el('p', '', e.play));
       if (oneKind(e)) box.append(el('p', '', 'Here beat 4 has to be ' + (opt().ap === 'd' ? 'the fifth above the note that starts the next bar (marked V). The fifth is kept in the scale: where a perfect fifth would be a note outside it, the flat fifth is the one to play (into the D of B♭7 from Fm7 it is A♭, not A)' : 'a ' + AP[opt().ap] + ' above or below the note that starts the next bar (marked ' + AP_MARK[opt().ap] + ')') + ': the other approaches are not taken. The grid has one square for each of the four notes, and every landing adds a mark: four on each.'));
       if (opt().free) box.append(el('p', '', 'Here it is played as Walking: beat 1 is any chord tone, beat 2 anything, beat 3 any chord tone, and beat 4 leads into whatever note you play next. Only beat 3 scores, as before: put each of the four chord tones on beat 3 four times.'));
+      if (opt().rest) box.append(el('p', '', 'Spread the called notes over your whole range, F1 to your top note (in Settings). When a note is called again, play it in another octave: the same pitch again does not count, until that note has been played in two octaves. Above the top note is wrong.'));
       if (opt().rest) box.append(el('p', '', 'Here, in a drill, beats 2 and 3 are rests: play the called note on beat 1, wait two beats, then the approach note on beat 4 into the next called note. The rests are time to find it. A note played on a rest costs one.'));
       if (opt().noRoot) box.append(el('p', '', 'Here beat 1 may not be the root: start every bar on the 3, the 5 or the 7.'));
       if (opt().oct) box.append(el('p', '', 'Here the app calls the exact pitch, not only the chord tone: G3 means that G and no other. The calls move between the low, the middle and the high part of the range you play in, so the line has to travel to get there. A half step or a scale step has to lead to that very pitch; the fifth can be in any octave.'));
