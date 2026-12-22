@@ -162,7 +162,7 @@ pitches most often out) is shown, not judged. Each miss is a spot (`spotOfMiss`)
 change into it (taken as the whole ii–V–I when it is part of one), any other beat is the chord. A spot missed in 2 of
 the last 5 tests (misses before a closed drill of it do not count) becomes a drill (`fSpots`, up to 3 open per tune,
 `tracker-focus`: `fstate[key].drills`), played on its own page (`openFDrill`, key `fd-<tune key>-<spot id>`, about
-eight bars of just those chords, a new random start each run). `CLEAN` runs in a row at 95%, at the test tempo or
+eight bars of just those chords, a new random start each run). `CLEAN` runs in a row with one miss at most (`fOK`: 95%, but always one miss allowed, as a drill is 16 notes), at the test tempo or
 faster, do it for the day; it closes when the test is clean there on three tests since it opened. Drills are locked
 until that day's test. The home page has a map of misses by bar over the last five tests (`.fmap`). Levels, cells and
 the other exercises are on hold: their code and data stay (set `FOCUS` false to bring them back). All of Me has no 6
