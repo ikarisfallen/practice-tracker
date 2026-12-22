@@ -115,7 +115,9 @@ Level 2 also checks movement (21 Dec 2026), so that roots alone do not pass: `nw
 note differs from the beat before; another octave counts as new) and `g37` (3rds and 7ths, 30% of all beats with a
 note), and `shp` (mixed shapes: each one-chord bar of four right chord tones has a shape, its degrees in order, e.g.
 '0123' for 1-3-5-7 up; 4 shapes or more (`CHECKS.shp.shapes`) and none in over a third of the bars). All three are
-facets with no `RULES` entry, so they are judged in the level only and give no exercises.
+facets with no `RULES` entry, so they are judged in the level only and give no exercises. The report says where each check lost points
+(`lostWhere`: the chords with most misses or repeats, the fewest 3rds and 7ths, the shapes used, named from `SHAPES` by
+`shapeName`), and at level 2 a beat that repeats the note before gets an amber `=` (`.again`, set in `placeWalk`).
 
 ## app.js, top to bottom
 
@@ -126,7 +128,8 @@ scale per type, used by `inScale`), `KINDS`/`PBARS` (progressions 25, 51, 251 as
 `TUNES`, `PATH`, `EV = 4`, `RULES`, `MIX_D`, `OPEN_MAX = 3`, `STUCK_DAYS = 4`, `CS = 18`, `ROUNDS = 4`,
 `NEAR = 0.75`, `IN_TUNE = 20`, `JOINCAP = 2`, `B3CAP = 4`, `CELL = 4`.
 
-**Tunes.** `TUNES` has three: Blues (`bl`), Autumn Leaves (`al`, minor: `k` is the relative major, so G minor is
+**Tunes.** `TUNES` has three: Blues (`bl`, the plain Tenor Madness changes since 21 Dec 2026: I7 IV7 I7 I7 | IV7 IV7 I7
+I7 | ii7 V7 I7 V7, the player's choice for a first tune), Autumn Leaves (`al`, minor: `k` is the relative major, so G minor is
 `k = 10`), Giant Steps (`gs`). A chord is `[semitones above k, index into TYPES, spell as sharp]`; `bars` is one word
 per bar of one or two chord letters, the second chord starting on beat 3. 4/4 only. `PATH` is the order they open
 in; `openTunes()` keeps two unsettled tunes open, and `settled(key)` = three sessions or more and no open exercise.
