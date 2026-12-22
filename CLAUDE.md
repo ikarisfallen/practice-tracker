@@ -142,7 +142,9 @@ written in the slots: finding the note is the exercise (`sweepPath()`, the line 
 note and the notes after a missed beat at the start). Misses by chord are kept run by run in `tracker-sweep`
 (`sweepLog`, last 60), said after each run and summed over the last ten on the home page. A chord missed 15% or more
 (`SWEEP_BAD`, ten notes or more, last ten runs) becomes an exercise (`sweepWork`): `ct:<chord>` on an open level-2 tune
-with that chord (the run's own tune first), drilled with Top to bottom on the chord, closed by the tune as usual. It runs on each open tune's chorus (`openSweep`: its chords, but no session, level or report) and on the
+with that chord (the run's own tune first), drilled with Top to bottom on the chord, closed by the tune as usual. Each note played shows its
+chord-tone number above it (`.deg`, `ch.degs[k]`). In Stepped a wrong note is cleared and the beat waits (as in every
+exercise), so the next note is judged from the last right one. It runs on each open tune's chorus (`openSweep`: its chords, but no session, level or report) and on the
 ii–V–I in the cells' key. Pitches are sounding (E4 is written E5 in bass clef). It is level 2's: the drill for a `ct` weakness
 (`drillFor`), a warm-up button on the tune page at level 2 (`.lv-warm`, Back returns to the tune through `cur.ret`),
 and its home section comes first while a tune is at level 2. Pages opened from the home lists push a history entry,

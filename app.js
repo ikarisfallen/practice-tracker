@@ -49,7 +49,7 @@
     { id: 'cells', demo: 'C3:1 B2:7 B♭2:♭7 A2:6 | G2:5 A2:any F2:ct G♭2:→ | F2:1', label: 'Masters\u2019 cells', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
       play: 'A short pattern of a master\u2019s, played wherever it fits the chords: every note of it is written in its beat (in any octave). The bars around it are Walking: chord tones on beats 1 and 3, anything on beat 2, and beat 4 leading into the next note. A cell with several forms (Chambers\u2019s slide, Brown\u2019s walk-ups) takes any of them. Every bar with all four beats right is a mark: 14 of 16 to pass.' },
     { id: 'sweep', label: 'Top to bottom', tones: 4, first: null, noRepeat: 0, sweep: true, max: 16, pass: 14,
-      play: 'Through the whole range on the chord tones, one note a beat. Start on the lowest chord tone from F1 and climb: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. If you slip, the next note is judged from the one you played, so carry on from there. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
+      play: 'Through the whole range on the chord tones, one note a beat. Start on the lowest chord tone from F1 and climb: every note is the next chord tone above the one before, of the chord sounding on that beat (1 3 5 7, in any inversion). At your top note, turn and come down the same way to F1, then up again. The note is exact, octave and all. Nothing is written in: finding it is the exercise. Each note you play shows above it which chord tone it is (1, 3, 5, 7), so the number goes in with the sound. In Real-Time, if you slip, the next note is judged from the one you played, so carry on from there. In Stepped a wrong note does not move you on: find the right one. After each run the app says which chords you missed most, and the home page keeps that over your last ten runs. Every bar with all four right is a mark.' },
     { id: 'intone', label: 'In tune', tones: 4, first: null, noRepeat: 0, pitch: true, max: 32, pass: 26,
       play: 'One pitch, played in tune from wherever you are. Beats 2 and 4 of every bar are that pitch, in that octave: it is written in the bar. Beats 1 and 3 are anything else, so that you leave the note and have to find it again, from below and from above, from near and from far. Each time you play it, the number under it is how many cents sharp (+) or flat (−) it was. Within 20 cents it is green and scores; further out it is orange and does not. There are 32 of them, and 26 pass. Stepped is the place to start: there is no beat to keep, so you can listen to each one.' },
   ];
@@ -164,7 +164,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec g'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec h'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1782,6 +1782,7 @@
     const state = midi === want ? 'ok' : 'no', name = ch.scale[pc];
     bar.notes[slot] = { pc, midi, k, state, dir, want };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
+    if (k >= 0) slots[i].append(el('span', 'deg', ch.degs[k])); // which chord tone it is (1, 3, 5, 7), to learn the number with the sound
   }
   // Walking. Beats 1 and 3 are notes of the chord sounding there, beat 2 is free, and beat 4 waits ('wait') for the
   // note that follows it: see landWalk.
