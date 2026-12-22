@@ -165,7 +165,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec w'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '22 Dec x'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1564,7 +1564,7 @@
   // The running score at the bottom: points so far out of 16, and a bar that fills toward the pass mark.
   function score(points) {
     $('score').hidden = false;
-    const ex = run.ex, fo = cur && cur.focus, max = fo ? fN() : maxOf(ex), pm = fo ? Math.ceil(F_PASS * max) : passOf(ex);
+    const ex = run.ex, fo = cur && cur.focus, max = fo ? fN() : maxOf(ex), pm = fo ? max - Math.max(1, Math.floor(max * (1 - F_PASS) + 1e-9)) : passOf(ex);
     if (fo) points = fRight(run).ok; // Top to bottom first: notes right so far
     const st = $('score-text'); // the score over the total, with a line between: narrower than '88 / 100'
     st.textContent = ''; st.append(el('b', '', String(points)), el('span', '', String(max)));
