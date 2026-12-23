@@ -165,7 +165,7 @@ tempo; two misses in a row suggest the one below. Freshness: passed within `FRES
 amber, older grey. The daily test, drills, levels and cells are on hold; their code and data stay.
 
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
-three tunes (`FOCUS_TUNES`: B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first), each with
+the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo), each with
 a daily test (`openTest`, key `ft-<tune key>`): Top to bottom through the chorus from a start note picked for the day
 (`pickStart`, seeded by tune and date, written in beat 1 with its direction; `cur.start`, used by `sweepPath`). Only
 the first full run of the day at the tune's test tempo is kept (`tracker-tests`: `ftests`); later runs are practice

@@ -167,7 +167,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '23 Dec'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '23 Dec b'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -234,6 +234,7 @@
     { id: 'bl', name: 'Blues', title: (k) => ROOTS[k] + ' blues', chords: { a: [0, 1], b: [5, 1], g: [2, 2], h: [7, 1] }, bars: 'a b a a b b a a g h a h' }, // the plain blues of Tenor Madness (the player's choice as a first tune): I7 IV7 I7 I7 | IV7 IV7 I7 I7 | ii7 V7 I7 V7
     { id: 'al', name: 'Autumn Leaves', minor: true, chords: { a: [2, 2], b: [7, 1], c: [0, 0], d: [5, 0], e: [11, 3], f: [4, 1], g: [9, 2], h: [2, 1], i: [7, 2], j: [0, 1] }, bars: 'a b c d e f g g a b c d e f g g e f g g a b c d e f gh ij e f g g' }, // (bars 27 and 28: Gm7 C7, Fm7 B♭7)
     { id: 'am', name: 'All of Me', chords: { a: [0, 0], b: [4, 1], c: [9, 1], d: [2, 2], e: [9, 2], f: [2, 1], g: [7, 1], h: [5, 0], i: [5, 2], k: [4, 2] }, bars: 'a a b b c c d d b b e e f f d g a a b b c c d d h i k c d g a dg' }, // the common changes (lead sheets differ in bars 25-26 and 31); C6 and F6 are played as △7 and Fm6 as Fm7, as the app has no 6 chords
+    { id: 'gh', name: 'Groovin\u2019 High', chords: { a: [0, 0], b: [6, 3], c: [11, 1], d: [4, 3], e: [9, 1], f: [2, 1], g: [2, 2], h: [7, 1], i: [4, 2], j: [3, 2, 1], k: [5, 2], l: [10, 1] }, bars: 'a a b c a a d e f f g h i j g h a a b c a a d e f f g h g kl a gh' }, // Gillespie, on the changes of Whispering: as the Weimar Jazz Database annotates his solo on the 29 Dec 1945 recording (with Parker, Ray Brown), two 16-bar halves that differ only in bars 13-16 (F♯m7 in bar 14, spelled with sharps as the database writes it); E\u266d6 in bar 31 is played as \u25b37. Lead sheets differ (and leave out the original's intro and key-change bars).
     { id: 'gs', name: 'Giant Steps', chords: { a: [0, 0], b: [3, 1], c: [8, 0], d: [11, 1], e: [4, 0], f: [10, 2], g: [7, 1, 1], h: [6, 2], i: [2, 2, 1] }, bars: 'ab cd e fb cd eg a hd e fb c ig a hd e ig' },
   ];
   // The order tunes open in: [tune, key]. The first two are there from the start. Another opens each time one of the
@@ -316,7 +317,7 @@
     return null;
   }
   let homeTune = null; // the tune whose exercises the home page shows, or null for the list of tunes
-  const FOCUS_TUNES = [['bl', 10], ['al', 10], ['am', 0]]; // fewest tonal centres first: B♭ blues, Autumn Leaves in G minor, All of Me in C
+  const FOCUS_TUNES = [['bl', 10], ['al', 10], ['am', 0], ['gh', 3]]; // fewest tonal centres first: B♭ blues, Autumn Leaves in G minor, All of Me in C
   const FSTAGES = ['s', '60', '80', '100', '120', '140', '160'];
   const F_PASS = 0.95, F_RUN = 3, F_SPOTS = 3, F_LOOK = 5, F_TWICE = 2;
   const ftests = load('tracker-tests', []); // [{ d, t, key, stage, n, ok, miss: [beat], tn, out, start }]
