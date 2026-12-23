@@ -167,7 +167,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '23 Dec c'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '23 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -3152,12 +3152,12 @@
   $('input').onclick = connect;
   $('back').onclick = () => history.back();
   // The Stepped keyboard: the seven letters, and four keys that act on the next letter only: ♭ and ♯, and ↓ and ↑.
-  // A letter is played in the octave that is right, with no octave to choose. Where the exercise wants one pitch and
+  // The keyboard has a key a semitone, twelve in two rows of six (a black key carries both its names). A key is
+  // played in the octave that is right, with no octave to choose. Where the exercise wants one pitch and
   // no other (Top to bottom's next chord tone, a called pitch) and the letter is that note, it is that pitch; an
   // approach to a called pitch is the one next to it; anything else is the octave nearest the note before it (the
   // first note: near G2), so a half step, a scale step and a climb all come out as written.
-  let kbdLast = null, kbdAcc = 0;
-  const kbdShow = () => document.querySelectorAll('#kbd .mod').forEach((b) => b.classList.toggle('held', +b.dataset.acc === kbdAcc));
+  let kbdLast = null;
   // The one pitch the beat now waiting wants, or null when any octave will do.
   function kbdWant() {
     const i = run.pos, b = i >> 2;
@@ -3170,16 +3170,15 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.4);
   }
-  document.querySelectorAll('#kbd .mod').forEach((b) => { b.onclick = () => { kbdAcc = kbdAcc === +b.dataset.acc ? 0 : +b.dataset.acc; kbdShow(); }; });
   document.querySelectorAll('#kbd .key').forEach((b) => {
     b.onclick = () => {
       if (!run || run.rt) { toast('Tap Start, then the notes.'); return; }
-      const pc = (NATURAL[LETTERS.indexOf(b.dataset.n)] + kbdAcc + 12) % 12, all = [];
+      const pc = +b.dataset.pc, all = [];
       for (let m = LOW; m <= HIGH; m++) if (m % 12 === pc) all.push(m);
       let want = null, land; try { want = kbdWant(); land = (run.pos & 3) === 3 ? callM[(run.pos >> 2) + 1] : undefined; } catch (e) { /* no pitch to go by: the nearest octave */ }
       const ref = land !== undefined ? land : kbdLast === null ? 43 : kbdLast; // (an approach to a called pitch sits next to that pitch)
       const midi = want !== null && want % 12 === pc ? want : all.reduce((best, m) => (Math.abs(m - ref) < Math.abs(best - ref) || (Math.abs(m - ref) === Math.abs(best - ref) && m > best) ? m : best), all[0]);
-      kbdLast = midi; kbdAcc = 0; kbdShow();
+      kbdLast = midi;
       beep(midi);
       heard({ t: getCtx().currentTime, midi, kb: 1 });
     };
