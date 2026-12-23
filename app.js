@@ -167,7 +167,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '22 Dec z'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '23 Dec'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -298,6 +298,7 @@
       src: 'Khan 2017 (dissertation on Crosby), pp. 56-57: up the ii 1-3-5-7, then 3-5-9-1 on the V, the V\u2019s root kept for beat 4. Here every odd bar is the first shape and every even bar the second, each on its own chord.' },
   ];
   const exDef = (id) => EXL.find((e) => e.id === id), exIx = (id) => EXL.findIndex((e) => e.id === id);
+  const notesData = load('tracker-notes', {}); // every note played with the instrument, by week and chord: { week (its Monday, ms): { chord key: { midi: [played, measured, within 20 cents, cents added up, cents off added up] } } } (see keepNotes)
   const exData = load('tracker-ex', {}); // { tune key: { exercise id: { stage: { best, passed (day), runs, fails } } } }
   const stRec = (key, id, st) => { const t = exData[key] = exData[key] || {}, e = t[id] = t[id] || {}; return (e[st] = e[st] || {}); };
   const stGet = (key, id, st) => ((exData[key] || {})[id] || {})[st] || {};
@@ -1226,8 +1227,8 @@
     wrap.insertAdjacentHTML('beforeend', g + '</svg>');
     return wrap;
   }
-  function notesMap(stage, what) {
-    const P = pitchTotals(stage), wrap = el('div', 'nwrap');
+  function notesMap(P, from) {
+    const wrap = el('div', 'nwrap');
     const most = Math.max(1, ...Object.values(P).map((a) => a[0])), grid = el('div', 'nmap'), lean = (a) => Math.round(a[3] / a[1]);
     const say = (m) => { const a = P[m]; return noteName(m) + ': ' + (!a || !a[0] ? 'not played' : 'played ' + a[0] + (a[0] === 1 ? ' time' : ' times') + (a[1] < 3 ? ', too few measured to say how well in tune' : ', within 20 cents ' + a[2] + ' of ' + a[1] + ' times (' + pct(a[2] / a[1]) + ')' + (Math.abs(lean(a)) >= 3 ? ', on average ' + Math.abs(lean(a)) + ' cents ' + (lean(a) > 0 ? 'sharp' : 'flat') : ', centred'))) + '.'; };
     grid.append(el('span'));
@@ -1250,7 +1251,7 @@
       }
     }
     wrap.append(el('h3', 'day-head', 'Every note'), grid);
-    wrap.append(el('p', 'pick-note', 'A square is a note, from your tune sessions ' + what + ' over the last four weeks you played. A row is an octave, low at the top. Its number and colour are how often it was within 20 cents. ♯ or ♭ means it leans that way by 8 cents or more. The bar under the number is how often you play it, against the note you play most. A dot is a note you have not played, and … is too few to say. Tap a square for its counts.'));
+    wrap.append(el('p', 'pick-note', 'A square is a note, ' + from + '. A row is an octave, low at the top. Its number and colour are how often it was within 20 cents. ♯ or ♭ means it leans that way by 8 cents or more. The bar under the number is how often you play it, against the note you play most. A dot is a note you have not played, and … is too few to say. Tap a square for its counts.'));
     const off = Object.keys(P).map(Number).filter((m) => P[m][1] >= 8 && P[m][2] / P[m][1] < 0.7).sort((x, y) => P[x][2] / P[x][1] - P[y][2] / P[y][1]).slice(0, 6);
     wrap.append(el('h3', 'day-head', 'Most often out of tune'));
     if (!off.length) wrap.append(el('p', 'pick-note', Object.values(P).some((a) => a[1] >= 8) ? 'None: every note you have played eight times or more was within 20 cents at least 70% of the time.' : 'Nothing to go by yet: a note is listed once its tuning has been measured eight times.'));
@@ -1334,10 +1335,92 @@
     const won = F.drills.filter((d) => d.won);
     if (won.length) { box.append(el('h3', '', 'Drills closed')); won.forEach((d) => { const sp = spotById(key, d.id); box.append(el('p', 'tune-won', '✓ ' + (sp ? sp.name : d.id))); }); }
   }
+  // ---------------- What was played: range by chord, tuning by note (from notesData, see keepNotes) ----------------
+  // The weeks shown: the last four played (prefs.nspan 'w4', to begin with) or all of them.
+  const INTV = ['1', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♯5', '6', '♭7', '7']; // a note that is not a chord tone, counted from the root
+  const chordByKey = (key) => { const i = key.indexOf('-'), type = TYPES.find((t) => t.id === key.slice(i + 1)); return type ? chordOf(+key.slice(0, i), type) : null; };
+  function notesTotals() {
+    const weeks = Object.keys(notesData).map(Number).sort((x, y) => x - y), all = prefs.nspan === 'all', use = all ? weeks : weeks.slice(-4), C = {}, P = {};
+    use.forEach((w) => Object.keys(notesData[w]).forEach((key) => Object.keys(notesData[w][key]).forEach((m) => {
+      const a = notesData[w][key][m], c = C[key] = C[key] || {}, x = c[m] = c[m] || [0, 0, 0, 0, 0], p = P[m] = P[m] || [0, 0, 0, 0];
+      a.forEach((v, i) => { x[i] += v; });
+      p[0] += a[0]; p[1] += a[1]; p[2] += a[2]; p[3] += a[3];
+    })));
+    return { C, P, weeks: weeks.length, span: all || weeks.length <= 4 ? (weeks.length > 1 ? 'in all ' + weeks.length + ' weeks you played' : 'so far') : 'over the last four weeks you played' };
+  }
+  const sumN = (c) => Object.values(c).reduce((x, a) => x.map((v, i) => v + a[i]), [0, 0, 0, 0, 0]);
+  const spanSeg = () => { const seg = el('div', 'pseg'); [['w4', 'Last 4 weeks'], ['all', 'All time']].forEach(([id, label]) => { const b = el('button', (prefs.nspan || 'w4') === id ? 'on' : '', label); b.onclick = () => { prefs.nspan = id; save('tracker-prefs', prefs); renderProgress(); }; seg.append(b); }); return seg; };
+  // A strip from F1 to E4, a square a semitone: brighter the more it was played, a dot for a chord tone not played,
+  // a line at each C. With no chord: the scale above the strips, naming the Cs.
+  function rangeStrip(ch, c) {
+    const N = HIGH - LOW + 1, CW = 8, H = ch ? 16 : 12, W = N * CW, most = ch ? Math.max(1, ...Object.values(c).map((a) => a[0])) : 1, f = (v) => Math.round(v * 100) / 100;
+    let g = '<svg class="rstrip" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">';
+    for (let m = LOW; m <= HIGH; m++) {
+      const x = (m - LOW) * CW, a = ch && c[m];
+      if (!ch) { if (m === LOW || m % 12 === 0) g += '<text x="' + x + '" y="10" font-size="10" fill="#8b98a8">' + noteName(m) + '</text>'; continue; }
+      if (m % 12 === 0) g += '<rect x="' + f(x - 0.5) + '" y="0" width="1" height="' + H + '" fill="#2f3b4d"/>';
+      if (a) g += '<rect x="' + f(x + 0.75) + '" y="1" width="' + (CW - 1.5) + '" height="' + (H - 2) + '" rx="2" fill="' + (ch.pcs.includes(m % 12) ? '#4d8dff' : '#b9a3ff') + '" fill-opacity="' + f(0.3 + 0.7 * a[0] / most) + '"/>';
+      else if (ch.pcs.includes(m % 12)) g += '<circle cx="' + (x + CW / 2) + '" cy="' + H / 2 + '" r="1.3" fill="#3d4b60"/>';
+    }
+    return g + '</svg>';
+  }
+  const tuneB = (a) => { const b = el('b', '', a[1] >= 3 ? pct(a[2] / a[1]) : a[1] ? '…' : '–'); if (a[1] >= 3) b.style.color = 'hsl(' + hueOf(a[2] / a[1]) + ' 60% 62%)'; return b; };
+  function notesPage(box) {
+    const T = notesTotals(), keys = Object.keys(T.C).filter(chordByKey);
+    if (!keys.length) { box.append(el('p', 'pick-note', 'Nothing yet. Play any exercise with your instrument, and the notes you play on each chord, and how well in tune each one was, will show here. It counts from this version on: earlier runs were not kept note by note. Notes tapped on the keyboard are not counted.')); return; }
+    if (T.weeks > 4) box.append(spanSeg());
+    const tot = sumN(Object.values(T.C).map(sumN)), sum = el('div', 'pline');
+    sum.append(el('span', '', tot[0] + ' notes on ' + keys.length + (keys.length > 1 ? ' chords ' : ' chord ') + T.span + '. Within 20 cents:'), tuneB(tot));
+    box.append(sum, el('h3', 'day-head', 'Range on each chord'));
+    const head = el('div', 'rrow rhead'); head.append(el('b', '', '')); head.insertAdjacentHTML('beforeend', rangeStrip()); head.append(el('b', '', '')); box.append(head);
+    keys.map((key) => { const ch = chordByKey(key), c = T.C[key], ms = Object.keys(c).map(Number), tones = rowsOf(ch); return { key, ch, c, a: sumN(c), lo: Math.min(...ms), hi: Math.max(...ms), tones, got: tones.filter((m) => c[m]).length }; })
+      .sort((x, y) => y.a[0] - x.a[0])
+      .forEach((x) => {
+        const b = el('button', 'rrow'), top = el('span', 'rtop');
+        top.append(el('b', '', x.ch.name)); top.insertAdjacentHTML('beforeend', rangeStrip(x.ch, x.c)); top.append(tuneB(x.a));
+        b.append(top, el('span', 'rsub', noteAs(x.ch, x.lo) + (x.hi > x.lo ? ' to ' + noteAs(x.ch, x.hi) : '') + ' · ' + x.got + ' of its ' + x.tones.length + ' chord tones · ' + x.a[0] + (x.a[0] === 1 ? ' note' : ' notes')));
+        b.setAttribute('aria-label', x.ch.name + ': played from ' + noteName(x.lo) + ' to ' + noteName(x.hi) + ', ' + x.got + ' of its ' + x.tones.length + ' chord tones' + (x.a[1] >= 3 ? ', within 20 cents ' + pct(x.a[2] / x.a[1]) : ''));
+        b.onclick = () => pushView({ kind: 'nchord', key: x.key });
+        box.append(b);
+      });
+    box.append(el('p', 'pick-note', 'A line is a chord, the one you played most first. The strip runs from F1 to E4, a square a semitone: blue is a chord tone you played, violet another note you played on that chord, brighter is more often, and a dot is a chord tone you have not played. On the right: how often your notes on that chord were within 20 cents. Tap a chord for each of its notes.'));
+    box.append(notesMap(T.P, 'from everything you played with your instrument ' + T.span + ', on any chord'));
+  }
+  // One chord: every note played on it and every chord tone not played, low to high, each with how often and how well in tune.
+  function notesChord(box, key) {
+    const ch = chordByKey(key), c = notesTotals().C[key] || {}, ms = Object.keys(c).map(Number), tones = rowsOf(ch), a = sumN(c);
+    $('progress-title').textContent = ch.name;
+    if (Object.keys(notesData).length > 4) box.append(spanSeg());
+    if (!ms.length) { box.append(el('p', 'pick-note', 'Not played in these weeks.')); return; }
+    const lo = Math.min(...ms), hi = Math.max(...ms), got = tones.filter((m) => c[m]), not = tones.filter((m) => !c[m]), most = Math.max(...ms.map((m) => c[m][0]));
+    box.append(el('p', 'pick-note', 'Played from ' + noteAs(ch, lo) + ' to ' + noteAs(ch, hi) + ' (' + (hi - lo) + ' semitones of the ' + (HIGH - LOW) + ' from F1 to E4). ' + got.length + ' of its ' + tones.length + ' chord tones played' + (a[1] >= 3 ? ', and ' + pct(a[2] / a[1]) + ' of your notes on it within 20 cents, on average ' + Math.round(a[4] / a[1]) + ' cents off' : '') + '.'));
+    const tab = el('div', 'ntab');
+    ['Note', 'Played', 'In tune', 'Leans'].forEach((h) => tab.append(el('span', 'ph', h)));
+    [...new Set(tones.concat(ms))].sort((x, y) => x - y).forEach((m) => {
+      const x = c[m], k = ch.pcs.indexOf(m % 12), nm = el('span', 'pk' + (x ? '' : ' off'), noteAs(ch, m));
+      nm.append(el('i', k >= 0 ? 'ct' : '', k >= 0 ? ch.degs[k] : INTV[(m - ch.root + 120) % 12]));
+      tab.append(nm);
+      if (!x) { const e = el('span', 'nnone', 'not played'); tab.append(e); return; }
+      const bar = el('span', 'nbar'), u = el('u'); u.style.width = Math.max(4, Math.round(x[0] / most * 100)) + '%'; if (k < 0) u.classList.add('other'); bar.append(u, el('em', '', String(x[0]))); tab.append(bar, tuneB(x));
+      const lean = x[1] >= 3 ? Math.round(x[3] / x[1]) : null;
+      tab.append(el('span', 'nlean' + (lean !== null && Math.abs(lean) >= 8 ? ' out' : ''), lean === null ? '' : Math.abs(lean) < 3 ? 'centred' : Math.abs(lean) + '¢ ' + (lean > 0 ? 'sharp' : 'flat')));
+    });
+    box.append(tab, el('p', 'pick-note', 'A row is a note, low at the top, with the chord tone it is (1 3 5 7) or, in violet, what other note of the chord’s key it is. Played: how often, against the note you played most on this chord. In tune: how often it was within 20 cents (… too few to say, – not measured). Leans: its average, when that is 3 cents or more off.'));
+    const worst = ms.filter((m) => c[m][1] >= 5 && c[m][2] / c[m][1] < 0.7).sort((x, y) => c[x][2] / c[x][1] - c[y][2] / c[y][1]).slice(0, 4);
+    if (worst.length) box.append(el('p', 'rep-line', 'Most often out on this chord: ' + worst.map((m) => { const l = Math.round(c[m][3] / c[m][1]); return noteAs(ch, m) + ' (' + pct(c[m][2] / c[m][1]) + (Math.abs(l) >= 3 ? ', ' + (l > 0 ? 'sharp' : 'flat') : '') + ')'; }).join(', ') + '.'));
+    if (not.length) box.append(el('p', 'rep-line', 'Chord tones not played yet: ' + not.map((m) => noteAs(ch, m)).join(', ') + '.'));
+  }
   function renderProgress() {
     const box = $('progress-body'), v = pstack[pstack.length - 1], st = pstage(), W = st.at ? weeksAt(st.at) : {};
     box.textContent = '';
     if (v.kind === 'ftune') return fTuneStats(box, v.key);
+    if (v.kind === 'nchord') return notesChord(box, v.key);
+    if (v.kind === 'grid') { // first what was played, in any exercise; under it the tune sessions, when there are any
+      $('progress-title').textContent = 'Progress';
+      notesPage(box);
+      if (!st.at) return;
+      box.append(el('h3', 'day-head', 'Tune sessions'));
+    }
     if (!st.at) { $('progress-title').textContent = 'Progress'; box.append(el('p', 'pick-note', 'Nothing yet. Play a tune, and every chord in it will show here.')); return; }
     // The tempo: sessions at different tempos are not mixed, since the same chord is harder faster.
     const seg = el('div', 'pseg');
@@ -1368,7 +1451,7 @@
         });
       });
       box.append(grid, el('p', 'pick-note', 'A square is a chord, from your tune sessions ' + what + '. Its number and colour are the weakest of three things over the last four weeks you played it: beats 1 and 3 on a chord tone, all four notes used, and those notes in tune. ▲ and ▼ are against the weeks before. … is too few notes to say, and a dot is a chord no tune has given you yet. Tap a square for the chord, or a name at the edge for the whole row or column.'));
-      box.append(notesMap(st.at, what)); // every note, with its tuning
+      box.append(notesMap(pitchTotals(st.at), 'from your tune sessions ' + what + ' over the last four weeks you played')); // every note, with its tuning
       return;
     }
     // A chord, or a family of them: the same page.
@@ -2409,6 +2492,7 @@
     // on a semitone was not measured that finely: nothing is kept.)
     const n = bar.notes[slot];
     if (n && !Number.isInteger(note.midi)) { n.cents = Math.round((note.midi - midi) * 100); n.exact = note.midi; }
+    if (n && note.kb) n.kb = 1; // tapped on the note keyboard, not played: left out of the Progress page (see keepNotes)
     if (n && run.ex.pitch && (slot & 1) && n.state !== 'no') tunePitch(i, n);
     if (n && (run.ex.walk || opt().free) && !(i & 3) && n.state !== 'no') landWalk(i >> 2); // a landing: the approach note before it can be judged now
     return midi;
@@ -2561,7 +2645,28 @@
     if (r.wake) r.wake.release().catch(() => {});
     markNow(-1);
     if (r.rt) save('tracker-latency', latency);
+    keepNotes(r);
     return r;
+  }
+  // The Progress page's notes: every note of a run that was taken as right, under the chord it was played on, with
+  // its tuning when that was measured. Any exercise, Real-Time or Stepped, passed or not, since the page is about
+  // what is played, not what is passed. Left out: wrong notes (a wrong one may be the listener's misreading), notes
+  // on a rest, and notes tapped on the keyboard. Kept by week, so the page can show the last four and all of them.
+  function keepNotes(r) {
+    if (!r || !cur || !r.bars) return;
+    let wk = null;
+    r.bars.forEach((bar, b) => {
+      if (bar.kept) return;
+      bar.kept = true;
+      bar.notes.forEach((n, s) => {
+        if (!n || n.state === 'no' || n.kb || n.rest || !(n.midi >= LOW && n.midi <= HIGH)) return;
+        wk = wk || (notesData[weekOf(Date.now())] = notesData[weekOf(Date.now())] || {});
+        const key = chordOn(b * 4 + s).key, c = wk[key] = wk[key] || {}, a = c[n.midi] = c[n.midi] || [0, 0, 0, 0, 0];
+        a[0]++;
+        if (n.cents !== undefined) { a[1]++; if (Math.abs(n.cents) <= IN_TUNE) a[2]++; a[3] += n.cents; a[4] += Math.abs(n.cents); }
+      });
+    });
+    if (wk) save('tracker-notes', notesData);
   }
 
   // Walking: one time round is done. It is scored and recorded like any finished run, then the bars are cleared and
@@ -2571,6 +2676,7 @@
     const r = run, m = record(r);
     if (m[2]) { endRun(); say('Stopped. ' + m[0], 'bad'); renderPrefs(); return; }
     if (r.round >= ROUNDS) { r.done = true; endRun(); const low = inputNote(r); say('All ' + ROUNDS + ' rounds done. Last round: ' + m[0] + low, low ? 'bad' : m[1]); renderPrefs(); sessionEnd(r, true); return; }
+    keepNotes(r); // (before the bars are cleared for the next round)
     r.round++; r.good = 0; r.judged = 0; r.pos = 0; r.drops = []; r.crowd = []; r.carry = null;
     r.bars = Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null }));
     if (r.rt) r.start += BARS * 4 * r.spb;
@@ -3065,7 +3171,7 @@
       const from = side.length ? side : all, midi = from.reduce((best, m) => (Math.abs(m - ref) < Math.abs(best - ref) || (Math.abs(m - ref) === Math.abs(best - ref) && m > best) ? m : best), from[0]);
       kbdLast = midi; kbdAcc = 0; kbdDir = 0; kbdShow();
       beep(midi);
-      heard({ t: getCtx().currentTime, midi });
+      heard({ t: getCtx().currentTime, midi, kb: 1 });
     };
   });
   // Settings: the two Music volumes.
@@ -3111,7 +3217,7 @@
 
   // Backup. Everything the app keeps (sessions, exercises, settings, the learned delay) goes into one small text file,
   // shared through the phone's share sheet or saved as a download. Importing a file replaces what is on this device.
-  const KEPT = ['tracker-progress', 'tracker-prefs', 'tracker-latency', 'tracker-time', 'tracker-log', 'tracker-sessions', 'tracker-work', 'tracker-levels', 'tracker-sweep', 'tracker-tests', 'tracker-focus', 'tracker-ex'];
+  const KEPT = ['tracker-progress', 'tracker-prefs', 'tracker-latency', 'tracker-time', 'tracker-log', 'tracker-sessions', 'tracker-work', 'tracker-levels', 'tracker-sweep', 'tracker-tests', 'tracker-focus', 'tracker-ex', 'tracker-notes'];
   const backupSay = (text, bad) => { $('backup-msg').textContent = text; $('backup-msg').className = bad ? 'bad' : ''; };
   function backupFile() {
     const data = {};
@@ -3166,7 +3272,7 @@
   // Start fresh: sessions, exercises and the history go; settings and the learned latency stay.
   $('reset').onclick = () => {
     if (!window.confirm('Clear all your progress? Every session, exercise and practice day on this device will be erased. This cannot be undone.')) return;
-    ['tracker-progress', 'tracker-sessions', 'tracker-work', 'tracker-log', 'tracker-time', 'tracker-levels', 'tracker-sweep', 'tracker-tests', 'tracker-focus', 'tracker-ex'].forEach((k) => localStorage.removeItem(k));
+    ['tracker-progress', 'tracker-sessions', 'tracker-work', 'tracker-log', 'tracker-time', 'tracker-levels', 'tracker-sweep', 'tracker-tests', 'tracker-focus', 'tracker-ex', 'tracker-notes'].forEach((k) => localStorage.removeItem(k));
     location.reload();
   };
   // The (i) button: on the home page how the app works, and on a page what is played there.

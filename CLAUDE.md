@@ -182,6 +182,15 @@ until that day's test. The home page has a map of misses by bar over the last fi
 the other exercises are on hold: their code and data stay (set `FOCUS` false to bring them back). All of Me has no 6
 chords: C6 and F6 are △7, Fm6 is Fm7.
 
+What was played (23 Dec 2026, the player's ask: the Progress page was always blank, as it was made from tune
+sessions only and the exercise list makes none). `keepNotes(r)` runs in `endRun` and before each Walking round is
+cleared: every note of any run, Real-Time or Stepped, that was not wrong, on a rest or tapped on the keyboard (`n.kb`)
+goes into `tracker-notes` under the chord it was played on. The Progress page starts with it (`notesPage`): a strip
+from F1 to E4 for each chord (`rangeStrip`), then the notes map from the same totals (`notesMap(P, from)` now takes
+its totals), and a chord's page (`notesChord`, view `nchord`) has a row a note: times played, share within 20 cents,
+average lean. `prefs.nspan` is `w4` (last four weeks played) or `all`. The tune-session grid follows under "Tune
+sessions" when there are sessions.
+
 ## app.js, top to bottom
 
 **Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),
@@ -210,6 +219,8 @@ Keys: a tune is `pt-<id>-<k>` (`tkeyOf`), a progression `p<kind>-<maj|min>-<k>` 
 - `tracker-prefs` - `mode` (`rt`/`step`), `backing` (`click`/`drums`), `tempo`, `target` (minutes a day, 15-90),
   `drumVol`, `pianoVol`, `shut` (folded tunes), `view` (`marks`/`bars`), `pstage` (Progress tempo), `fbA` (cello
   A string on the fingerboard).
+- `tracker-notes` - every right note played with the instrument, by week and chord: `{ week (its Monday, ms): { chord key:
+  { midi: [played, measured, within 20 cents, cents added up, cents off added up] } } }` (`keepNotes`).
 - `tracker-latency` - seconds (see the listener). `tracker-backup` - time of the last export (not in backups).
 - Day keys come from `today()`: `YYYY-M-D`, not zero-padded.
 - Backup (`KEPT`, Settings) writes all of these except `tracker-backup` to one JSON `.txt`; import replaces them.

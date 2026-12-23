@@ -508,6 +508,21 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 .ncell i { position: absolute; top: 0; right: 2px; font-style: normal; font-size: 9px; color: #ffe08a; }
 .ncell u { position: absolute; left: 0; bottom: 0; height: 3px; background: #9fc0ff; }
 .cchart { display: block; width: 100%; height: auto; flex: none; }
+/* What was played: a chord's range as a strip from F1 to E4, and a chord's notes one a row. */
+.rrow { display: flex; flex-direction: column; gap: 3px; flex: none; min-height: 52px; padding: 7px 10px; text-align: left; }
+.rtop, .rhead { display: flex; align-items: center; gap: 8px; }
+.rrow b { flex: none; width: 58px; font-size: 16px; } .rrow b + svg + b { width: 44px; text-align: right; font-size: 15px; }
+.rstrip { flex: 1; min-width: 0; height: auto; }
+.rsub { font-size: 12px; font-weight: 400; color: var(--dim); }
+div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: -4px; }
+.ntab { display: grid; grid-template-columns: auto 1fr 44px 78px; align-items: center; gap: 5px 8px; flex: none; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.ntab .ph { font-size: 12px; color: var(--dim); }
+.ntab .pk { font-weight: 600; white-space: nowrap; } .ntab .pk.off { color: var(--dim); font-weight: 400; }
+.ntab .pk i { margin-left: 6px; font-style: normal; font-size: 11px; font-weight: 400; color: #b9a3ff; } .ntab .pk i.ct { color: #8fb0ff; }
+.ntab .nnone { grid-column: 2 / -1; font-size: 12px; color: #5a6676; }
+.nbar { display: flex; align-items: center; gap: 6px; min-width: 0; } .nbar u { flex: none; height: 9px; max-width: calc(100% - 34px); border-radius: 3px; background: #4d8dff; } .nbar u.other { background: #b9a3ff; }
+.nbar em { font-style: normal; font-size: 12px; color: var(--dim); }
+.ntab b { text-align: right; } .nlean { font-size: 12px; color: var(--dim); } .nlean.out { color: #ffe08a; }
 
 /* The masters' cells on the home page */
 .cells { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
