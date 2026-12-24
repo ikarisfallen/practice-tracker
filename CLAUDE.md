@@ -164,6 +164,18 @@ row). A tempo opens when the one below is passed and an exercise when the one be
 tempo; two misses in a row suggest the one below. Freshness: passed within `FRESH` (7) days green, `FADING` (30)
 amber, older grey. The daily test, drills, levels and cells are on hold; their code and data stay.
 
+Up the chord, down the scale (24 Dec 2026, the player's design; `EXL` id `cs`, exercise `updown`; not the older
+exercise called Climb, whose flag is `climb`), third in the list: three bars, round and round through the chorus.
+`clPart(i)` says what a beat is: `start` (bar 1 beat 1, any chord tone from `CL_LO` to `CL_HI`, F♯1 to F2, the player's
+choice), `up`, `top` (bar 2 beat 1), then down the chord's eight-note scale (`CL_DOWN`): `tone` on beats 1 and 3,
+`step` on 2, and a half step on 4: `pass` (bar 2) into bar 3 beat 1, which is the nearest chord tone below bar 2
+beat 3, and `lead` (bar 3) into the next start. The lead is taken if it is a half step
+from any start the next chord has; the start then has to be a half step from it. `clWant(i)` judges, `clNext`/`clAt`
+follow the line after a slip (back to the line, or on from the note played). On a △7 the 6 is the chord tone on the
+way down and the 7 passes (Harris); 7 and m7 add a natural 7 (m7: Downes); ø7 does the same by extension, with no
+source. The range is F1 to G3 whatever the top note in Settings: a round reaches at most 14 semitones over its start
+and 1 under on these four tunes, so check again when a tune is added. Only arrows are written in: ↑ start, ↓ top, → half step.
+
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
 the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo), each with
 a daily test (`openTest`, key `ft-<tune key>`): Top to bottom through the chorus from a start note picked for the day
