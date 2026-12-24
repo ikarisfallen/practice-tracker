@@ -167,7 +167,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '23 Dec e'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '24 Dec a'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -305,7 +305,8 @@
   const stGet = (key, id, st) => ((exData[key] || {})[id] || {})[st] || {};
   const passedAt = (key, id, st) => !!stGet(key, id, st).passed;
   const exOpen = (key, i) => i <= 0 || EXSTAGES.some((st) => passedAt(key, EXL[i - 1].id, st));
-  const stageOpen = (key, id, st) => exOpen(key, exIx(id)) && (st === 's' || passedAt(key, id, EXSTAGES[EXSTAGES.indexOf(st) - 1]));
+  const EX_FREE = ['s', '60']; // always open, on every exercise, so that something else can be tried when one is stuck
+  const stageOpen = (key, id, st) => EX_FREE.includes(st) || (exOpen(key, exIx(id)) && passedAt(key, id, EXSTAGES[EXSTAGES.indexOf(st) - 1]));
   const stShort = (st) => (st === 's' ? 'Step' : st);
   const daysSince = (d) => { const [y, m, dd] = d.split('-').map(Number), [y2, m2, d2] = today().split('-').map(Number); return Math.round((new Date(y2, m2 - 1, d2) - new Date(y, m - 1, dd)) / 864e5); };
   const freshOf = (d) => (!d ? '' : daysSince(d) <= FRESH ? 'fresh' : daysSince(d) <= FADING ? 'fading' : 'stale');
@@ -1025,23 +1026,23 @@
         text.append(el('span', '', f.fresh + f.fading + f.stale ? ['fresh', 'fading', 'stale'].filter((k) => f[k]).map((k) => f[k] + ' ' + k).join(' · ') : 'Not started'));
         head.append(text);
         const strip = el('span', 'exstrip'); // each exercise: the top tempo passed, coloured by how fresh
-        EXL.forEach((e, i) => { const t = topPassed(o.key, e.id), c = el('i', !exOpen(o.key, i) ? 'locked' : t ? freshOf(lastPass(o.key, e.id)) : 'none', t ? stShort(t) : '·'); c.title = e.name; strip.append(c); });
+        EXL.forEach((e, i) => { const t = topPassed(o.key, e.id), c = el('i', t ? freshOf(lastPass(o.key, e.id)) : 'none', t ? stShort(t) : '·'); c.title = e.name; strip.append(c); });
         head.append(strip);
         head.onclick = () => { history.pushState({ tune: 1 }, ''); homeTune = o.key; renderHome(); window.scrollTo(0, 0); };
         sec.append(head); box.append(sec);
       });
-      box.append(el('p', 'tune-locked', 'Pass every exercise on a tune at ' + EXSTAGES[EXSTAGES.length - 1] + '. Each tempo opens when the one below it is passed, and each exercise when the one before it is passed. Colours: green passed in the last ' + FRESH + ' days, amber in the last ' + FADING + ', grey longer ago.'));
+      box.append(el('p', 'tune-locked', 'Pass every exercise on a tune at ' + EXSTAGES[EXSTAGES.length - 1] + '. Stepped and 60 are always open on every exercise. Above that, each tempo opens when the one below it is passed, and each exercise when the one before it is passed. Colours: green passed in the last ' + FRESH + ' days, amber in the last ' + FADING + ', grey longer ago.'));
       return;
     }
     const key = homeTune;
     EXL.forEach((E, i) => {
-      const open = exOpen(key, i), row = el('section', 'exrow' + (open ? '' : ' locked')), top = el('button', 'exhead'), t = topPassed(key, E.id), lp = lastPass(key, E.id), n = EXSTAGES.find((x) => !passedAt(key, E.id, x));
+      const open = exOpen(key, i), row = el('section', 'exrow') /* (never greyed out: Stepped and 60 are always open) */, top = el('button', 'exhead'), t = topPassed(key, E.id), lp = lastPass(key, E.id), n = EXSTAGES.find((x) => !passedAt(key, E.id, x));
       top.append(el('b', '', E.name + (E.who ? ' · ' + E.who : '')), el('span', 'work-where', E.degs ? E.degs : E.line));
-      top.append(el('span', 'work-val', !open ? 'Opens when ' + EXL[i - 1].name + ' is passed at any tempo' : !t ? 'Not passed yet' : 'Passed up to ' + (t === 's' ? 'Stepped' : t) + ' · last passed ' + agoLine(lp) + (n ? '' : ' · done')));
-      if (open) top.onclick = goTex(key, E.id, n || EXSTAGES[EXSTAGES.length - 1]); else top.disabled = true;
+      top.append(el('span', 'work-val', !open ? 'Stepped and 60 are open. 80 and up open when ' + EXL[i - 1].name + ' is passed at any tempo' : !t ? 'Not passed yet' : 'Passed up to ' + (t === 's' ? 'Stepped' : t) + ' · last passed ' + agoLine(lp) + (n ? '' : ' · done')));
+      top.onclick = goTex(key, E.id, open ? n || EXSTAGES[EXSTAGES.length - 1] : EX_FREE.find((x) => !passedAt(key, E.id, x)) || 's');
       const chips = el('div', 'chips');
       EXSTAGES.forEach((st) => {
-        const g = stGet(key, E.id, st), ok = open && stageOpen(key, E.id, st), c = el('button', 'chip ' + (g.passed ? 'pass ' + freshOf(g.passed) : ok ? 'open' : 'shut'));
+        const g = stGet(key, E.id, st), ok = stageOpen(key, E.id, st), c = el('button', 'chip ' + (g.passed ? 'pass ' + freshOf(g.passed) : ok ? 'open' : 'shut'));
         c.append(el('b', '', st === 's' ? 'Step' : st), el('small', '', g.passed ? '✓ ' + g.best + '%' : g.best !== undefined ? g.best + '%' : ok ? 'open' : '🔒'));
         c.setAttribute('aria-label', E.name + ', ' + stName(st) + ': ' + (g.passed ? 'passed ' + agoLine(g.passed) + ', best ' + g.best + '%' : ok ? 'open' + (g.best !== undefined ? ', best ' + g.best + '%' : '') : 'locked'));
         if (ok) c.onclick = goTex(key, E.id, st); else c.disabled = true;
@@ -2944,7 +2945,7 @@
     const T = cur.tex, E = exDef(T.id), N = fN(), R = fRight(r), pc = Math.round(R.ok / N * 100), pass = fOK(R.ok, N), st = r.stage, i = EXSTAGES.indexOf(st);
     const head = R.ok + ' of ' + N + ' notes (' + pc + '%)', tn = R.tn === null ? '' : ' In tune: ' + R.tn + '%' + (R.worst.length ? ', most often out ' + R.worst.join(', ') : '') + '.';
     const again = () => { if (!cur.start) return ''; cur.start = pickStart(chordOn(0), Math.random()); return ' Next run: ' + startLine(cur.start) + '.'; };
-    if (!stageOpen(T.key, T.id, st)) return [head + '. Not counted: ' + stName(st) + ' opens when ' + stName(EXSTAGES[i - 1]) + ' is passed.' + again(), 'bad'];
+    if (!stageOpen(T.key, T.id, st)) return [head + '. Not counted: ' + stName(st) + ' opens when ' + (exOpen(T.key, exIx(T.id)) ? stName(EXSTAGES[i - 1]) : EXL[exIx(T.id) - 1].name) + ' is passed' + (exOpen(T.key, exIx(T.id)) ? '' : ' at any tempo') + '.' + again(), 'bad'];
     const rec = stRec(T.key, T.id, st), firstEver = !topPassed(T.key, T.id);
     rec.runs = (rec.runs || 0) + 1; rec.best = Math.max(rec.best || 0, pc); rec.last = today();
     let more = '';
@@ -3320,7 +3321,7 @@
     if (!ex && EXLIST) { // the exercise list
       const box = $('info-ex'); box.textContent = '';
       box.append(el('h3', '', 'Tunes and exercises'), el('p', '', 'Each tune has a list of exercises played through its whole chorus: Top to bottom two a bar (a chord tone on 1 and 3, rests on 2 and 4), Top to bottom on every beat, then the masters\u2019 patterns. The goal is every exercise on a tune passed at ' + EXSTAGES[EXSTAGES.length - 1] + '.'),
-        el('h3', '', 'Tempos'), el('p', '', 'Each exercise has seven tempos: Stepped, then 60, 80, 100, 120, 140 and 160. One run at 95% of the notes passes a tempo, and opens the next one. In Stepped a note counts only if it was right the first time. An exercise opens when the one before it is passed at any tempo. Two runs in a row under 95% at a tempo: the app suggests the one below.'),
+        el('h3', '', 'Tempos'), el('p', '', 'Each exercise has seven tempos: Stepped, then 60, 80, 100, 120, 140 and 160. One run at 95% of the notes passes a tempo, and opens the next one. In Stepped a note counts only if it was right the first time. Stepped and 60 are always open on every exercise, so you can try something else when one is stuck; 80 and up on an exercise open when the one before it is passed at any tempo. Two runs in a row under 95% at a tempo: the app suggests the one below.'),
         el('h3', '', 'Fresh'), el('p', '', 'Each tempo shows its best score and when you last passed it. Green: passed in the last ' + FRESH + ' days. Amber: in the last ' + FADING + '. Grey: longer ago, so play it again to see whether it has stayed.'),
         el('h3', '', 'The masters\u2019 patterns'), el('p', '', 'Each pattern is played on every chord, by its degrees (any octave counts). In a bar with two chords, play the first half of the pattern on each. The masters used these at particular places, not in every bar: playing one through a whole tune is a drill to get it under your hands.'),
         el('h3', '', 'On hold'), el('p', '', 'The daily test and its drills, the levels, and the masters\u2019 cells are put away for now. What you did on them is kept.'));
