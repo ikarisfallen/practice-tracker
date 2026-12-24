@@ -167,7 +167,7 @@ amber, older grey. The daily test, drills, levels and cells are on hold; their c
 Up the chord, down the scale (24 Dec 2026, the player's design; `EXL` id `cs`, exercise `updown`; not the older
 exercise called Climb, whose flag is `climb`), third in the list: three bars, round and round through the chorus.
 `clPart(i)` says what a beat is: `start` (bar 1 beat 1, any chord tone from `CL_LO` to `CL_HI`, F♯1 to F2, the player's
-choice), `up`, `top` (bar 2 beat 1), then down the chord's eight-note scale (`CL_DOWN`): `tone` on beats 1 and 3,
+choice, but the run's first is picked at random by `clPick` and written in beat 1: `cur.start`), `up`, `top` (bar 2 beat 1), then down the chord's eight-note scale (`CL_DOWN`): `tone` on beats 1 and 3,
 `step` on 2, and a half step on 4: `pass` (bar 2) into bar 3 beat 1, which is the nearest chord tone below bar 2
 beat 3, and `lead` (bar 3) into the next start. The lead is taken if it is a half step
 from any start the next chord has; the start then has to be a half step from it. `clWant(i)` judges, `clNext`/`clAt`
