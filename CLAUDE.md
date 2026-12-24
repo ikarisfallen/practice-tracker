@@ -168,13 +168,13 @@ Up the chord, down the scale (24 Dec 2026, the player's design; `EXL` id `cs`, e
 exercise called Climb, whose flag is `climb`), third in the list: three bars, round and round through the chorus.
 `clPart(i)` says what a beat is: `start` (bar 1 beat 1, any chord tone from `CL_LO` to `CL_HI`, B♭1 to F2, the player's
 choice, but the run's first is picked at random by `clPick` and written in beat 1: `cur.start`), `up`, `top` (bar 2 beat 1: the next chord tone above or below, the player's choice; on a △7 below may be the 7 or 5 as written or the 6), then down the chord's eight-note scale (`CL_DOWN`): `tone` on beats 1 and 3,
-`step` on 2, and a half step on 4: `pass` (bar 2) into bar 3 beat 1, which is the nearest chord tone below bar 2
+`step` on 2 (from a △7's 7, where the 6 is next and nothing in the scale lies between, the chromatic note is right too), and a half step on 4: `pass` (bar 2) into bar 3 beat 1, which is the nearest chord tone below bar 2
 beat 3 (on a △7 its 6 or the chord's own next tone, both right; the half step played before it narrows it to the one it leads to), and `lead` (bar 3) into the next start. The lead is taken if it is a half step
 from any start the next chord has; the start then has to be a half step from it. `clWant(i)` judges, `clNext`/`clAt`
 follow the line after a slip (back to the line, or on from the note played). On a △7 the 6 is the chord tone on the
 way down and the 7 passes (Harris); 7 and m7 add a natural 7 (m7: Downes); ø7 does the same by extension, with no
 source. The range is F1 to G3 whatever the top note in Settings: from these starts every way through the three bars stays
-inside it on these four tunes (all 2,174 paths checked; from A1 some do not), so check again when a tune is added. Only arrows are written in: ↑ start, ↑↓ bar 2 beat 1, → half step.
+inside it on these four tunes (all 2,278 paths checked; from A1 some do not), so check again when a tune is added. Only arrows are written in: ↑ start, ↑↓ bar 2 beat 1, → half step.
 
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
 the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo), each with
