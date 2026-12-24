@@ -167,7 +167,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '23 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '23 Dec e'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -2498,6 +2498,24 @@
     if (n && (run.ex.walk || opt().free) && !(i & 3) && n.state !== 'no') landWalk(i >> 2); // a landing: the approach note before it can be judged now
     return midi;
   }
+  // Stepped's grace. A wrong note is not held against its beat at once: it may be the note before still ringing, or a
+  // slip put right straight away. The slot shows it greyed, and for GRACE seconds from the first wrong note the right
+  // one wipes it out with nothing counted. When that time is up with no right note, the beat is flagged as before:
+  // red, a slip for the bar (bar.slips, bar.missed on beat 1) and for the run (run.slip). Every wrong note in that
+  // time is the one mistake; a wrong note after it starts a grace of its own.
+  const GRACE = 0.75;
+  function graceStart(t) {
+    const r = run, pos = r.pos, bar = r.bars[pos >> 2], g = { pos, until: t + GRACE };
+    g.drop = () => { clearTimeout(g.timer); if (r.grace === g) r.grace = null; if (run === r && slots[pos]) slots[pos].classList.remove('grace'); };
+    g.flag = () => {
+      if (r.grace !== g) return;
+      g.drop();
+      bar.slips = (bar.slips || 0) + 1; if (!(pos & 3)) bar.missed = true; (r.slip = r.slip || {})[pos] = 1; // (slip: this beat was not right the first time; it stays red until a right note comes)
+      if (run === r && marks(r.ex)) tally();
+    };
+    g.timer = setTimeout(() => { if (run === r && r.pos === pos) g.flag(); else g.drop(); }, GRACE * 1000);
+    r.grace = g; slots[pos].classList.add('grace');
+  }
   function heard(note) {
     if (!run) return;
     run.act = Date.now();
@@ -2523,7 +2541,16 @@
       const got = take(run.pos, note, moved);
       if (got === null) return;
       midi = run.last = got; run.lastExact = note.midi; run.lastAt = note.t; run.sameOkAfter = 0;
-      if (bar.notes[slot].state === 'no') { bar.notes[slot] = null; bar.slips = (bar.slips || 0) + 1; if (!slot) bar.missed = true; (run.slip = run.slip || {})[run.pos] = 1; return; } // stays red until a right note comes (slip: this beat was not right the first time)
+      let g = run.grace;
+      if (g && g.pos !== run.pos) { g.drop(); g = null; } // (the beat it was for is no longer the one waiting)
+      if (bar.notes[slot].state === 'no') { // a wrong note: shown, but only held against the beat once its grace is over (see graceStart)
+        bar.notes[slot] = null;
+        if (g && note.t <= g.until) { slots[run.pos].classList.add('grace'); return; }
+        if (g) g.flag();
+        graceStart(note.t);
+        return;
+      }
+      if (g) { if (note.t <= g.until) g.drop(); else g.flag(); } // the right note came in time: the wrong one before it is forgotten
       run.pos++;
       if (opt().rest && (run.pos & 3) === 1) run.pos += 2; // (rests on beats 2 and 3)
       if (opt().half && (run.pos & 1)) run.pos++; // (two a bar: rests on beats 2 and 4)
