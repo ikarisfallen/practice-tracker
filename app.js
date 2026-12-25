@@ -53,7 +53,7 @@
     { id: 'pattern', label: 'Pattern', tones: 4, first: null, noRepeat: 0, pat: true, max: 16, pass: 14,
       play: 'One master\u2019s pattern on every chord of the tune, four notes a bar, each written in its beat by its degree (in any octave). In a bar with two chords, play the first half of the pattern on each.' },
     { id: 'updown', label: 'Up the chord, down the scale', tones: 4, first: null, noRepeat: 0, updown: true, max: 16, pass: 14,
-      play: 'Three bars, over and over, through the whole tune. Bar 1 (\u2191): start on a chord tone between B\u266d1 and F2 and climb, each beat the next chord tone up. The first one is written in the first beat, a new one each run; after that you choose each climb\u2019s start. Bar 2, beat 1 (\u2191\u2193) is the next chord tone above or below that, your choice each time. (On a \u25b37 below can be its 6 as well.) From there bars 2 and 3 come down: chord tones on beats 1 and 3, the scale note in between on 2, and on 4 (\u2192) a half step, from above or below, into the next beat 1. Beat 1 of bar 3 is the nearest chord tone, of the chord in that bar, below beat 3 of bar 2. (On a \u25b37 that can be its 6 or the chord\u2019s own next tone: from A on B\u266d\u25b37, G or F.) The half step at the end of bar 3 leads to the start of the next climb, which you choose. In the scale a \u25b37 chord counts its 6 as a chord tone on the way down, with the 7 as the note in between (from the 7 itself, beat 2 can be the 6 or the chromatic note before it: from D on E\u266d\u25b37, C or D\u266d); a 7, m7 or \u00f87 has a natural 7 between the root and the \u266d7. Starting each climb between B\u266d1 and F2 keeps the whole line between F1 and G3, whichever way you turn. The notes are exact, octave and all, and nothing is written in but the arrows; the number over a note you play is its place in the chord or the scale. After a slip in Real-Time, go straight back to the line, or carry on from the note you played, or start again on beat 1 of the next bar with any chord tone.' },
+      play: 'Three bars, over and over, through the whole tune. Bar 1 (\u2191): start on a chord tone between B\u266d1 and F2 and climb, each beat the next chord tone up. The first one is written in the first beat, a new one each run; after that you choose each climb\u2019s start. Bar 2, beat 1 (\u2191\u2193) is the next chord tone above or below that, your choice each time. (On a \u25b37 below can be its 6 as well.) From there bars 2 and 3 come down: chord tones on beats 1 and 3, any note in between on 2 (from B\u266d on Gm7 down to G: A or A\u266d), and on 4 (\u2192) a half step, from above or below, into the next beat 1. Beat 1 of bar 3 is the nearest chord tone, of the chord in that bar, below beat 3 of bar 2. (On a \u25b37 that can be its 6 or the chord\u2019s own next tone: from A on B\u266d\u25b37, G or F.) The half step at the end of bar 3 leads to the start of the next climb, which you choose. A \u25b37 chord counts its 6 as a chord tone on the way down, so from the root, beat 2 is the 7 or the \u266d7. (From the 7 itself, beat 2 can be the 6 or the note before it: from D on E\u266d\u25b37, C or D\u266d.) On a 7, m7 or \u00f87 the note between the root and the \u266d7 is the natural 7. Starting each climb between B\u266d1 and F2 keeps the whole line between F1 and G3, whichever way you turn. The notes are exact, octave and all, and nothing is written in but the arrows; the number over a note you play is its place in the chord or the scale. After a slip in Real-Time, go straight back to the line, or carry on from the note you played, or start again on beat 1 of the next bar with any chord tone.' },
     { id: 'intone', label: 'In tune', tones: 4, first: null, noRepeat: 0, pitch: true, max: 32, pass: 26,
       play: 'One pitch, played in tune from wherever you are. Beats 2 and 4 of every bar are that pitch, in that octave: it is written in the bar. Beats 1 and 3 are anything else, so that you leave the note and have to find it again, from below and from above, from near and from far. Each time you play it, the number under it is how many cents sharp (+) or flat (−) it was. Within 20 cents it is green and scores; further out it is orange and does not. There are 32 of them, and 26 pass. Stepped is the place to start: there is no beat to keep, so you can listen to each one.' },
   ];
@@ -164,7 +164,7 @@
   }
   // Up the chord, down the scale (24 Dec 2026, the player's design): three bars, round and round. Bar 1 climbs by
   // chord tones from a start the player picks (the run's first is picked by the app: clPick); bar 2 beat 1 is the next one up or down, the player's choice; then down: chord tones on beats 1 and
-  // 3, the note between from the chord's eight-note scale on 2 (on a △7 the 6 is the chord tone and the 7 the note
+  // 3, on 2 any note between them, the scale's or a chromatic one (on a △7 the 6 is the chord tone and the 7 the note
   // between, as Barry Harris has it), and on 4 a half step into the next beat 1: in bar 2 the nearest chord tone below
   // beat 3 of the chord that comes, in bar 3 the next start. Starts from CL_LO to CL_HI keep every way through the
   // three bars between F1 and G3 on these tunes
@@ -201,7 +201,7 @@
     if (!wants.length || (s === 0 && run.bars[b - 1].notes.some((n) => !n || n.state === 'no'))) return any; // a new start after a slip (or out of room after one: turn anywhere)
     if (part === 'top') return { want: null, ok: (m) => wants.includes(m), why: () => 'had to be the next chord tone above or below: ' + wants.map((x) => sweepName(i, x)).join(' or ') }; // the player's choice
     const two = part === 'step' || (part === 'tone' && s === 0); // (beats that can have two right notes)
-    return { want: wants.length > 1 && two ? null : wants[0], ok: (m) => wants.includes(m), why: () => 'had to be ' + (two ? wants.map((x) => sweepName(i, x)).join(' or ') : sweepName(i, wants[0])) + ', the next ' + (part === 'step' ? 'scale note down' + (wants.some((x) => !clFits(i, x)) ? ' or the chromatic note before it' : '') : 'chord tone ' + (climbs ? 'up' : 'down')) };
+    return { want: wants.length > 1 && two ? null : wants[0], ok: (m) => wants.includes(m), why: () => 'had to be ' + (two ? wants.map((x) => sweepName(i, x)).join(' or ') : sweepName(i, wants[0])) + (part === 'step' ? ', on the way down to the next chord tone' : ', the next chord tone ' + (climbs ? 'up' : 'down')) };
   }
   // Is a pitch of the kind beat i takes: a chord tone, or on beat 2 of the way down a note of the scale?
   function clFits(i, m) {
@@ -221,9 +221,8 @@
     clAt(i - (clPart(i - 1) === 'pass' ? 2 : 1)).forEach((p) => { for (let m = p + d; m >= LOW && m <= HIGH; m += d) if (clFits(i, m)) { if (!out.includes(m)) out.push(m); break; } });
     // Bar 2 beat 1 may also be the chord tone below: the chord's own next one, or, on a \u25b37, its 6.
     if (clPart(i) === 'top') clAt(i - 1).forEach((p) => { const ch = chordOn(i); [ch.pcs, CL_DOWN[ch.type.id][0].map((x) => (ch.root + x) % 12)].forEach((t) => { let m = p - 1; while (m >= LOW && !t.includes(m % 12)) m--; if (m >= LOW && !out.includes(m)) out.push(m); }); });
-    // Beat 2 on the way down, when the next scale note is already a chord tone a whole step below (on a \u25b37, from the
-    // 7 to the 6): nothing in the scale lies between, so the chromatic note between them is right too.
-    if (clPart(i) === 'step') clAt(i - 1).forEach((p) => { const ch = chordOn(i), [tones, scale] = CL_DOWN[ch.type.id], rel = (m) => (((m - ch.root) % 12) + 12) % 12; if (tones.concat(ch.type.iv).includes(rel(p)) && !scale.includes(rel(p - 1)) && tones.includes(rel(p - 2)) && !out.includes(p - 1)) out.push(p - 1); });
+    // Beat 2 on the way down (the player's rule): the next scale note, or any note between beat 1 and the next chord tone.
+    if (clPart(i) === 'step') clAt(i - 1).forEach((p) => { const ch = chordOn(i), tones = CL_DOWN[ch.type.id][0]; for (let m = p - 1; m >= LOW && !tones.includes((((m - ch.root) % 12) + 12) % 12); m--) if (!out.includes(m)) out.push(m); });
     // Bar 3 beat 1 on a \u25b37 may also be the chord's own next tone down (the 5, or the 7), not only its 6; the half step
     // played before it says which, unless it leads to both.
     if (clPart(i) === 'tone' && !(i & 3)) {
@@ -241,7 +240,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '24 Dec f'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '24 Dec g'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -359,7 +358,7 @@
   const EXL = [
     { id: 'tb2', name: 'Top to bottom, two a bar', line: 'A chord tone on beats 1 and 3 and rests on 2 and 4, each the next chord tone up or down, through the range and back.', ex: 'sweep', half: true },
     { id: 'tb4', name: 'Top to bottom', line: 'A chord tone on every beat, each the next one up or down, through the range and back.', ex: 'sweep' },
-    { id: 'cs', name: 'Up the chord, down the scale', line: 'Three bars, over and over: up by chord tones, turn on the one above or below, then down with chord tones on 1 and 3, the scale note between on 2, and a half step into the next bar on 4. F1 to G3.', updown: true },
+    { id: 'cs', name: 'Up the chord, down the scale', line: 'Three bars, over and over: up by chord tones, turn on the one above or below, then down with chord tones on 1 and 3, any note between them on 2, and a half step into the next bar on 4. F1 to G3.', updown: true },
     { id: 'pc', name: 'The slide', who: 'Paul Chambers', degs: '1 7 ♭7 6', pat: [[{ d: 0 }, { s: 11, l: '7' }, { s: 10, l: '♭7' }, { s: 9, l: '6' }]],
       src: 'DeBoo, Walk Like Paul Chambers: his "PC-isms", chromatic slides from the root down to the 5th, which lands on the next downbeat; 1-7-♭7-6 is the first of four forms. He used it on a ii going to its V and on a chord lasting more than a bar.' },
     { id: 'rb', name: 'Root, 7, 5, root', who: 'Ray Brown', degs: '1 7 5 1', pat: [[{ d: 0 }, { d: 3 }, { d: 2 }, { d: 0 }]],
