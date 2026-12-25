@@ -164,6 +164,17 @@ row). A tempo opens when the one below is passed and an exercise when the one be
 tempo; two misses in a row suggest the one below. Freshness: passed within `FRESH` (7) days green, `FADING` (30)
 amber, older grey. The daily test, drills, levels and cells are on hold; their code and data stay.
 
+Shown now (24 Dec 2026, the player's wish to keep to a few things): `EXL` is `EXALL` without the entries marked `hide`.
+Three are shown: two a bar, every beat, and Top to bottom, walking. Up the chord, down the scale and the masters'
+patterns are hidden; their code and results stay, `exDef` still finds them (history, old records), and taking `hide` off
+brings one back.
+
+Top to bottom, walking (`tbw`, `opt.fill`, on the `sweep` exercise): beats 1 and 3 are the line of two a bar, beat 2 is
+any note, beat 4 a half step above or below the next beat 1. `fillWant(i)` judges; `fillNext`/`fillAt` follow the line
+after a slip (back to the line, on from the note played, or any chord tone on the next beat 1). Scored on beats 1, 3
+and 4 (`fN` is three a bar); a silent beat 2 costs a note. In Stepped the same pitch twice is taken only when it is
+what the beat wants, and never on beat 2 (it could be beat 1 ringing).
+
 Up the chord, down the scale (24 Dec 2026, the player's design; `EXL` id `cs`, exercise `updown`; not the older
 exercise called Climb, whose flag is `climb`), third in the list: three bars, round and round through the chorus.
 `clPart(i)` says what a beat is: `start` (bar 1 beat 1, any chord tone from `CL_LO` to `CL_HI`, B♭1 to F2, the player's
