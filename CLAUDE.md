@@ -157,7 +157,7 @@ on beats 1 and 3, rests on 2 and 4; a note on a rest costs a note; Stepped skips
 beat, then the masters' patterns, each a fixed run of degrees on every chord (`pat`, read by `patWant` through
 `cellNote`; any octave counts; a bar with two chords takes the first half on each; Crosby's has two forms, odd and
 even bars): Chambers 1-7-♭7-6, Brown 1-7-5-1 and 1-2-♭3-3, Mitchell 1-♯1-2-3 and 5-6-1-2, Crosby 1-3-5-7 | 3-5-9-1,
-each with its source in `src`. Each has seven tempos (`EXSTAGES`: Stepped, 60 to 160). One run passing `fOK` (95%,
+each with its source in `src`. Each has seven tempos (`EXSTAGES`: Stepped, 60 to 160). One run passing `fOK` (90%, `F_PASS`; 95% until 25 Dec 2026,
 one miss always allowed) passes a tempo (`texRecord`, kept in `tracker-ex`: best, day last passed, runs, misses in a
 row). A tempo opens when the one below is passed and an exercise when the one before is passed at any tempo
 (`stageOpen`, `exOpen`; locked tempo buttons are greyed in `renderPrefs`). After a pass the page moves to the next
@@ -200,19 +200,30 @@ the wrong octave, a `near` note and a silent beat are left out there). A chord i
 askings of its 3, 5 or 7 was a miss. `chordByKey` spells a chord as the tunes do. Back returns to the Progress page
 (`cur.names.back`).
 
+The custom quiz (25 Dec 2026, the player's design): "Build a custom quiz" at the top of the range list on the Progress
+page (`customBar`, `cqOn`) puts a checkbox on each chord, none ticked each time it is opened (`cqKeys`; kept coming back from a quiz);
+`prefs.cqN` keeps the kind of bar: 1 (a chord tone on beat 1), 2 (on 1 and 3, rests between) or 3 (walking: chord tone,
+any note, chord tone, a half step into the next beat 1; `opt.fill`, so scored like Top to bottom, walking). `openCustom`
+runs the `names` exercise with `cur.names.set`; `dealCustom` deals the chords at random and the line, `cur.q[beat]` =
+`{ midi, k, dir, turn }`: a random 3, 5 or 7, never the root, at the nearest pitch up (then down) from the one before
+(the player's ask: with the next one up each time, two chords fell into a loop). Walking has one ask past the end, on the
+first chord, for the last half step. `askWant` judges (`fillWant` hands over to it): the exact pitch, or the same tone
+reached from the note played after a slip; a right name in the wrong octave is a miss but is left out of `tallyTones`.
+The deal on the page is the one played (`cur.deal`), and the next is dealt when a run ends. 90% passes.
+
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
 the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo), each with
 a daily test (`openTest`, key `ft-<tune key>`): Top to bottom through the chorus from a start note picked for the day
 (`pickStart`, seeded by tune and date, written in beat 1 with its direction; `cur.start`, used by `sweepPath`). Only
 the first full run of the day at the tune's test tempo is kept (`tracker-tests`: `ftests`); later runs are practice
 from a random start. Scored by notes (`fRight`): right means the wanted note, not `near`, and in Stepped right the
-first time (`run.slip`); 95% passes (`F_PASS`). Tempos `FSTAGES` (Stepped, then 60 to 160): three passes in a row up,
+first time (`run.slip`); 90% passes (`F_PASS`). Tempos `FSTAGES` (Stepped, then 60 to 160): three passes in a row up,
 two misses in a row down (`fClimb`); the tune page has a select to set it by hand. Intonation (share within 20 cents,
 pitches most often out) is shown, not judged. Each miss is a spot (`spotOfMiss`): the first beat of a chord is the
 change into it (taken as the whole ii–V–I when it is part of one), any other beat is the chord. A spot missed in 2 of
 the last 5 tests (misses before a closed drill of it do not count) becomes a drill (`fSpots`, up to 3 open per tune,
 `tracker-focus`: `fstate[key].drills`), played on its own page (`openFDrill`, key `fd-<tune key>-<spot id>`, about
-eight bars of just those chords, a new random start each run). `CLEAN` runs in a row with one miss at most (`fOK`: 95%, but always one miss allowed, as a drill is 16 notes), at the test tempo or
+eight bars of just those chords, a new random start each run). `CLEAN` runs in a row with one miss at most (`fOK`: 90%, but always one miss allowed, as a drill is 16 notes), at the test tempo or
 faster, do it for the day; it closes when the test is clean there on three tests since it opened. Drills are locked
 until that day's test. The home page has a map of misses by bar over the last five tests (`.fmap`). Levels, cells and
 the other exercises are on hold: their code and data stay (set `FOCUS` false to bring them back). All of Me has no 6

@@ -566,3 +566,12 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .chip small { font-size: 10px; opacity: .85; }
 .chip.open { border-color: var(--accent); }
 .chip.shut { opacity: .4; }
+/* The custom quiz: its switch, its panel (it stays in sight while chords are ticked), and a checkbox on each chord */
+.cq-tog { flex: none; margin-top: 0; }
+.cq-tog.on { background: #1b2740; color: #fff; }
+.cq-pan { position: sticky; top: 0; z-index: 2; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.cq-make { min-height: 46px; font-weight: 650; background: var(--accent); border-color: var(--accent); color: #fff; }
+.cq-make:disabled { background: var(--panel); border-color: var(--line); color: var(--dim); }
+.cq-box { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid #5a6676; border-radius: 5px; font-size: 15px; font-weight: 700; line-height: 1; color: #fff; }
+.cq-box.none { visibility: hidden; height: 0; }
+.rrow.picked { border-color: var(--accent); background: #1b2740; } .rrow.picked .cq-box { border-color: var(--accent); background: var(--accent); }
