@@ -174,7 +174,7 @@ from any start the next chord has; the start then has to be a half step from it.
 follow the line after a slip (back to the line, or on from the note played). On a △7 the 6 is the chord tone on the
 way down and the 7 passes (Harris); 7 and m7 add a natural 7 (m7: Downes); ø7 does the same by extension, with no
 source. The range is F1 to G3 whatever the top note in Settings: from these starts every way through the three bars stays
-inside it on these four tunes (all 9,174 paths checked; from A1 some do not), so check again when a tune is added. Only arrows are written in: ↑ start, ↑↓ bar 2 beat 1, → half step.
+inside it on these four tunes (all 9,174 paths checked; from A1 some do not), so check again when a tune is added. Only arrows are written in: ↑ start, ↑↓ bar 2 beat 1, → half step; and `labelBars` puts (up) or (down) beside each bar's chord (`.way`).
 
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
 the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo), each with
