@@ -547,6 +547,7 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .fmap-cap { margin: 6px 0 2px; font-size: 12px; color: var(--dim); }
 .work.locked { opacity: .45; }
 .ftest { margin: 4px 0; font-size: 14px; color: var(--text); } /* a tune's stats: one test a line */
+.slot .turn { position: absolute; top: 2px; right: 2px; font-style: normal; font-size: 11px; line-height: 1; font-weight: 700; color: #e0b23a; } /* the custom quiz: the line turned here */
 .slot .fix { color: #e0b23a; font-weight: 700; } /* the chord quiz: the note it was, beside a wrong answer */
 .slot .restg svg { display: block; width: 9px; height: 22px; } /* a drill: the quarter rest on beats 2 and 3 */
 /* The exercise list */

@@ -279,7 +279,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '25 Dec b'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '25 Dec c'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1518,7 +1518,7 @@
   // beat 1; 2, on beats 1 and 3 with rests between; 3, walking: chord tone, any note, chord tone, a half step into the
   // next beat 1). The chords and the numbers asked (3, 5 or 7) are both random (see dealCustom: taking the next one up
   // each time, as Top to bottom does, fell into a loop on two chords). The line is Top to bottom: each number is the
-  // nearest one up (or down) from the note before, turning when there is none left under the top note or over F1. A deal is { prog, q }: q[beat] = { midi, k, dir, turn } where a chord tone is asked. Walking has one more, past
+  // nearest one up (or down) from the note before, turning only when none of the chord's 3, 5 and 7 is left under the top note or over F1. A deal is { prog, q }: q[beat] = { midi, k, dir, turn } where a chord tone is asked. Walking has one more, past
   // the end, for the last half step to lead to: on the first chord again.
   const CUSTOM = 'your chords', mixed = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   let cqOn = false, cqKeys = []; // the checkboxes are showing; the chords ticked (none each time the builder is opened; kept on the way back from a quiz)
@@ -1539,10 +1539,11 @@
     let p = null, dir = Math.random() < 0.5 ? 1 : -1;
     for (let i = 0; i < end; i += n === 1 ? 4 : 2) {
       const ch = prog[(i >> 2) % BARS], c = asked[ch.key] = asked[ch.key] || [0, 0, 0, 0], was = dir, last = n === 1 || (i & 3), inBar = (i & 3) ? q[i - 2].k : 0;
-      const can = [1, 2, 3].filter((k) => k !== inBar && (p === null || ch.pcs[k] !== p % 12)), fresh = can.filter((k) => !last || before[ch.key] !== inBar + ' ' + k), from = fresh.length ? fresh : can;
-      const least = Math.min(c[1], c[2], c[3]), even = from.filter((k) => c[k] <= least + 1), k = pick(even.length ? even : from), pc = ch.pcs[k], t = [];
+      const pitches = (k) => { const l = []; for (let m = LOW; m <= sweepTop(); m++) if (m % 12 === ch.pcs[k]) l.push(m); return l; };
+      const all = [1, 2, 3].filter((k) => k !== inBar && (p === null || ch.pcs[k] !== p % 12)), ahead = p === null ? all : all.filter((k) => pitches(k).some((m) => (dir > 0 ? m > p : m < p))); // (the line goes on while any of the chord's numbers is left that way, and turns only when none is)
+      const can = ahead.length ? ahead : all, fresh = can.filter((k) => !last || before[ch.key] !== inBar + ' ' + k), from = fresh.length ? fresh : can;
+      const least = Math.min(c[1], c[2], c[3]), even = from.filter((k) => c[k] <= least + 1), k = pick(even.length ? even : from), t = pitches(k);
       c[k]++; if (last) before[ch.key] = inBar + ' ' + k;
-      for (let m = LOW; m <= sweepTop(); m++) if (m % 12 === pc) t.push(m);
       const on = () => (dir > 0 ? t.find((m) => m > p) : t.slice().reverse().find((m) => m < p)); // the nearest one ahead
       if (p === null) { p = pick(t); if (p > sweepTop() - 5) dir = -1; else if (p < LOW + 5) dir = 1; } else { if (on() === undefined) dir = -dir; p = on(); }
       q[i] = { midi: p, k, dir, turn: !i || dir !== was };
@@ -1570,7 +1571,7 @@
     show(i, state, name, oc);
     if (walk || k >= 0) slots[i].append(el('span', 'deg', walk && s === 3 ? '\u2192' : k >= 0 ? ch.degs[k] : CL_DEG[(pc - ch.root + 12) % 12]));
   }
-  const customPlay = () => 'The chords you ticked, in random order. ' + { 1: 'Play one note a bar, on beat 1; beats 2, 3 and 4 are rests.', 2: 'Play on beats 1 and 3; beats 2 and 4 are rests, and a note there costs a note.', 3: 'Walk it: a chord tone on beat 1, any note on 2, a chord tone on 3, and on 4 (\u2192) a half step above or below the next bar\u2019s beat 1. The last bar leads back to the first chord: the number it leads to is under its arrow.' }[cur.names.n] + ' Each chord tone is a 3, 5 or 7 picked at random. The line is Top to bottom: the first note is written in, and each number after it is the nearest one above the chord tone before, up through your range; when there is none left below your top note it turns, and each is the nearest one below, down to F1. A small arrow shows where it turns. The numbers show a bar ahead: say the name of each note, then play it. The octave counts: after a slip, go back to the line or carry on from the note you played. The keys on the screen play the right octave for you.';
+  const customPlay = () => 'The chords you ticked, in random order. ' + { 1: 'Play one note a bar, on beat 1; beats 2, 3 and 4 are rests.', 2: 'Play on beats 1 and 3; beats 2 and 4 are rests, and a note there costs a note.', 3: 'Walk it: a chord tone on beat 1, any note on 2, a chord tone on 3, and on 4 (\u2192) a half step above or below the next bar\u2019s beat 1. The last bar leads back to the first chord: the number it leads to is under its arrow.' }[cur.names.n] + ' Each chord tone is a 3, 5 or 7 picked at random. The line is Top to bottom: the first note is written in, and each number after it is the nearest one above the chord tone before, up through your range; when none of the chord\u2019s 3, 5 and 7 is left below your top note it turns, and each is the nearest one below, down to F1. A small arrow shows where it turns, and stays there after you play the note. The numbers show a bar ahead: say the name of each note, then play it. The octave counts: after a slip, go back to the line or carry on from the note you played. The keys on the screen play the right octave for you.';
   function askWhy(b) { // what a bar of the custom quiz says
     const bar = run.bars[b], out = [];
     for (let s = 0; s < 4; s++) {
@@ -2388,6 +2389,7 @@
     s.textContent = ''; s.className = 'slot' + (cls ? ' ' + cls : '') + (i === nowSlot ? ' now' : '');
     if (name) s.append(el('span', '', name));
     if (octave !== undefined) s.append(el('small', '', String(octave)));
+    if ((cls || name) && cur && cur.q && cur.q[i] && cur.q[i].turn) s.append(el('i', 'turn', cur.q[i].dir > 0 ? '\u2191' : '\u2193')); // the custom quiz: where the line turned, kept beside the octave once the note is played
     // Approach notes and its relatives: an empty slot says what goes there (the degree, or the half step on beat 4).
     const ex = run ? run.ex : exercise();
     if (!cls && !name && cur && ex.line && lineAt(i).label) s.append(el('span', 'ghost', lineAt(i).label)); // every note of the line is written in

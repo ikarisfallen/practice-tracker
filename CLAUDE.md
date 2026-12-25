@@ -205,7 +205,8 @@ page (`customBar`, `cqOn`) puts a checkbox on each chord, none ticked each time 
 `prefs.cqN` keeps the kind of bar: 1 (a chord tone on beat 1), 2 (on 1 and 3, rests between) or 3 (walking: chord tone,
 any note, chord tone, a half step into the next beat 1; `opt.fill`, so scored like Top to bottom, walking). `openCustom`
 runs the `names` exercise with `cur.names.set`; `dealCustom` deals the chords at random and the line, `cur.q[beat]` =
-`{ midi, k, dir, turn }`: a random 3, 5 or 7, never the root, at the nearest pitch up (then down) from the one before
+`{ midi, k, dir, turn }`: a random 3, 5 or 7, never the root, at the nearest pitch up (then down) from the one before, turning only when none of the chord's three is left that way
+(the arrow, `.turn`, stays on the note once it is played)
 (the player's ask: with the next one up each time, two chords fell into a loop). Walking has one ask past the end, on the
 first chord, for the last half step. `askWant` judges (`fillWant` hands over to it): the exact pitch, or the same tone
 reached from the note played after a slip; a right name in the wrong octave is a miss but is left out of `tallyTones`.
