@@ -357,7 +357,11 @@ h1.prog { font-size: 18px; line-height: 1.1; white-space: normal; }
 #grids.both #bar-grid { position: absolute; inset: 0; grid-auto-rows: 1fr; align-items: stretch; }
 #grids.both .bg-name { display: flex; align-items: center; }
 #grids:not(.both):not(:has(> :not([hidden]))) { display: none; }
-.slot.near { color: #1a1206; background: var(--warn); }
+.slot.near, .slot.same { color: #1a1206; background: var(--warn); }
+.slot.same:not(.near) { color: #fff; background: #8b4fd8; } /* Approach notes: beat 3 already on the next beat 1, half a point */
+.slot.near .deg, .slot.near small { color: #1a1206; }
+.slot.same:not(.near) .deg, .slot.same:not(.near) small { color: #fff; }
+.bar.rept { border-color: #a673ea; }
 .tg-cell i.half { background: linear-gradient(90deg, var(--good) 50%, var(--panel) 50%); }
 #fb-body { display: flex; flex-direction: column; padding-bottom: 8px; }
 .fb-one { flex: 1 1 0; min-height: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin: 4px 0 8px; overflow: hidden; }
@@ -576,3 +580,13 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .cq-box { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid #5a6676; border-radius: 5px; font-size: 15px; font-weight: 700; line-height: 1; color: #fff; }
 .cq-box.none { visibility: hidden; height: 0; }
 .rrow.picked { border-color: var(--accent); background: #1b2740; } .rrow.picked .cq-box { border-color: var(--accent); background: var(--accent); }
+/* Approach notes: its training wheels */
+#ap-row { display: flex; flex: none; gap: 8px; }
+#ap-row[hidden] { display: none; }
+.apg { display: flex; flex: 3; min-width: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.apg:nth-child(2) { flex: 5; gap: 5px; padding: 4px; } /* 1 3 5 7: four switches of their own inside one border */
+.apg button { flex: 1; min-width: 0; height: 40px; padding: 0 2px; border: 0; border-radius: 0; background: transparent; color: var(--dim); font-size: 14px; white-space: nowrap; }
+.apg button + button { border-left: 1px solid var(--line); }
+.apg button.on { background: #1b2740; color: #fff; font-weight: 600; }
+.apg:nth-child(2) button { height: 30px; border: 1px solid var(--line); border-radius: 7px; }
+.apg:nth-child(2) button.on { border-color: var(--accent); }
