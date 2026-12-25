@@ -165,7 +165,7 @@ tempo; two misses in a row suggest the one below. Freshness: passed within `FRES
 amber, older grey. The daily test, drills, levels and cells are on hold; their code and data stay.
 
 Shown now (24 Dec 2026, the player's wish to keep to a few things): `EXL` is `EXALL` without the entries marked `hide`.
-Three are shown: two a bar, every beat, and Top to bottom, walking. Up the chord, down the scale and the masters'
+Four are shown: two a bar, every beat, Top to bottom, walking, and Approach notes. Up the chord, down the scale and the masters'
 patterns are hidden; their code and results stay, `exDef` still finds them (history, old records), and taking `hide` off
 brings one back.
 
@@ -174,6 +174,14 @@ any note, beat 4 a half step above or below the next beat 1. `fillWant(i)` judge
 after a slip (back to the line, on from the note played, or any chord tone on the next beat 1). Scored on beats 1, 3
 and 4 (`fN` is three a bar); a silent beat 2 costs a note. In Stepped the same pitch twice is taken only when it is
 what the beat wants, and never on beat 2 (it could be beat 1 ringing).
+
+Approach notes (`ap`, `opt.aim`, on the `sweep` exercise; 25 Dec 2026, the player's design; not the older join exercise
+of that name): beat 1 is a chord tone picked at random (`dealAim`, `cur.aim[bar]`, 1 3 5 7 equally often, never the same
+note two bars running, new after each full run), beat 2 a rest, beat 3 the nearest tone of its own chord above or below
+the next beat 1 (never a non-chord tone: the player's rule), beat 4 a half step above or below it. The next number is
+under every arrow. Any octave, but the three belong together: `aimWant(i)` narrows beat 4 to the octave of beat 3 and
+beat 1 to a half step from beat 4; after a slip beat 1 is right in any octave. Scored on beats 1, 3 and 4; a note on
+the rest costs a note. Only beat 1 goes into `tallyTones`.
 
 Up the chord, down the scale (24 Dec 2026, the player's design; `EXL` id `cs`, exercise `updown`; not the older
 exercise called Climb, whose flag is `climb`), third in the list: three bars, round and round through the chorus.
