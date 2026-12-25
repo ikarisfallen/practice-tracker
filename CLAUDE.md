@@ -41,6 +41,10 @@ The microphone needs localhost or https. URL flags (all read once at load):
   exposed; `sim.heard({ t, midi })` feeds a note (`t` in AudioContext seconds, `midi` may be fractional).
 - `?all` (`OPEN_ALL`) - opens every tune on `PATH`.
 
+Leaving the app (`leave`, `back`, `comeBack`, 25 Dec 2026): Real-Time stops; Stepped waits (`run.away`: nothing heard
+counts) and goes on. An exercise of the list (`cur.tex`) is also written to `tracker-paused`, with its slots as they are
+drawn, and opens again as it was if the phone closed the app less than 12 hours ago. New state on `run` must survive JSON.
+
 Stepped mode also works with no instrument: the note keyboard under the bars (`#kbd`, one octave of a piano, C to B) feeds `heard()`.
 
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:

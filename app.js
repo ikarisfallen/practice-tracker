@@ -322,7 +322,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '25 Dec e'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '25 Dec f'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -2970,6 +2970,7 @@
   }
   function heard(note) {
     if (!run) return;
+    if (run.away || (!note.kb && note.t < (run.from || 0))) return; // (Stepped, with the app in the background: see leave)
     run.act = Date.now();
     let midi = Math.round(note.midi);
     if (midi < LOW || midi > HIGH) return;
@@ -3110,7 +3111,7 @@
         requestAnimationFrame(tick);
       } else markNow(0);
       say(rt && prefs.backing === 'drums' && !loop ? 'The music could not load, so this is the metronome.' : rt && prefs.backing === 'drums' && !run.comp ? 'The piano is still loading: drums alone this time.' : '', 'bad');
-      if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (run) run.wake = w; else w.release(); }).catch(() => {});
+      stayOn();
     } finally { $('go').disabled = false; renderPrefs(); }
   }
 
@@ -3127,10 +3128,52 @@
     if (run) requestAnimationFrame(tick);
   }
 
+  const stayOn = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (run) run.wake = w; else w.release(); }).catch(() => {}); }; // (the browser lets go of it whenever the app is hidden)
+
+  // Leaving the app during a run (25 Dec 2026). Real-Time stops: the beat cannot wait. Stepped waits: nothing heard
+  // meanwhile counts, and it goes on from the same beat. An exercise of the list is also written down, because Android
+  // may close an app in the background: opened again within PAUSE_H hours, it comes back as it was (see comeBack).
+  const PAUSED = 'tracker-paused', PAUSE_H = 12;
+  function leave() {
+    if (!run) return;
+    if (run.rt) { stop(); return; }
+    if (run.grace) run.grace.flag(); // (a wrong note still in its grace: the time is up)
+    run.away = true;
+    if (!cur.tex) return;
+    const { wake, bus, grace, ex, ...r } = run, plain = (s) => s.className.replace(/ (now|grace)\b/g, '');
+    save(PAUSED, { at: Date.now(), tex: cur.tex, cur: { start: cur.start, aim: cur.aim, aimRep: cur.aimRep, aimMiss: cur.aimMiss }, run: r, slots: slots.map((s) => [plain(s), s.innerHTML]), bars: barEls.map((b) => b.className), whys });
+  }
+  function back() {
+    if (!run || !run.away) return;
+    const r = run;
+    getCtx().resume().catch(() => {});
+    stayOn();
+    if ((!input && $('input-label').textContent !== 'Connect USB') || (input && input.stream.getAudioTracks()[0].readyState === 'ended')) { closeInput(); connect(); } // (another app took the input, or the cable was pulled)
+    setTimeout(() => { r.from = getCtx().currentTime; r.away = false; }, 300); // (sound from while it was away can still be on its way in)
+  }
+  function comeBack() { // on opening: a Stepped run the phone closed
+    const p = load(PAUSED, null);
+    localStorage.removeItem(PAUSED);
+    if (!p || Date.now() - p.at > PAUSE_H * 3600000) return;
+    try {
+      tuneOf(p.tex.key).t.name; // (a tune no longer in the list: throws)
+      history.pushState({ tune: 1 }, ''); homeTune = p.tex.key;
+      history.pushState({ chord: 1 }, ''); openTex(p.tex.key, p.tex.id, 's');
+      if (slots.length !== p.slots.length) return; // (the tune's chart has changed: the exercise opens, from the start)
+      Object.assign(cur, p.cur); buildBars();
+      run = Object.assign(p.run, { ex: exercise(), away: false, from: 0, act: Date.now(), lastAt: -10, sameOkAfter: 0, dead: null });
+      slots.forEach((s, i) => { s.className = p.slots[i][0]; s.innerHTML = p.slots[i][1]; });
+      barEls.forEach((b, i) => { b.className = p.bars[i]; });
+      whys = p.whys;
+      score(run.good); markNow(run.pos); renderPrefs(); stayOn();
+      toast('Back where you left off.' + (getCtx().state === 'running' ? '' : ' Tap the screen once so it can hear you.'));
+    } catch (e) { run = null; if (cur) closeChord(); homeTune = null; renderHome(); }
+  }
   function endRun() {
     const r = run;
     run = null;
     if (!r) return null;
+    localStorage.removeItem(PAUSED);
     if (r.bus) r.bus.disconnect();
     if (r.wake) r.wake.release().catch(() => {});
     markNow(-1);
@@ -3606,7 +3649,7 @@
     sink.gain.value = 0; // the input is listened to, never played back
     src.connect(node); node.connect(sink); sink.connect(c.destination);
     input = { id, stream, src, node };
-    stream.getAudioTracks()[0].onended = () => { closeInput(); setInput('USB unplugged'); if (run) stop(); };
+    stream.getAudioTracks()[0].onended = () => { closeInput(); setInput('USB unplugged'); if (run && run.rt) stop(); }; // (Stepped waits for it to be plugged in again)
     setInput(label);
   }
 
@@ -3847,7 +3890,7 @@
       if (pref === 'target' || pref === 'top') renderHome();
     };
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && run) stop(); });
+  document.addEventListener('visibilitychange', () => (document.hidden ? leave() : back()));
   $('build').textContent = 'Version ' + BUILD;
   // A new version: when the app comes back on screen with its files changed on the server, load them. An installed
   // app can sit open for days, and would otherwise keep running the version it was opened with.
@@ -3872,5 +3915,6 @@
   if (SIM) window.sim = { openProg, heard, now: () => getCtx().currentTime, run: () => run, cur: () => cur, calls: () => calls };
   if (history.state) history.replaceState(null, '');
   renderHome();
+  comeBack();
   meter();
 })();
