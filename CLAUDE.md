@@ -41,7 +41,7 @@ The microphone needs localhost or https. URL flags (all read once at load):
   exposed; `sim.heard({ t, midi })` feeds a note (`t` in AudioContext seconds, `midi` may be fractional).
 - `?all` (`OPEN_ALL`) - opens every tune on `PATH`.
 
-Stepped mode also works with no instrument: the note keyboard under the bars (`#kbd`) feeds `heard()`.
+Stepped mode also works with no instrument: the note keyboard under the bars (`#kbd`, one octave of a piano, C to B) feeds `heard()`.
 
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
