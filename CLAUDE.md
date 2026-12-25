@@ -187,6 +187,19 @@ way down and the 7 passes (Harris); 7 and m7 add a natural 7 (m7: Downes); ø7 d
 source. The range is F1 to G3 whatever the top note in Settings: from these starts every way through the three bars stays
 inside it on these four tunes (all 26,576 paths checked; from A1 some do not), so check again when a tune is added. Only arrows are written in: ↑ start, ↑↓ bar 2 beat 1, → half step; and `labelBars` puts (up) or (down) beside each bar's chord (`.way`).
 
+The chord quiz (24 Dec 2026, the player's ask: to be able to name the 3, 5 and 7 of a chord, off the home page, not as
+the focus; exercise `names`, `opt.one`). Reached only from the Progress page: "Chords to learn" at its top (`namesSection`)
+and a button on each chord's page. 12 bars, one note a bar (`nameCards` deals `cur.prog` and `calls` anew each run): the
+number of a chord tone, 3, 5 or 7, answered on beat 1 in any octave, on the bass or on the screen keys, which stay up in
+Real-Time here (`note.kb`: a tap goes to the nearest bar and does not teach `latency`). The chord chosen is on every other
+bar, each tone twice, other chords between (missed ones first, then the same tune's), so no hand shape can be repeated;
+`ALLWEAK` shares the bars among four. A `near` note counts: it is about knowing the note. One miss passes and the next
+run is a tempo up (`toneRec(key).at`); every tempo is open. `tracker-tones` (`toneData`) keeps the last 8 askings of each
+tone of each chord, from the quiz and from full Top to bottom runs (`tallyTones`, by the note's `want`; a right name in
+the wrong octave, a `near` note and a silent beat are left out there). A chord is listed while one of the last four
+askings of its 3, 5 or 7 was a miss. `chordByKey` spells a chord as the tunes do. Back returns to the Progress page
+(`cur.names.back`).
+
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
 the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo), each with
 a daily test (`openTest`, key `ft-<tune key>`): Top to bottom through the chorus from a start note picked for the day
