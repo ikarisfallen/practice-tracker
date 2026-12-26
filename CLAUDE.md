@@ -201,7 +201,7 @@ from any start the next chord has; the start then has to be a half step from it.
 follow the line after a slip (back to the line, or on from the note played). On a △7 the 6 is the chord tone on the
 way down and the 7 passes (Harris); 7 and m7 add a natural 7 (m7: Downes); ø7 does the same by extension, with no
 source. The range is F1 to G3 whatever the top note in Settings: from these starts every way through the three bars stays
-inside it on these four tunes (all 26,576 paths checked; from A1 some do not), so check again when a tune is added. Only arrows are written in: ↑ start, ↑↓ bar 2 beat 1, → half step; and `labelBars` puts (up) or (down) beside each bar's chord (`.way`).
+inside it on these five tunes (every path checked, Freight Trane's on 26 Dec 2026; from A1 some do not), so check again when a tune is added. Only arrows are written in: ↑ start, ↑↓ bar 2 beat 1, → half step; and `labelBars` puts (up) or (down) beside each bar's chord (`.way`).
 
 The chord quiz (24 Dec 2026, the player's ask: to be able to name the 3, 5 and 7 of a chord, off the home page, not as
 the focus; exercise `names`, `opt.one`). Reached only from the Progress page: "Chords to learn" at its top (`namesSection`)
@@ -229,7 +229,8 @@ reached from the note played after a slip; a right name in the wrong octave is a
 The deal on the page is the one played (`cur.deal`), and the next is dealt when a run ends. 90% passes.
 
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
-the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo), each with
+the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo, and Freight Trane in A♭, added 26 Dec 2026: Tommy
+Flanagan's 12-bar blues, its changes from the chart the player gave, ♯9s left off), each with
 a daily test (`openTest`, key `ft-<tune key>`): Top to bottom through the chorus from a start note picked for the day
 (`pickStart`, seeded by tune and date, written in beat 1 with its direction; `cur.start`, used by `sweepPath`). Only
 the first full run of the day at the tune's test tempo is kept (`tracker-tests`: `ftests`); later runs are practice
@@ -264,7 +265,7 @@ scale per type, used by `inScale`), `KINDS`/`PBARS` (progressions 25, 51, 251 as
 `TUNES`, `PATH`, `EV = 4`, `RULES`, `MIX_D`, `OPEN_MAX = 3`, `STUCK_DAYS = 4`, `CS = 18`, `ROUNDS = 4`,
 `NEAR = 0.75`, `IN_TUNE = 20`, `JOINCAP = 2`, `B3CAP = 4`, `CELL = 4`.
 
-**Tunes.** `TUNES` has three: Blues (`bl`, the plain Tenor Madness changes since 21 Dec 2026: I7 IV7 I7 I7 | IV7 IV7 I7
+**Tunes.** `TUNES` has six; the home page shows the five in `FOCUS_TUNES`. The first three: Blues (`bl`, the plain Tenor Madness changes since 21 Dec 2026: I7 IV7 I7 I7 | IV7 IV7 I7
 I7 | ii7 V7 I7 V7, the player's choice for a first tune), Autumn Leaves (`al`, minor: `k` is the relative major, so G minor is
 `k = 10`), Giant Steps (`gs`). A chord is `[semitones above k, index into TYPES, spell as sharp]`; `bars` is one word
 per bar of one or two chord letters, the second chord starting on beat 3. 4/4 only. `PATH` is the order they open
@@ -396,7 +397,7 @@ map, `callPitches` and the keyboard range. Plan question 6 (cello as its own pro
 - The listener has not yet been checked on the player's real bass or cello: run tools/listen-test.html (PLAN Phase 0).
   (The check page lists every input; the app itself needs `?any` to open a non-USB one.)
 - Timing is never judged (see latency above). One input channel. USB only by default.
-- Five chord types, two chords a bar at most (second on beat 3), 4/4 only, three tunes.
+- Five chord types, two chords a bar at most (second on beat 3), 4/4 only.
 - The piano needs a connection the first time; with no piano within 5 s, Music plays drums alone.
 - Stale or dead code: the comment above `LOW`/`HIGH` about "a row of the home page" and "Required/Additional"
   exercises is from Walker; `whyHere()` reads `EXERCISES[...].why`, which no exercise has; `ex.beats`, `ex.first` and
