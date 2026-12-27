@@ -204,6 +204,18 @@ is shown); a miss keeps the same one; New line (`#new-line`, beside Start) chang
 is practice with the notes hidden too; the next deal counts. Check of it: play `sim.cur().w.l` with Written off, and the exercise's
 own rules have to give 100%.
 
+Fix mistakes (27 Dec 2026, the player's design: wrong 99 times and right once is practising it wrong): a button beside Written on the same
+exercises and the custom quiz (`canFix`, `prefs.fix`, kept between pages). A miss is put right where it happened: Real-Time finishes the bar
+(`fixAfter`, from `judge`), Stepped waits for the grace (`fixFlag`), then `fixGo` empties the passage (the bar missed and the one before) and
+goes back to it, with a count-in in Real-Time (`playFrom(bar, wait)`, which `start()` uses too). Right this time: on without a break. Wrong
+again: `run.fix.drill`, the note is shown (`fixHints`, `.slot.hint`, worked out by `fixLine` after every note) and the passage has to be right
+`FIX_N` = 3 times in a row, the third with the note hidden; a miss starts the count again. Only the first beat missed is shown. Carry on
+(`#carry`, in Restart's place, `fixSkip`) puts the bars back as they were (`run.fix.snap`) and goes on: for a misheard note. A `near` or purple
+note does not stop it. Practice only: nothing is passed. The score is the first tries (`run.first`, `firstTry(r)`, used by `fRight` and
+`tallyTones`); `run.stops` counts the stops, and from `FIX_MANY` = 4 a slower tempo, or Written in Stepped, is suggested. In these runs the
+clicks are laid down as it goes (`run.metro`), so they can stop. The method (back a bar or two, then the note shown, then repeats) is one the
+player had seen somewhere; it is not in the video they sent (Brad Harrison Music, "Get Better At Music By Practicing Less").
+
 Up the chord, down the scale (24 Dec 2026, the player's design; `EXL` id `cs`, exercise `updown`; not the older
 exercise called Climb, whose flag is `climb`), third in the list: three bars, round and round through the chorus.
 `clPart(i)` says what a beat is: `start` (bar 1 beat 1, any chord tone from `CL_LO` to `CL_HI`, B♭1 to F2, the player's
