@@ -322,7 +322,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '26 Dec a'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '27 Dec a'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -485,12 +485,12 @@
     return null;
   }
   let homeTune = null; // the tune whose exercises the home page shows, or null for the list of tunes
-  const FOCUS_TUNES = [['bl', 10], ['al', 10], ['am', 0], ['gh', 3], ['ft', 8]]; // fewest tonal centres first: B♭ blues, Autumn Leaves in G minor, All of Me in C; then the player’s own additions, Groovin’ High in E♭ and Freight Trane in A♭
+  const FOCUS_TUNES = [['bl', 10], ['al', 10], ['am', 0], ['gh', 3, true], ['ft', 8]]; // [tune, key, hidden]. A hidden one is off the home page, but what was done on it is kept (Groovin’ High: 27 Dec 2026, the player’s wish; take its true off to bring it back). In order, fewest tonal centres first: B♭ blues, Autumn Leaves in G minor, All of Me in C; then the player’s own additions, Groovin’ High in E♭ and Freight Trane in A♭
   const FSTAGES = ['s', '60', '80', '100', '120', '140', '160'];
   const F_PASS = 0.9, F_PCT = Math.round(F_PASS * 100) + '%', F_RUN = 3, F_SPOTS = 3, F_LOOK = 5, F_TWICE = 2;
   const ftests = load('tracker-tests', []); // [{ d, t, key, stage, n, ok, miss: [beat], tn, out, start }]
   const fstate = load('tracker-focus', {}); // { tune key: { stage, since, drills: [{ id, t, where, won, days, row, rowDay, runs }] } }
-  const focusTunes = () => FOCUS_TUNES.map(([id, k]) => { const t = TUNES.find((x) => x.id === id); return { t, k, key: tkeyOf(t, k) }; });
+  const listTunes = () => FOCUS_TUNES.map(([id, k, hide]) => { const t = TUNES.find((x) => x.id === id); return { t, k, key: tkeyOf(t, k), hide }; }), focusTunes = () => listTunes().filter((o) => !o.hide);
   const fOf = (key) => (fstate[key] = fstate[key] || { stage: 's', since: 0, drills: [] });
   const testsOf = (key) => ftests.filter((x) => x.key === key);
   const testToday = (key) => testsOf(key).find((x) => x.d === today());
@@ -1509,7 +1509,7 @@
   // The weeks shown: the last four played (prefs.nspan 'w4', to begin with) or all of them.
   const INTV = ['1', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♯5', '6', '♭7', '7']; // a note that is not a chord tone, counted from the root
   // (a chord of the tunes is spelled as the tune has it: F♯m7, not G♭m7)
-  const chordByKey = (key) => { for (const o of focusTunes()) { const c = chordsOf(tuneChords(o.key)).find((x) => x.key === key); if (c) return c; } const i = key.indexOf('-'), type = TYPES.find((t) => t.id === key.slice(i + 1)); return type ? chordOf(+key.slice(0, i), type) : null; };
+  const chordByKey = (key) => { for (const o of listTunes()) /* (the hidden ones too: their chords can be on the Progress page) */ { const c = chordsOf(tuneChords(o.key)).find((x) => x.key === key); if (c) return c; } const i = key.indexOf('-'), type = TYPES.find((t) => t.id === key.slice(i + 1)); return type ? chordOf(+key.slice(0, i), type) : null; };
   function notesTotals() {
     const weeks = Object.keys(notesData).map(Number).sort((x, y) => x - y), all = prefs.nspan === 'all', use = all ? weeks : weeks.slice(-4), C = {}, P = {};
     use.forEach((w) => Object.keys(notesData[w]).forEach((key) => Object.keys(notesData[w][key]).forEach((m) => {

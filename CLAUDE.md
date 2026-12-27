@@ -265,7 +265,7 @@ scale per type, used by `inScale`), `KINDS`/`PBARS` (progressions 25, 51, 251 as
 `TUNES`, `PATH`, `EV = 4`, `RULES`, `MIX_D`, `OPEN_MAX = 3`, `STUCK_DAYS = 4`, `CS = 18`, `ROUNDS = 4`,
 `NEAR = 0.75`, `IN_TUNE = 20`, `JOINCAP = 2`, `B3CAP = 4`, `CELL = 4`.
 
-**Tunes.** `TUNES` has six; the home page shows the five in `FOCUS_TUNES`. The first three: Blues (`bl`, the plain Tenor Madness changes since 21 Dec 2026: I7 IV7 I7 I7 | IV7 IV7 I7
+**Tunes.** `TUNES` has six; the home page shows those in `FOCUS_TUNES` that are not marked hidden (its third value; `focusTunes()` leaves them out, `listTunes()` has them all). Groovin' High is hidden since 27 Dec 2026, the player's wish for now: its code and results stay. The first three: Blues (`bl`, the plain Tenor Madness changes since 21 Dec 2026: I7 IV7 I7 I7 | IV7 IV7 I7
 I7 | ii7 V7 I7 V7, the player's choice for a first tune), Autumn Leaves (`al`, minor: `k` is the relative major, so G minor is
 `k = 10`), Giant Steps (`gs`). A chord is `[semitones above k, index into TYPES, spell as sharp]`; `bars` is one word
 per bar of one or two chord letters, the second chord starting on beat 3. 4/4 only. `PATH` is the order they open
