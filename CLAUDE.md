@@ -207,12 +207,13 @@ own rules have to give 100%.
 Fix mistakes (27 Dec 2026, the player's design: wrong 99 times and right once is practising it wrong): a button beside Written on the same
 exercises and the custom quiz (`canFix`, `prefs.fix`, kept between pages). A miss is put right where it happened: Real-Time finishes the bar
 (`fixAfter`, from `judge`), Stepped waits for the grace (`fixFlag`), then `fixGo` empties the passage (the bar missed and the one before) and
-goes back to it, with a count-in in Real-Time (`playFrom(bar, wait)`, which `start()` uses too). Right this time: on without a break. Wrong
+goes back to it, with the notes played right before the miss written in, in grey, all the way through (`run.fix.had`, `.slot.had`), and with a count-in in Real-Time (`playFrom(bar, wait)`, which `start()` uses too). Right this time: on without a break. Wrong
 again: `run.fix.drill`, the note is shown (`fixHints`, `.slot.hint`, worked out by `fixLine` after every note) and the passage has to be right
 `FIX_N` = 3 times in a row, the third with the note hidden; a miss starts the count again. Only the first beat missed is shown. Carry on
 (`#carry`, in Restart's place, `fixSkip`) puts the bars back as they were (`run.fix.snap`) and goes on: for a misheard note. A `near` or purple
-note does not stop it. Practice only: nothing is passed. The score is the first tries (`run.first`, `firstTry(r)`, used by `fRight` and
-`tallyTones`); `run.stops` counts the stops, and from `FIX_MANY` = 4 a slower tempo, or Written in Stepped, is suggested. In these runs the
+note does not stop it. Practice only: no score is shown and nothing is passed, and every tempo is open (`shut` in `renderPrefs`). A run with
+no stops takes the place of a pass where the next deal depends on one. `tallyTones` is given the first tries (`run.first`, `firstTry(r)`);
+`run.stops` counts the stops, and from `FIX_MANY` = 4 a slower tempo, or Written in Stepped, is suggested. In these runs the
 clicks are laid down as it goes (`run.metro`), so they can stop. The method (back a bar or two, then the note shown, then repeats) is one the
 player had seen somewhere; it is not in the video they sent (Brad Harrison Music, "Get Better At Music By Practicing Less").
 
@@ -246,7 +247,9 @@ the range list on the Progress page (`customBar`, `cqOn`) puts a checkbox on eac
 coming back from a quiz), and a drop-down with the exercises (`cqList()`: all of `EXL`, so a new one is in it by itself, but never `cs`,
 whose lines were only checked on the tunes; `prefs.cqEx` keeps the choice). `openCustom` opens that exercise as `openTex` does (`exKind`,
 `cur.tex` with a null `key`) with `cur.quiz` = `{ set, back }`: the ticked chords one a bar in random order (`quizChords`), 12 bars, or more so that every chord
-comes once. Written, the training wheels and `tallyTones` work as on a tune. `quizDeal` makes a deal (chords, and the start note or
+comes once. The Order menu (27 Dec 2026, the player's design; `cqOrder`, Random each time the builder opens) also offers the progressions the ticked
+chords can make (`cqMoves`): ii V ii V, V I V I or ii V I I, four bars and so one line of the page each (`cur.quiz.moves`), in random order when there are several;
+a I may be a △7, a m7 or a 7 (a blues), and chords that fit none are left out. `cur.quiz.vary`: the order changes each run. Written, the training wheels and `tallyTones` work as on a tune. `quizDeal` makes a deal (chords, and the start note or
 numbers); after a run the next one waits in `cur.next` until `buildBars`. `quizRecord` scores it: 90% passes and moves the next run up a tempo
 (`toneRec('cq-<id>').at`), and goes in the practice history, never in `tracker-ex`. Every tempo is open. A quiz the phone closed is not brought back.
 Before that it asked a 3, 5 or 7 at random (`cur.q`, `cur.names.set`, `dealCustom`, `askWant`, `placeAsk`): that code is still there but nothing opens it.

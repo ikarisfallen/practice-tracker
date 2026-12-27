@@ -170,7 +170,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 0
 #fix.on { border-color: var(--accent); background: #1b2740; color: #fff; font-weight: 600; }
 #carry { flex: 1; font-size: 18px; font-weight: 650; }
 .bar.fixing { outline: 2px solid var(--warn); outline-offset: -2px; } /* Fix mistakes: the bars being put right */
-.slot.hint { color: var(--warn); } /* and the note shown after two misses */
+.slot.had { color: #93a1b3; } .slot.hint { color: var(--warn); } /* and the note shown after two misses */
 #status.big small { margin-left: 12px; font-size: 15px; font-weight: 500; text-align: left; line-height: 1.25; }
 #written[hidden], #new-line[hidden], #fix[hidden], #carry[hidden] { display: none; }
 #new-line { flex: none; width: 98px; padding: 0; }
@@ -590,6 +590,7 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .cq-tog.on { background: #1b2740; color: #fff; }
 .cq-pan { position: sticky; top: 0; z-index: 2; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
 .cq-ex { font: inherit; font-size: 16px; font-weight: 600; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 46px; width: 100%; padding: 0 12px; }
+.cq-ord:disabled { opacity: 1; color: var(--dim); }
 .cq-make { min-height: 46px; font-weight: 650; background: var(--accent); border-color: var(--accent); color: #fff; }
 .cq-make:disabled { background: var(--panel); border-color: var(--line); color: var(--dim); }
 .cq-box { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid #5a6676; border-radius: 5px; font-size: 15px; font-weight: 700; line-height: 1; color: #fff; }
