@@ -37,9 +37,12 @@
 
   <main id="chord" hidden>
     <p id="why-here" hidden></p>
-    <div class="seg" data-pref="mode">
-      <button data-v="step">Stepped</button>
-      <button data-v="rt">Real-Time</button>
+    <div id="mode-row">
+      <div class="seg" data-pref="mode">
+        <button data-v="step">Stepped</button>
+        <button data-v="rt">Real-Time</button>
+      </div>
+      <button id="written" hidden aria-pressed="false" title="Write in notes that fit the exercise, to play as they are">Written</button>
     </div>
     <div id="rt-opts">
       <div class="seg" data-pref="backing">
@@ -72,6 +75,7 @@
       <button class="key two" data-pc="1" aria-label="C sharp or D flat">C♯<i>D♭</i></button><button class="key two" data-pc="3" aria-label="D sharp or E flat">D♯<i>E♭</i></button><button class="key two" data-pc="6" aria-label="F sharp or G flat">F♯<i>G♭</i></button><button class="key two" data-pc="8" aria-label="G sharp or A flat">G♯<i>A♭</i></button><button class="key two" data-pc="10" aria-label="A sharp or B flat">A♯<i>B♭</i></button>
     </div>
     <div class="actions">
+      <button id="new-line" hidden>New line</button>
       <button id="go">Start</button>
       <button id="restart" hidden>Restart</button>
       <button id="report-btn" hidden aria-label="Open the last Walking report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M12 3v18M17 3v18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4 3.5h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="7" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="14.5" y="13" width="5" height="5" rx="1.2" fill="currentColor" opacity="0.55"/></svg></button>
@@ -156,7 +160,7 @@
         <button data-v="90">90</button>
       </div>
       <h3>Top note</h3>
-      <p>Where Top to bottom turns round at the top, in every test, drill and exercise. It turns at the bottom on F1.</p>
+      <p>The highest note Top to bottom and Approach notes ask for, with Written on or off. The lowest is F1.</p>
       <div class="seg" data-pref="top">
         <button data-v="55">G3</button>
         <button data-v="60">C4</button>

@@ -162,6 +162,13 @@ main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 0
 .seg button { flex: 1; height: 44px; border: 0; border-radius: 0; background: transparent; color: var(--dim); }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+#mode-row { display: flex; gap: 8px; flex: none; }
+#mode-row .seg { flex: 1; min-width: 0; }
+#written { flex: none; width: 98px; height: 46px; padding: 0; border-radius: 10px; background: transparent; color: var(--dim); }
+#written.on { border-color: var(--accent); background: #1b2740; color: #fff; font-weight: 600; }
+#written[hidden], #new-line[hidden] { display: none; }
+#new-line { flex: none; width: 98px; padding: 0; }
+.slot .wr { color: #c6d0dc; } /* Written: a note to play, a little dimmer than one played */
 #rt-opts { display: flex; gap: 8px; flex: none; }
 #rt-opts[hidden] { display: none; }
 #rt-opts .seg[data-pref="backing"] { flex: none; }

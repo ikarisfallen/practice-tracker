@@ -191,6 +191,18 @@ design): beat 3 on or off (`no3`; steps A to C with beat 1 alone were too easy),
 begin with), and Same again (a run not passed gives the same numbers, `cur.aimRep`). Only beat 3 on with all four on new
 numbers counts (`aimFull`); the rest is practice, open at every tempo.
 
+Written (27 Dec 2026, the player's design): a button beside Stepped / Real-Time on the four shown exercises (`canWrite`), off each
+time a page opens. It fills every beat with a note that fits the exercise (`writeLine`), to be played as it stands. `cur.wOn` is the
+switch, `cur.w` = `{ key, l }` the line (a pitch or null for a rest, by beat), made once for each deal (`dealKey`: the start note or
+the numbers); `written()` returns it, or null when off, and is what judging, drawing, `fN`, `fRight`, the screen keys and Stepped's
+repeats ask first. `placeWritten` judges: that pitch in that octave, every written note counts (beat 2 of walking too), and a slip
+does not move the line. Top to bottom's lines are random only in their start; walking adds beat 2 (a scale note between 1 and 3) and the
+side of beat 4; Approach notes the octaves and sides, never the half-point repeat, leaps of about an octave at most. Practice only: every
+tempo is open, nothing is passed or tallied, and the best goes in `tracker-ex` as `wbest`. A pass deals a new line (`cur.wNew` until it
+is shown); a miss keeps the same one; New line (`#new-line`, beside Start) changes it. A deal seen written (`cur.wSeen`, `seenLine()`)
+is practice with the notes hidden too; the next deal counts. Check of it: play `sim.cur().w.l` with Written off, and the exercise's
+own rules have to give 100%.
+
 Up the chord, down the scale (24 Dec 2026, the player's design; `EXL` id `cs`, exercise `updown`; not the older
 exercise called Climb, whose flag is `climb`), third in the list: three bars, round and round through the chorus.
 `clPart(i)` says what a beat is: `start` (bar 1 beat 1, any chord tone from `CL_LO` to `CL_HI`, B♭1 to F2, the player's
