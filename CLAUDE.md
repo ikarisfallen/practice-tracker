@@ -175,19 +175,20 @@ patterns are hidden; their code and results stay, `exDef` still finds them (hist
 brings one back.
 
 Top to bottom, walking (`tbw`, `opt.fill`, on the `sweep` exercise): beats 1 and 3 are the line of two a bar, beat 2 is
-any note, beat 4 a half step above or below the next beat 1. `fillWant(i)` judges; `fillNext`/`fillAt` follow the line
+any note (its hint, `MID_SVG`, a ring between two lines, says between, but any is taken), beat 4 a half step above or below the next beat 1. `fillWant(i)` judges; `fillNext`/`fillAt` follow the line
 after a slip (back to the line, on from the note played, or any chord tone on the next beat 1). Scored on beats 1, 3
 and 4 (`fN` is three a bar); a silent beat 2 costs a note. In Stepped the same pitch twice is taken only when it is
 what the beat wants, and never on beat 2 (it could be beat 1 ringing).
 
 Approach notes (`ap`, `opt.aim`, on the `sweep` exercise; 25 Dec 2026, the player's design; not the older join exercise
 of that name): beat 1 is a chord tone picked at random (`dealAim`, `cur.aim[bar]`, 1 3 5 7 equally often, never the same
-note two bars running, new after each full run), beat 2 a rest, beat 3 the nearest tone of its own chord above or below
+note two bars running, new after each full run), beat 2 any note between beats 1 and 3 (27 Dec 2026, the player's ask; it was a rest), beat 3 the nearest tone of its own chord above or below
 the next beat 1, or that same note when both chords have it, which is purple (`.slot.same`; its bar `.bar.rept`; orange means out of tune) and earns half a point (`n.same`) (never a non-chord tone: the player's rule), beat 4 a half step above or below it. The next number is
-under every arrow. Any octave, but the three belong together: `aimWant(i)` narrows beat 4 to the octave of beat 3 and
-beat 1 to a half step from beat 4; after a slip beat 1 is right in any octave. Scored on beats 1, 3 and 4; a note on
-the rest costs a note. Only beat 1 goes into `tallyTones`. Training wheels (`prefs.ap`, `apRow`, 25 Dec 2026, the player's
-design): beat 3 on or off (`no3`; steps A to C with beat 1 alone were too easy), the chord tones beat 1 is picked from (`ks`, only the 1 to
+under beat 3's ct and under beat 4's ½ (`HALF`, also in walking and the custom quiz: always a half step there), and beat 2 has the ring between two lines (`MID_SVG`). Any octave, but the three belong together: `aimWant(i)` narrows beat 4 to the octave of beat 3 and
+beat 1 to a half step from beat 4; after a slip beat 1 is right in any octave. Scored on beats 1, 3 and 4. Beat 2 earns nothing, but one
+that is not between, or a silent one, costs a note (`aimMid`: drawn plain, judged when beat 3 lands; any note will do when beats 1 and 3
+are the same or a half step apart, or either is wrong). Only beat 1 goes into `tallyTones`. Training wheels (`prefs.ap`, `apRow`, 25 Dec 2026, the player's
+design): beat 3 on or off (`no3`, which makes beats 2 and 3 both rests; steps A to C with beat 1 alone were too easy), the chord tones beat 1 is picked from (`ks`, only the 1 to
 begin with), and Same again (a run not passed gives the same numbers, `cur.aimRep`). Only beat 3 on with all four on new
 numbers counts (`aimFull`); the rest is practice, open at every tempo.
 
