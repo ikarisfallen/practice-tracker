@@ -229,17 +229,15 @@ the wrong octave, a `near` note and a silent beat are left out there). A chord i
 askings of its 3, 5 or 7 was a miss. `chordByKey` spells a chord as the tunes do. Back returns to the Progress page
 (`cur.names.back`).
 
-The custom quiz (25 Dec 2026, the player's design): "Build a custom quiz" at the top of the range list on the Progress
-page (`customBar`, `cqOn`) puts a checkbox on each chord, none ticked each time it is opened (`cqKeys`; kept coming back from a quiz);
-`prefs.cqN` keeps the kind of bar: 1 (a chord tone on beat 1), 2 (on 1 and 3, rests between) or 3 (walking: chord tone,
-any note, chord tone, a half step into the next beat 1; `opt.fill`, so scored like Top to bottom, walking). `openCustom`
-runs the `names` exercise with `cur.names.set`; `dealCustom` deals the chords at random and the line, `cur.q[beat]` =
-`{ midi, k, dir, turn }`: a random 3, 5 or 7, never the root, at the nearest pitch up (then down) from the one before, turning only when none of the chord's three is left that way
-(the arrow, `.turn`, stays on the note once it is played)
-(the player's ask: with the next one up each time, two chords fell into a loop). Walking has one ask past the end, on the
-first chord, for the last half step. `askWant` judges (`fillWant` hands over to it): the exact pitch, or the same tone
-reached from the note played after a slip; a right name in the wrong octave is a miss but is left out of `tallyTones`.
-The deal on the page is the one played (`cur.deal`), and the next is dealt when a run ends. 90% passes.
+The custom quiz (25 Dec 2026, the player's design; since 27 Dec 2026 it runs any exercise of the list): "Build a custom quiz" at the top of
+the range list on the Progress page (`customBar`, `cqOn`) puts a checkbox on each chord, none ticked each time it is opened (`cqKeys`; kept
+coming back from a quiz), and a drop-down with the exercises (`cqList()`: all of `EXL`, so a new one is in it by itself, but never `cs`,
+whose lines were only checked on the tunes; `prefs.cqEx` keeps the choice). `openCustom` opens that exercise as `openTex` does (`exKind`,
+`cur.tex` with a null `key`) with `cur.quiz` = `{ set, back }`: the ticked chords one a bar in random order (`quizChords`), 12 bars, or more so that every chord
+comes once. Written, the training wheels and `tallyTones` work as on a tune. `quizDeal` makes a deal (chords, and the start note or
+numbers); after a run the next one waits in `cur.next` until `buildBars`. `quizRecord` scores it: 90% passes and moves the next run up a tempo
+(`toneRec('cq-<id>').at`), and goes in the practice history, never in `tracker-ex`. Every tempo is open. A quiz the phone closed is not brought back.
+Before that it asked a 3, 5 or 7 at random (`cur.q`, `cur.names.set`, `dealCustom`, `askWant`, `placeAsk`): that code is still there but nothing opens it.
 
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
 the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo, and Freight Trane in A♭, added 26 Dec 2026: Tommy
