@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '27 Dec i'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '27 Dec j'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -3091,14 +3091,14 @@
   // notes: FREE_LO semitones or less earns none, FREE_HI or more all ten). A chord's score is its own four beats
   // (see freeRank). Kept in 'tracker-free', the last 30 runs on each tune; a run stopped inside
   // its first time round is shown but not kept. Sources for the table: see the (i) page (FREE_TABLE and Why).
-  const FREE_SAME = 0.75, FREE_FEW = 4, FREE_DULL = 10; // (sameness: one shape in FREE_SAME of a chord's bars, from FREE_FEW bars; what it and a number never played each cost)
+  const FREE_SAME = 0.75, FREE_FEW = 4, FREE_DULL = 20, FREE_NEVER = 15; // (sameness: one shape in FREE_SAME of a chord's bars, from FREE_FEW bars, costs FREE_DULL; each number never played costs FREE_NEVER)
   const FREE_REPS = [1, 2, 3, 4, 6, 8], FREE_LO = 12, FREE_HI = 24, FREE_MIN = 8, FREE_POOL = 5; // (FREE_MIN: the notes a run needs to be scored, and the beats a chord needs to be ranked; FREE_POOL: the runs a chord is judged over)
   const FREE_TABLE = [
     ['Beats 1 and 3', ['A chord tone (1 3 5 7): 1 point', 'The 6th or the 9th: 0.75', 'Another note of the scale: 0.5', 'Beat 3 only: a note outside the scale that passes by half steps from beat 2 to beat 4 (a chromatic run): 1 point, marked with an arrow']],
     ['Beat 2', ['A chord tone or a note of the scale: 1 point', 'A note outside the scale a half step from beat 3: 1 point']],
     ['Beat 4', ['A half step above or below the note you land on: 1 point', 'A scale step from it, or the fifth above it: 0.75', 'Another note of the scale: 0.5']],
     ['Everything else', ['A note outside the scale that leads nowhere, or no note: 0', 'The same note as the beat before: half of what it would earn', 'Timing is not scored, and neither is tuning: how well in tune you were is shown beside the score']],
-    ['Each chord', ['A chord\u2019s score is the points earned on its own four beats over your last ' + FREE_POOL + ' runs on the tune, as a percentage', 'Less ' + FREE_DULL + ' when there is one of its numbers (1 3 5 7) you never play, and less ' + FREE_DULL + ' when three quarters of its bars or more have the same shape (the same numbers in the same order)', 'Solid from 90, getting there from 75, work on this below that. A chord needs ' + FREE_MIN + ' beats to be ranked']],
+    ['Each chord', ['A chord\u2019s score is the points earned on its own four beats over your last ' + FREE_POOL + ' runs on the tune, as a percentage', 'Less ' + FREE_NEVER + ' for each of its numbers (1 3 5 7) you never play, and less ' + FREE_DULL + ' when three quarters of its bars or more have the same shape (the same numbers in the same order)', 'Solid from 90, getting there from 75, work on this below that. A chord needs ' + FREE_MIN + ' beats to be ranked']],
     ['The whole song', ['Out of 100: 90 for the notes and 10 for range. Range is the span that holds most of your notes (the middle four fifths of them): an octave or less earns nothing, two octaves or more all 10', 'Range is not part of a chord\u2019s score']]];
   const freeData = load('tracker-free', {}); // { tune key: [{ d, t, stage, reps, score, notes, span, ch: { chord key: [points, notes] } }] }
   const freeList = (key) => freeData[key] || [];
@@ -3137,6 +3137,7 @@
     bar.fpd = true;
     const before = b ? r.bars[b - 1].notes[3] : F.last, land = b < BARS - 1 ? r.bars[b + 1].notes[0] : r.carry || null, to = chordOn(((b + 1) % BARS) * 4);
     let sum = 0, of = 0;
+    const ps = [-1, -1, -1, -1]; // what each beat earned (-1: not reached)
     N.forEach((n, s) => {
       const i = b * 4 + s, ch = chordOn(i), prev = s ? N[s - 1] : before, next = s < 3 ? N[s + 1] : land, home = ch; // (a chord is scored on its own four beats: beat 4 is how it is left)
       if (!n && r.cut) return; // (stopped here: a beat not reached is not a missed one)
@@ -3181,6 +3182,7 @@
       const c = F.ch[home.key] = F.ch[home.key] || { name: home.name, p: 0, n: 0, lost: {}, lo: 999, hi: 0 };
       c.p += p; c.n++; if (p < 1) c.lost[lost] = (c.lost[lost] || 0) + 1;
       if (n && s < 3) { c.lo = Math.min(c.lo, n.midi); c.hi = Math.max(c.hi, n.midi); }
+      ps[s] = p;
       F.beat[s][0] += p; F.beat[s][1]++; F.pts += p; F.n++; F.rp += p; F.rn++; sum += p; of++;
       lines.push('Beat ' + (s + 1) + ': ' + why + ' (' + fpNum(p) + ')');
     });
@@ -3192,6 +3194,7 @@
       S[sh] = (S[sh] || 0) + 1;
     });
     if (!of) return;
+    F.bars.push([b].concat(N.map((n) => (n ? Math.round(n.midi) : 0)), land ? Math.round(land.midi) : 0, ps)); // the bar as played: its place, four notes, the note landed on, four scores (see freeBars)
     bar.fpc = sum >= of - 0.5 ? 'good' : sum >= of / 2 ? 'part' : 'bad';
     note(b, 'Bar ' + (b + 1) + ': ' + fpNum(sum) + ' of ' + of + '. ' + lines.join('. ') + '.', sum >= of - 0.5 ? '' : 'warn');
   }
@@ -3244,10 +3247,10 @@
     const rng = Math.round(Math.max(0, Math.min(1, (span - FREE_LO) / (FREE_HI - FREE_LO))) * 10), notes = Math.round(F.pts / F.n * 90), kept = r.done || r.round > 1;
     const res = { d: today(), t: Date.now(), stage: r.stage, reps: r.done ? r.reps : r.round - 1, score: notes + rng, notes, rng, span, lo, hi, n: F.n, ch: {}, lost: {} };
     Object.keys(F.ch).forEach((k) => { res.ch[k] = [Math.round(F.ch[k].p * 100) / 100, F.ch[k].n]; if (Object.keys(F.ch[k].lost).length) res.lost[k] = F.ch[k].lost; });
-    res.bt = F.b; res.dg = F.d; res.ld = F.l; res.sh = F.sh; // by chord: each beat's points and times, how often each number was played and landed on, the shapes of its bars
+    res.bt = F.b; res.dg = F.d; res.ld = F.l; res.sh = F.sh; res.br = F.bars; // by chord: each beat's points and times, how often each number was played and landed on, the shapes of its bars
     const before = freeList(key).slice(-FREE_POOL), pool = before.slice(1 - FREE_POOL).concat(res); // (pool: the runs each chord is judged over, this one last)
     if (kept) {
-      const l = freeData[key] = freeList(key); l.push(res); while (l.length > 30) l.shift();
+      const l = freeData[key] = freeList(key); l.push(res); while (l.length > 30) l.shift(); l.slice(0, -FREE_POOL).forEach((x) => { delete x.br; }); // (the bars are only kept for the runs a chord is judged over)
       save('tracker-free', freeData);
       const d = log[today()] = log[today()] || {}, lk = pkey(cur.key), ll = d[lk] = d[lk] || []; if (!ll.includes(r.stage)) { ll.push(r.stage); save('tracker-log', log); }
     }
@@ -3271,11 +3274,36 @@
       const nB = B[1] + B[3] + B[5] + B[7], nD = sum(D), shapes = Object.keys(S).sort((x, y) => S[y] - S[x]), nS = sum(shapes.map((k) => S[k]));
       if (!nB) return null;
       const base = (B[0] + B[2] + B[4] + B[6]) / nB * 100, never = nD >= FREE_MIN ? [0, 1, 2, 3].filter((k) => !D[k]) : [], same = nS >= FREE_FEW && S[shapes[0]] / nS >= FREE_SAME;
-      const loss = (k) => (B[k * 2 + 1] - B[k * 2]) / nB * 100, dull = (never.length ? FREE_DULL : 0) + (same ? FREE_DULL : 0);
-      const costs = [['b13', loss(0) + loss(2)], ['b2', loss(1)], ['b4', loss(3)], ['never', never.length ? FREE_DULL : 0], ['shape', same ? FREE_DULL : 0]].sort((x, y) => y[1] - x[1]);
+      const loss = (k) => (B[k * 2 + 1] - B[k * 2]) / nB * 100, dull = never.length * FREE_NEVER + (same ? FREE_DULL : 0);
+      const costs = [['b13', loss(0) + loss(2)], ['b2', loss(1)], ['b4', loss(3)], ['never', never.length * FREE_NEVER], ['shape', same ? FREE_DULL : 0]].sort((x, y) => y[1] - x[1]);
       let nx = null; for (let i = 0; i < len && !nx; i++) if (chordOnT(tc, i).key === ch.key && chordOnT(tc, (i + 1) % len).key !== ch.key) nx = chordOnT(tc, (i + 1) % len); // the chord it leads to
       return { ch, nx, B, D, Ld, S, shapes, nD, nS, nL: sum(Ld), base, dull, never, same, loss, score: Math.max(0, Math.round(base - dull)), why: costs[0][1] >= 1 ? costs[0][0] : null, cost: Math.round(costs[0][1]), sure: nB >= FREE_MIN };
     }).filter(Boolean);
+  }
+  // Every recent time a chord was played (27 Dec 2026, the player's ask: to compare how it is got through each time):
+  // the last FREE_SHOW bars with it from the runs judged, put in the order of the tune's bars, the newest first within
+  // a bar. A chord that has half a bar is shown as that half. After its notes comes the note played next.
+  const FREE_SHOW = 12;
+  function freeBars(r, pool, tc) {
+    const on = (b, s) => chordOnT(tc, b * 4 + s), degOf = (c, m) => { const k = c.pcs.indexOf(m % 12); return k >= 0 ? c.degs[k] : CL_DEG[(m % 12 - c.root + 12) % 12]; };
+    const all = [];
+    pool.slice().reverse().forEach((x) => (x.br || []).slice().reverse().forEach((B) => { const mine = [0, 1, 2, 3].filter((k) => on(B[0], k).key === r.ch.key); if (mine.length && mine.some((k) => B[1 + k]) && mine.every((k) => B[6 + k] >= 0)) all.push({ B, mine, at: all.length }); }));
+    const pick = all.slice(0, FREE_SHOW).sort((x, y) => x.B[0] - y.B[0] || x.mine[0] - y.mine[0] || x.at - y.at), box = el('div', 'fp-bars');
+    if (!pick.length) return null;
+    if (pick.every((x) => x.mine.length < 4)) box.classList.add('halves');
+    pick.forEach((x) => {
+      const B = x.B, bar = el('div', 'fp-b'), row = el('div', 'fp-bn'), last = x.mine[x.mine.length - 1], nx = last < 3 ? B[2 + last] : B[5];
+      bar.append(el('span', 'fp-bh', 'Bar ' + (B[0] + 1) + (x.mine.length < 4 ? ', beats ' + (x.mine[0] + 1) + '\u2013' + (last + 1) : '')));
+      x.mine.forEach((k) => {
+        const m = B[1 + k], p = B[6 + k], c = el('span', 'fp-n ' + (p < 0 ? 'off' : p >= 1 ? 'ok' : p ? 'some' : 'no'));
+        c.append(el('b', '', m ? noteName(m) : '\u2013'), el('i', '', m ? degOf(r.ch, m) : ''));
+        row.append(c);
+      });
+      { const c = el('span', 'fp-n to'); c.append(el('b', '', nx ? '\u2192' + noteName(nx) : ''), el('i', '', nx ? 'next' : '')); row.append(c); }
+      row.style.gridTemplateColumns = 'repeat(' + (x.mine.length + 1) + ', minmax(0, 1fr))';
+      bar.append(row); box.append(bar);
+    });
+    return { box, n: pick.length };
   }
   // What cost a chord most, as a sentence, and the exercise for it: [text, exercise id, chords].
   function freeWhy(r) {
@@ -3301,11 +3329,13 @@
     list.textContent = '';
     list.append(el('h3', 'day-head first', 'Free play \u00b7 ' + cur.name + ' \u00b7 ' + res.score), el('p', 'pick-note', 'At ' + res.stage + ', ' + (res.reps >= L.all ? (L.all === 1 ? 'once round' : L.all + ' times round') : 'stopped in round ' + (res.reps + 1) + ' of ' + L.all) + ', ' + F.mids.length + ' notes.' + (kept ? '' : ' Stopped inside the first time round: shown, but not kept.')));
     const tc = tuneChords(cur.fp.key), np = L.pool.length, rows = freeRank(L.pool, tc), ranked = rows.filter((r) => r.sure).sort((x, y) => x.score - y.score), work = ranked.filter((r) => r.score < 90).slice(0, 3);
+    const shown = el('div', 'fp-shown');
     const tone = (r) => (!r.sure ? 'few' : r.score >= 90 ? 'good' : r.score >= 75 ? 'warn' : 'bad'), say2 = el('p', 'fp-mapsay', 'Tap a chord to see what is behind its score.');
     const tell = (r, at) => {
       list.querySelectorAll('.asked').forEach((x) => x.classList.remove('asked')); at.classList.add('asked');
       const beats = [0, 1, 2, 3].map((k) => (r.B[k * 2 + 1] ? Math.round(r.B[k * 2] / r.B[k * 2 + 1] * 100) : '\u2013')).join(', '), deg = (k) => (k < 4 ? r.ch.degs[k] : 'other');
-      say2.textContent = '';
+      say2.textContent = ''; shown.textContent = '';
+      { const bs = freeBars(r, L.pool, tc); if (bs) shown.append(el('p', 'fp-cap', 'The last ' + (bs.n > 1 ? bs.n + ' times' : 'time') + ' you played ' + r.ch.name + ', in the tune\u2019s order, newest first. Green earned full points, amber part, red none.'), bs.box); setTimeout(() => { list.scrollTop = Math.max(list.scrollTop, Math.min(list.scrollHeight - list.clientHeight, list.scrollTop + say2.getBoundingClientRect().top - list.getBoundingClientRect().top - 8)); }, 0); } // (as much of the bars in sight as fits, the summary still above them)
       say2.append(el('b', 'fp-ms ' + tone(r), r.ch.name + ' ' + r.score + ': ' + { few: 'too few notes to rank yet', good: 'solid', warn: 'getting there', bad: 'work on this' }[tone(r)] + '. '),
         'Notes ' + Math.round(r.base) + '%' + (r.dull ? ', less ' + r.dull + ' for sameness' : '') + '. Beats 1 to 4: ' + beats + '. ' +
         (r.nD ? 'You played the ' + [0, 1, 2, 3].map((k) => r.ch.degs[k] + ' ' + Math.round(r.D[k] / r.nD * 100) + '%').join(', ') + '. ' : '') +
@@ -3324,7 +3354,7 @@
     });
     const chips = el('div', 'fp-chips');
     rows.forEach((r) => { const c = el('button', 'fp-chip'); c.append(el('b', '', r.ch.name), el('span', 'fp-ms ' + tone(r), r.sure ? String(r.score) : '\u2013')); c.onclick = () => tell(r, c); chips.append(c); });
-    list.append(el('h3', 'day-head', 'Every chord'), chips, say2);
+    list.append(el('h3', 'day-head', 'Every chord'), chips, say2, shown);
     if ($('report').hidden) history.pushState({ report: 1 }, '');
     $('report').hidden = false; list.scrollTop = 0;
   }
@@ -3705,7 +3735,7 @@
       buildBars();
       if (cur.deal) cur.deal.used = true;
       run = { rt, fixing: fixOn(), first: {}, stops: 0, act: Date.now(), ex: exercise(), stage: rt ? prefs.tempo : 's', pos: 0, good: 0, judged: 0, round: 1, stats: {}, ev: [], total: 0, sBars: 0, sGood: 0, sWhy: {}, cN: 0, cSum: 0, cIn: 0, cLean: 0, drops: [], crowd: [], lvl: {}, bars: Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null })) };
-      if (run.ex.fp) { run.reps = freeReps(); run.fp = { pts: 0, n: 0, rp: 0, rn: 0, rounds: [], ch: {}, beat: [[0, 0], [0, 0], [0, 0], [0, 0]], mids: [], runs: [], b: {}, d: {}, l: {}, sh: {}, last: null }; }
+      if (run.ex.fp) { run.reps = freeReps(); run.fp = { pts: 0, n: 0, rp: 0, rn: 0, rounds: [], ch: {}, beat: [[0, 0], [0, 0], [0, 0], [0, 0]], mids: [], runs: [], b: {}, d: {}, l: {}, sh: {}, bars: [], last: null }; }
       if (marks(run.ex)) tally(); else score(0);
       if (rt) {
         if (latency === null) latency = (c.outputLatency || 0.04) + 0.02;

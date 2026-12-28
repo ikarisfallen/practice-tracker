@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v76'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v77'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -270,7 +270,7 @@ time round is shown but not kept) and `freeShow` puts the results on the report 
 The report (27 Dec 2026, the player's aim: which chords earn the least, and why, so as to build an exercise on them; before it came a table of
 every pitch, one of each chord's scale and a grid of stat cards, none of which spoke to them). `freeRank(pool, tc)` scores each chord over the
 last `FREE_POOL` = 5 runs: the points earned on its own four beats as a percentage (beat 4 is how the chord is left; until this version a chord
-was given the beat 4 before it), less `FREE_DULL` = 10 when one of its numbers was never played (from `FREE_MIN` = 8 notes) and less 10 when
+was given the beat 4 before it), less `FREE_NEVER` = 15 for each of its numbers never played (from `FREE_MIN` = 8 notes) and less `FREE_DULL` = 20 when
 one shape (the numbers of a bar in order, a half-bar chord has two) fills `FREE_SAME` = 0.75 of its bars (from `FREE_FEW` = 4): a chord always
 played 1 5 1 5 is not wrong but is the hand shape the player wants out of. The penalties and the cut-offs (solid from 90, getting there from
 75) are the app's own guess. `why` is what cost most: beats 1 and 3, beat 2, beat 4, a number never played, one shape. The page shows "Work on
@@ -278,7 +278,10 @@ these", the three lowest chords under 90 (`.fp-work`), each with that reason in 
 for it: Top to bottom on the chord for wrong notes, Approach notes on the chord for sameness, Approach notes on the chord and the next for
 beat 4. `freeDrill` opens it as a custom quiz (two Backs first, through `afterBack`, run by the popstate handler, so Back from the quiz goes to
 the Progress page, then home). Under it "Every chord" has a chip a chord with its score (`.fp-chip`, four to a line), and tapping a chord says
-what is behind its score: beats, numbers, landings, shapes. All on one phone screen. Kept with each run for it, by chord: `bt` (points and
+what is behind its score: beats, numbers, landings, shapes, and under that every recent time the chord was played (`freeBars`, the player's ask,
+to compare how it is got through each time: the last `FREE_SHOW` = 12 bars with it, in the tune's bar order, newest first within a bar, a
+half-bar chord as its half, each note with its number and coloured by what it earned, then the note played next). The bars are kept with a
+run as `br` (bar, four notes, the note landed on, four scores), only for the last `FREE_POOL` runs. Without a chord tapped it is one phone screen. Kept with each run for it, by chord: `bt` (points and
 times by beat), `dg` (times each number, fifth count other notes), `ld` (landings, by `freeVisit`), `sh` (shapes). The whole-song score is in
 the heading, the status line and the home row.
 Tuning and timing
