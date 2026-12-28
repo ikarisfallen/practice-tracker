@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec k'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec l'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -2401,6 +2401,7 @@
     $('undo').hidden = !run || run.rt;
     $('written').hidden = !canWrite(); $('written').disabled = !!run; $('written').classList.toggle('on', !!(cur && cur.wOn)); $('written').setAttribute('aria-pressed', !!(cur && cur.wOn));
     $('new-line').hidden = !!run || !canWrite() || !(cur.wOn || seenLine());
+    $('hear').hidden = !!run || !written(); $('hear').textContent = hear ? 'Stop' : 'Play'; // (Written: the line as sound, see hearLine)
   }
 
   // The running score at the bottom: points so far out of 16, and a bar that fills toward the pass mark.
@@ -2649,6 +2650,7 @@
   }
   function buildBars() {
     const box = $('bars');
+    hearStop(); // (a written line being played belongs to the bars drawn before)
     box.textContent = ''; slots = []; barEls = []; labels = []; whys = [];
     if (cur.quiz && cur.next) { Object.assign(cur, cur.next); cur.next = null; } // the custom quiz: the next deal goes on the page
     cur.wNew = false; if (written()) cur.wSeen = dealKey();
@@ -4606,6 +4608,36 @@
     if (run.ex.updown) return clWant(i).want;
     return (i & 3) === 0 && callM[b] !== undefined ? callM[b] : null;
   }
+  // Written: Play, beside Start, sounds the line as it stands (28 Dec 2026, the player's ask: to hear what it should
+  // sound like), one note a beat at the page's tempo, a rest silent, with the cursor on the beat. Each note is at its
+  // own pitch, a saw wave under a low-pass filter: its overtones are what a phone's speaker gives of a low F.
+  // A second tap stops it, as does anything that draws the bars again (Start, New line, another page) or Back.
+  let hear = null;
+  function hearStop() {
+    if (!hear) return;
+    hear.nodes.forEach((o) => { try { o.stop(); } catch (e) { /* not started yet, or over */ } }); hear.timers.forEach(clearTimeout);
+    hear = null; if (!run) markNow(-1); $('hear').textContent = 'Play';
+  }
+  function hearLine() {
+    if (hear) { hearStop(); return; }
+    const l = written();
+    if (run || !l) return;
+    const c = getCtx(), spb = 60 / (+prefs.tempo || 80), t0 = c.currentTime + 0.12;
+    if (c.state === 'suspended') c.resume();
+    hear = { nodes: [], timers: [] };
+    l.forEach((m, i) => {
+      const t = t0 + i * spb;
+      hear.timers.push(setTimeout(() => markNow(i), (t - c.currentTime) * 1000));
+      if (m === null) return;
+      const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), hz = 440 * Math.pow(2, (m - 69) / 12), len = Math.min(spb * 0.95, 1.2);
+      o.type = 'sawtooth'; o.frequency.value = hz; f.type = 'lowpass'; f.frequency.value = Math.max(700, hz * 6); f.Q.value = 0.7;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.012); g.gain.exponentialRampToValueAtTime(0.18, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(f); f.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.02);
+      hear.nodes.push(o);
+    });
+    hear.timers.push(setTimeout(hearStop, (t0 + l.length * spb - c.currentTime) * 1000 + 100));
+    $('hear').textContent = 'Stop';
+  }
   function beep(midi) { // the note, an octave up so that a phone's speaker can sound it
     const c = getCtx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
     o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi + 12 - 69) / 12);
@@ -4637,7 +4669,7 @@
   $('progress-back').onclick = () => history.back();
   $('progress-close').onclick = () => history.go(-pstack.length);
   let afterBack = null; // (a step to take once the Back just asked for has happened: see freeDrill)
-  window.addEventListener('popstate', (e) => { setTimeout(() => { const g = afterBack; afterBack = null; if (g) g(); }, 0); if (!$('progress').hidden) { pstack.length = (e.state && e.state.progress) || 0; if (pstack.length) renderProgress(); else $('progress').hidden = true; } else if (!$('report').hidden) $('report').hidden = true; else if (!$('fb').hidden) $('fb').hidden = true; else if (!$('today').hidden) $('today').hidden = true; else if (!$('backup').hidden) $('backup').hidden = true; else if (!$('info').hidden) $('info').hidden = true; else if (cur && (cur.names || cur.quiz)) { pstack = (cur.names || cur.quiz).back; closeChord(); $('progress').hidden = false; renderProgress(); } else if (cur && cur.ret) { const r = cur.ret; stop(); openTune(r.t, r.k); } else if (cur) closeChord(); else if (homeTune) { homeTune = null; renderHome(); } }); // (ret: an exercise opened from a tune's report goes back to the tune)
+  window.addEventListener('popstate', (e) => { hearStop(); setTimeout(() => { const g = afterBack; afterBack = null; if (g) g(); }, 0); if (!$('progress').hidden) { pstack.length = (e.state && e.state.progress) || 0; if (pstack.length) renderProgress(); else $('progress').hidden = true; } else if (!$('report').hidden) $('report').hidden = true; else if (!$('fb').hidden) $('fb').hidden = true; else if (!$('today').hidden) $('today').hidden = true; else if (!$('backup').hidden) $('backup').hidden = true; else if (!$('info').hidden) $('info').hidden = true; else if (cur && (cur.names || cur.quiz)) { pstack = (cur.names || cur.quiz).back; closeChord(); $('progress').hidden = false; renderProgress(); } else if (cur && cur.ret) { const r = cur.ret; stop(); openTune(r.t, r.k); } else if (cur) closeChord(); else if (homeTune) { homeTune = null; renderHome(); } }); // (ret: an exercise opened from a tune's report goes back to the tune)
   $('go').onclick = () => (run ? stop(true) : start());
   $('report-btn').onclick = () => { const s = cur && sessionsOf(cur.key).slice(-1)[0]; if (s) showReport(s); };
   $('restart').onclick = () => { if (endRun()) { say(''); start(); } };
@@ -4646,6 +4678,7 @@
   $('written').onclick = () => { if (run || !canWrite()) return; cur.wOn = !cur.wOn; reDeal(); };
   $('fix').onclick = () => { if (run || !canFix()) return; prefs.fix = !prefs.fix; save('tracker-prefs', prefs); whyHere(); say(''); renderPrefs(); };
   $('carry').onclick = fixSkip;
+  $('hear').onclick = hearLine;
   $('new-line').onclick = () => { if (run || !canWrite()) return; if (!cur.wNew) newLine(); reDeal(); }; // (one already dealt, after a pass, is shown first)
   document.querySelectorAll('#grid-view button').forEach((b) => {
     b.onclick = () => {

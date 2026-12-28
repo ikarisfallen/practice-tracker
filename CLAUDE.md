@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v88'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v89'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -225,7 +225,7 @@ does not move the line. Top to bottom's lines are random only in their start; wa
 side of beat 4; Approach notes the octaves and sides, never the half-point repeat, leaps of about an octave at most. Practice only: every
 tempo is open, nothing is passed or tallied, and the best goes in `tracker-ex` as `wbest`. A pass deals a new line (`cur.wNew` until it
 is shown); a miss keeps the same one; New line (`#new-line`, beside Start) changes it. A deal seen written (`cur.wSeen`, `seenLine()`)
-is practice with the notes hidden too; the next deal counts. Check of it: play `sim.cur().w.l` with Written off, and the exercise's
+is practice with the notes hidden too; the next deal counts. Play (`#hear`, between New line and Start, 28 Dec 2026, the player's ask: to hear what the line should sound like; `hearLine`, `hearStop`) sounds the written line, one note a beat at the page's tempo with the cursor on the beat, each note at its own pitch as a filtered saw wave (no chords or click with it); a second tap, Start, New line, another page or Back stops it. Check of it: play `sim.cur().w.l` with Written off, and the exercise's
 own rules have to give 100%.
 
 Fix mistakes (27 Dec 2026, the player's design: wrong 99 times and right once is practising it wrong): a button beside Written on the same
