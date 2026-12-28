@@ -631,3 +631,24 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .fp-n.ok b { color: #6fdc92; } .fp-n.some b { color: var(--warn); } .fp-n.no b { color: #ff8a80; } .fp-n.off b, .fp-n.to b { color: var(--dim); font-weight: 500; }
 .fp-n.other { opacity: .45; }
 .fp-bars.halves { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fp-bars { grid-template-columns: minmax(0, 1fr); } .fp-bars.halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fp-line { display: flex; gap: 4px; margin-top: 3px; } .fp-part { min-width: 0; } .fp-part .fp-bn { margin-top: 1px; }
+.fp-part.me { padding: 2px 3px 3px; border: 1px solid var(--accent); border-radius: 6px; background: #1b2740; }
+.fp-part.pre, .fp-part.post { padding: 3px 0 0; opacity: .8; }
+.fp-part.pre { -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,.15), #000 70%); mask-image: linear-gradient(to right, rgba(0,0,0,.15), #000 70%); }
+.fp-part.post { -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,.15), #000 70%); mask-image: linear-gradient(to left, rgba(0,0,0,.15), #000 70%); }
+.fp-bars.halves .fp-n b { font-size: 11.5px; }
+.fp-chip { flex-direction: column; align-items: stretch; gap: 1px; padding: 6px 6px 5px; text-align: left; }
+.fp-ch { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; min-width: 0; }
+.fp-chip b { font-size: 13.5px; } .fp-chip .fp-ms { font-size: 13.5px; }
+.fp-cw { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; }
+.fp-do { margin: 6px 6px 0 2px; } .fp-do .lv-warm { margin-top: 6px; min-height: 38px; font-size: 14px; width: 100%; }
+.fp-dn { font-style: normal; font-weight: 700; color: #ff8a80; margin-right: 3px; }
+.fp-dn { font-size: 9px; vertical-align: 1px; }
+.fp-last { margin-top: 0; min-height: 38px; font-size: 14px; } #ap-row .fp-last { margin-top: 8px; }
+.fp-st { font-size: 16px; margin-bottom: 5px; }
+.fp-sl { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 0 8px; padding: 3px 0; border-top: 1px solid var(--line); }
+.fp-sl > b { font-size: 12.5px; } .fp-sv { display: flex; flex-wrap: wrap; gap: 1px 12px; }
+.fp-bit.good, .fp-sv.good { color: #6fdc92; } .fp-bit.warn { color: var(--warn); } .fp-bit.bad, .fp-sv.bad { color: #ff8a80; } .fp-bit.dim { color: var(--dim); }
+.fp-do .lv-warm { margin-top: 2px; }
+#ap-row .fp-last { margin-top: 0; min-height: 46px; align-self: center; }
