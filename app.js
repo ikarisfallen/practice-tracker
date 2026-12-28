@@ -444,7 +444,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec r'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec s'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -642,7 +642,8 @@
   // picks one at random; any other page takes pickStart's.
   const zigFits = (st) => { if (!opt().zig || !hexOf(0)) return true; const a = zigStep(1, st, null, chordOn(1)), p1 = { midi: a.want, dir: a.dir }, p2 = { midi: zigStep(2, p1, st, chordOn(2), chordOn(0)).want, dir: a.dir }; return !!a.hex && !!zigStep(3, p2, p1, chordOn(3)).hex; };
   function zigStart() { let st = pickStart(chordOn(0), Math.random()); for (let n = 0; n < 200 && !zigFits(st); n++) st = pickStart(chordOn(0), Math.random()); return st; }
-  const startLine = (st) => 'start on ' + noteName(st.midi) + ', going ' + (st.dir > 0 ? 'up' : 'down');
+  // (ch: the chord the note is on, the page's first when not given. It is named as that chord spells it: F♯ on Bm7, not G♭)
+  const startLine = (st, ch) => 'start on ' + (ch || cur ? noteAs(ch || chordOn(0), st.midi) : noteName(st.midi)) + ', going ' + (st.dir > 0 ? 'up' : 'down');
   // The chorus as chords one after another: [{ ch, at (its first beat), len (beats) }].
   const segsC = {};
   function segsOf(key) {
@@ -1280,7 +1281,7 @@
       const F = fOf(o.key), mine = testsOf(o.key), tt = testToday(o.key), sec = el('section', 'tune'), head = el('button', 'tune-head'), text = el('span', 'tune-text'), n = fStreak(o.key);
       const tc = tuneChords(o.key), st = tt ? null : pickStart(chordOnT(tc, 0), o.key + '|' + today());
       text.append(el('b', '', tname(o.t, o.k)), el('span', 'tune-lv', 'Test ' + stName(F.stage) + (n ? ' · passed ' + n + ' of ' + F_RUN + ' days in a row' : ' · pass it ' + F_RUN + ' days in a row to move up')));
-      text.append(el('span', '', tt ? 'Today: ' + tt.ok + ' of ' + tt.n + ' notes (' + Math.round(tt.ok / tt.n * 100) + '%)' + (fpass(tt) ? ' ✓' : '') + (tt.tn === null ? '' : ' · in tune ' + tt.tn + '%') : 'Today\u2019s test: ' + startLine(st)));
+      text.append(el('span', '', tt ? 'Today: ' + tt.ok + ' of ' + tt.n + ' notes (' + Math.round(tt.ok / tt.n * 100) + '%)' + (fpass(tt) ? ' ✓' : '') + (tt.tn === null ? '' : ' · in tune ' + tt.tn + '%') : 'Today\u2019s test: ' + startLine(st, chordOnT(tc, 0))));
       head.append(text);
       if (mine.length > 1) head.insertAdjacentHTML('beforeend', spark(mine.slice(-12).map((x) => Math.round(x.ok / x.n * 100))));
       head.onclick = goTest(o);
@@ -1905,7 +1906,7 @@
     whyHere();
     const head = r.fixing ? fixSum(r) : R.ok + ' of ' + N + ' notes (' + Math.round(R.ok / N * 100) + '%)' + (pass ? ' \u2713' : '') + '.' + more;
     const what = cur.quiz.vary ? (cur.quiz.moves ? 'the progressions in a new order' : 'the chords in a new order') : E.aim ? 'new numbers' : 'a new line';
-    return [head + (R.tn === null ? '' : ' In tune: ' + R.tn + '%.') + ' Next run' + up + ': ' + (same ? 'the same again.' : what + (cur.next.start && !W ? ', ' + startLine(cur.next.start) : '') + '.'), pass ? '' : 'bad'];
+    return [head + (R.tn === null ? '' : ' In tune: ' + R.tn + '%.') + ' Next run' + up + ': ' + (same ? 'the same again.' : what + (cur.next.start && !W ? ', ' + startLine(cur.next.start, cur.next.prog[0]) : '') + '.'), pass ? '' : 'bad'];
   }
   // The run's cards, one a bar: { ch, k }. One chord: every other bar, each of its tones twice, and two other chords
   // between (missed ones first, then chords of the same tune), so that no shape can be repeated. Several: shared out evenly.
@@ -2154,7 +2155,7 @@
       p.hidden = false;
       if (cur.focus) { // Top to bottom first: what this run is
         const done = !!testToday(cur.focus.key), F = fOf(cur.focus.key);
-        if (cur.focus.kind === 'test') p.append(el('b', '', done ? 'Practice. ' : 'Today\u2019s test, ' + stName(F.stage) + '. '), done ? 'The test is done for today: this is practice, at any tempo, and nothing is kept. ' : 'Cold, and only this first full run counts: ' + F_PCT + ' of the notes passes. ', 'Start on ' + noteName(cur.start.midi) + ', going ' + (cur.start.dir > 0 ? 'up' : 'down') + '.');
+        if (cur.focus.kind === 'test') p.append(el('b', '', done ? 'Practice. ' : 'Today\u2019s test, ' + stName(F.stage) + '. '), done ? 'The test is done for today: this is practice, at any tempo, and nothing is kept. ' : 'Cold, and only this first full run counts: ' + F_PCT + ' of the notes passes. ', 'Start on ' + noteAs(chordOn(0), cur.start.midi) + ', going ' + (cur.start.dir > 0 ? 'up' : 'down') + '.');
         else p.append(el('b', '', 'Drill: ' + cur.focus.sp.name + '. '), 'The called chord tone on beat 1, rests on 2 and 3, an approach note on 4. ' + CLEAN + ' clean runs in a row (one miss at most) do it for today.');
       } else p.append(el('b', '', 'Top to bottom'));
       return;
@@ -2808,7 +2809,7 @@
     }
     if (!cls && !name && cur && ex.line && lineAt(i).label) s.append(el('span', 'ghost', lineAt(i).label)); // every note of the line is written in
     // (Top to bottom shows nothing but its start note: finding the rest is the exercise. What a note had to be is said after, on the bar.)
-    if (!cls && !name && (ex.sweep || ex.updown) && cur && cur.start && i === 0) s.append(el('span', 'ghost', noteName(cur.start.midi)), el('small', 'ghost', cur.start.dir > 0 ? '↑' : '↓'));
+    if (!cls && !name && (ex.sweep || ex.updown) && cur && cur.start && i === 0) s.append(el('span', 'ghost', noteAs(chordOn(0), cur.start.midi)), el('small', 'ghost', cur.start.dir > 0 ? '↑' : '↓'));
     if (!cls && !name && ex.sweep && cur && opt().half && (i & 1)) { const g = el('span', 'ghost restg'); g.innerHTML = REST_SVG; s.append(g); } // two a bar: beats 2 and 4 are rests
     if (!cls && !name && ex.sweep && cur && opt().fill && i) { const g = el('span', 'ghost', (i & 3) === 3 ? HALF : 'ct'); if ((i & 3) === 1) { g.className = 'ghost midg'; g.innerHTML = MID_SVG; } s.append(g); } // walking: chord tone, a note between (any is taken), chord tone, the half step into the next bar
     if (!cls && !name && ex.sweep && cur && opt().aim) { // approach notes: the number asked, a note between, chord tone, half step (the last two with the number they lead to under them, so the target is in sight)
