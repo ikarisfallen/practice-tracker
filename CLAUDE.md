@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v92'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v93'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -186,6 +186,11 @@ be any chord tone, as in Top to bottom. `sweepPath` makes the line, so Written, 
 passed but is not asked of the exercises after it (`exGate`), so adding it locked nothing that was open. Checked in headless Chrome on Freight
 Trane with `?sim`: its own line gives 48 of 48 in Stepped, in Real-Time and on the screen keys, a wrong leap costs that one note, and Fix mistakes
 goes back and shows the note.
+The six notes of two chords (28 Dec 2026, the player's design): in a bar with two chords that have six notes between them (`hexOf(i)`: a ii–V or
+a V–I in one bar, as in the custom quiz's short form) the leap is two notes on in those six, not two of the chord's own: on Bm7 E7 (B D E F♯ G♯ A)
+F♯ A G♯ B | A D B E | D F♯ E G♯, and the same shape coming down (D A B G♯ | A F♯ G♯ E | F♯ D E B). Every beat is still a tone of its own chord so
+long as the bar starts on the first chord's 3, 5 or 7 (`zigFits`; `zigStart` deals such a start, and `sweepPath` begins on the lowest one); where
+that leap would not be a chord tone (a slip, or coming in from another bar) `zigStep` falls back to the chord's own leap. The fill-in beats are unchanged.
 
 Top to bottom, walking (`tbw`, `opt.fill`, on the `sweep` exercise): beats 1 and 3 are the line of two a bar, beat 2 is
 any note (its hint, `MID_SVG`, a ring between two lines, says between, but any is taken), beat 4 a half step above or below the next beat 1. `fillWant(i)` judges; `fillNext`/`fillAt` follow the line
