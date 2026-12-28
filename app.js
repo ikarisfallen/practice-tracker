@@ -162,9 +162,48 @@
     let m = LOW; while (!ch0.pcs.includes(m % 12)) m++;
     p.push(cur.start && cur.start.midi <= sweepTop() ? cur.start : { midi: m, dir: 1 }); // (a test or a drill: its start note)
     p.from = cur.start;
-    for (let i = 1; i < BARS * 4; i++) { if ((opt().half || opt().fill) && (i & 1)) { p.push(p[i - 1]); continue; } const [n, d] = sweepNext(p[i - 1].midi, p[i - 1].dir, chordOn(i)); p.push({ midi: n, dir: d }); }
+    for (let i = 1; i < BARS * 4; i++) { if (opt().zig) { const z = zigStep(i, p[i - 1], p[i - 2], chordOn(i), i > 1 ? chordOn(i - 2) : null); p.push({ midi: z.want, dir: z.dir }); continue; } if ((opt().half || opt().fill) && (i & 1)) { p.push(p[i - 1]); continue; } const [n, d] = sweepNext(p[i - 1].midi, p[i - 1].dir, chordOn(i)); p.push({ midi: n, dir: d }); }
     p.top = sweepTop();
     return (cur._sweep = p);
+  }
+  // Top to bottom, zigzag (opt.zig; 28 Dec 2026, the player's design): the same climb, two chord tones on and one
+  // back. Beats 2 and 4 leap past a chord tone, the way the line is going; beats 1 and 3 are the chord tone between
+  // the last two notes, of the chord on that beat (C G E B♭ | G C B♭ E on C7). The line turns where a whole leap no
+  // longer fits under the top note or over F1. zigStep(i, prev, prev2, ch, was) gives beat i from the two notes
+  // before it ({ midi, dir }; was: the chord prev2 was on): { oks, want, dir }. On a beat that fills in, every chord
+  // tone between the two is right (a new chord may have two there; want is the one nearest the note before last),
+  // and so is the note before last again when the chord has changed and has it too (the player's rule). With none
+  // between, which only a slip brings about: that note again, or the chord tone nearest it.
+  function zigStep(i, prev, prev2, ch, was) {
+    const t = []; for (let m = LOW; m <= sweepTop(); m++) if (ch.pcs.includes(m % 12)) t.push(m);
+    let d = prev.dir || 1;
+    if (i & 1) {
+      const go = (x) => (x > 0 ? t.filter((m) => m > prev.midi) : t.filter((m) => m < prev.midi).reverse())[1];
+      let m = go(d);
+      if (m === undefined) { d = -d; m = go(d); }
+      if (m === undefined) [m, d] = sweepNext(prev.midi, d, ch); // (a range too small to leap in)
+      return { oks: [m], want: m, dir: d, leap: true };
+    }
+    if (!prev2) return { oks: t, want: sweepNext(prev.midi, -d, ch)[0], dir: d };
+    const lo = Math.min(prev.midi, prev2.midi), hi = Math.max(prev.midi, prev2.midi), far = (m) => Math.abs(m - prev2.midi), back = t.includes(prev2.midi);
+    let oks = t.filter((m) => m > lo && m < hi);
+    const none = !oks.length;
+    if (none) oks = back ? [prev2.midi] : t.filter((m) => far(m) === Math.min(...t.map(far)));
+    const want = oks.slice().sort((x, y) => far(x) - far(y) || (y - x) * d)[0];
+    if (back && was && was.key !== ch.key && !oks.includes(prev2.midi)) oks = oks.concat(prev2.midi);
+    return { oks, want, dir: d, none };
+  }
+  // Beat i of a run, from the last two notes played before it, right or wrong (the player's rule in Top to bottom:
+  // after a slip the line goes on from the notes played): zigStep's answer, with why in words. With nothing played
+  // yet it is the line's own note.
+  function zigFor(i, bars) {
+    const last = [];
+    for (let j = i - 1; j >= 0 && last.length < 2; j--) { const n = bars[j >> 2].notes[j & 3]; if (n && !n.rest) last.push([n, j]); }
+    if (!last.length) { const P = sweepPath()[i]; return { oks: [P.midi], want: P.midi, dir: P.dir, why: 'had to be ' + sweepName(i, P.midi) }; }
+    const z = zigStep(i, last[0][0], last[1] ? last[1][0] : null, chordOn(i), last[1] ? chordOn(last[1][1]) : null), names = z.oks.map((m) => sweepName(i, m)).join(' or ');
+    z.prev = last[0][0];
+    z.why = 'had to be ' + names + (z.leap ? ', two chord tones ' + (z.dir > 0 ? 'up' : 'down') + ' from the note before' : z.none ? ', as no chord tone lies between the last two notes' : ', between the last two notes');
+    return z;
   }
   // Top to bottom, walking (opt.fill; 24 Dec 2026, the player's design): beats 1 and 3 are the line of two a bar, beat 2
   // is any note, beat 4 a half step from the next beat 1. fillAt(i): where the line can be after beat i (1 or 3), as
@@ -392,7 +431,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec n'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec o'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -511,6 +550,9 @@
   const EXALL = [
     { id: 'tb2', name: 'Top to bottom, two a bar', line: 'A chord tone on beats 1 and 3 and rests on 2 and 4, each the next chord tone up or down, through the range and back.', ex: 'sweep', half: true },
     { id: 'tb4', name: 'Top to bottom', line: 'A chord tone on every beat, each the next one up or down, through the range and back.', ex: 'sweep' },
+    { id: 'tbz', side: true, name: 'Top to bottom, zigzag', line: 'A chord tone on every beat, two on and one back: a leap past a chord tone, then the one between the last two notes, through the range and back.', ex: 'sweep', zig: true,
+      play: 'Top to bottom, in a zigzag. Start on the note written in the first beat, going the way its arrow points. Beats 2 and 4 leap: past the next chord tone to the one after it, of the chord sounding on that beat. Beats 1 and 3 fill in: the chord tone that lies between the last two notes you played. On C7 going up from C: C G E B♭, then G C B♭ E, and so on, two on and one back; coming down it is the same the other way round. When the chord changes on a beat that fills in, the new chord may have two notes between the last two: either is right, and so is the note before last again if the new chord has it too. The line turns where a whole leap no longer fits under your top note (set in Settings) or over F1. The note is exact, octave and all, and nothing is written in. In Real-Time, if you slip, the next note is judged from the notes you played, so carry on from there; or start again on beat 1 of the next bar, where any chord tone is right. In Stepped a wrong note does not move you on: find the right one.',
+      why: 'The same chord tones as Top to bottom in a broken order, so that the hand cannot run up one shape: each note has to be found from the two before it. It is the usual way of practising a scale in thirds, done on the chord tones. The exercise is the player’s own design, not a documented habit of the masters.' },
     { id: 'tbw', name: 'Top to bottom, walking', line: 'Chord tone, any note, chord tone, then a half step above or below the next beat 1. The chord tones on 1 and 3 go up and down through the range, as in two a bar.', ex: 'sweep', fill: true,
       play: 'Top to bottom, two a bar, with the rests filled in. Beats 1 and 3 are the same line: start on the note written in the first beat, going the way its arrow points, and each one after it is the next chord tone up (or down) of the chord sounding on that beat, through the whole range, turning at your top note (set in Settings) and at F1. Beat 2 is any note you like: the ring between two lines is a reminder that one between beats 1 and 3 joins them best, but any note is taken. Beat 4 (\u00bd) is a half step above or below the next bar\u2019s beat 1, which is the next chord tone on your way, of the next bar\u2019s chord: so on beat 3 you already have to know where you are going. In Stepped a wrong note does not move you on: find the right one. In Real-Time, after a slip, go back to the line, or carry on from the note you played, or start again on beat 1 of the next bar, where any chord tone is right and the line goes on from it. Beats 1, 3 and 4 are what is scored, three notes a bar; beat 2 cannot be wrong, but leaving it out costs a note. Once played, each note has its octave above it and its number in the chord under it (beat 4 has the \u00bd).',
       why: 'It is the plain frame of a walking bar. In counted transcriptions a chord tone falls on beat 3 about four times in five, and the last beat is a half or whole step from the next downbeat about two times in three. The masters do not climb through the whole range like this: that part is the drill.' },
@@ -545,7 +587,7 @@
   const stRec = (key, id, st) => { const t = exData[key] = exData[key] || {}, e = t[id] = t[id] || {}; return (e[st] = e[st] || {}); };
   const stGet = (key, id, st) => ((exData[key] || {})[id] || {})[st] || {};
   const passedAt = (key, id, st) => !!stGet(key, id, st).passed;
-  const exOpen = (key, i) => i <= 0 || EXSTAGES.some((st) => passedAt(key, EXL[i - 1].id, st));
+  const exGate = (i) => { let j = i - 1; while (j >= 0 && EXL[j].side && !EXL[i].side) j--; return j; }, exOpen = (key, i) => exGate(i) < 0 || EXSTAGES.some((st) => passedAt(key, EXL[exGate(i)].id, st)); // (an exercise marked side, added to the list later, opens after the one before it but is not asked of the ones after it)
   const EX_FREE = ['s', '60']; // always open, on every exercise, so that something else can be tried when one is stuck
   const stageOpen = (key, id, st) => EX_FREE.includes(st) || passedAt(key, id, st) || (exOpen(key, exIx(id)) && passedAt(key, id, EXSTAGES[EXSTAGES.indexOf(st) - 1]));
   const stShort = (st) => (st === 's' ? 'Step' : st);
@@ -1288,7 +1330,7 @@
     EXL.forEach((E, i) => {
       const open = exOpen(key, i), row = el('section', 'exrow') /* (never greyed out: Stepped and 60 are always open) */, top = el('button', 'exhead'), t = topPassed(key, E.id), lp = lastPass(key, E.id), n = EXSTAGES.find((x) => !passedAt(key, E.id, x));
       top.append(el('b', '', E.name + (E.who ? ' · ' + E.who : '')), el('span', 'work-where', E.degs ? E.degs : E.line));
-      top.append(el('span', 'work-val', !open ? 'Stepped and 60 are open. 80 and up open when ' + EXL[i - 1].name + ' is passed at any tempo' : !t ? 'Not passed yet' : 'Passed up to ' + (t === 's' ? 'Stepped' : t) + ' · last passed ' + agoLine(lp) + (n ? '' : ' · done')));
+      top.append(el('span', 'work-val', !open ? 'Stepped and 60 are open. 80 and up open when ' + EXL[exGate(i)].name + ' is passed at any tempo' : !t ? 'Not passed yet' : 'Passed up to ' + (t === 's' ? 'Stepped' : t) + ' · last passed ' + agoLine(lp) + (n ? '' : ' · done')));
       top.onclick = goTex(key, E.id, open ? n || EXSTAGES[EXSTAGES.length - 1] : EX_FREE.find((x) => !passedAt(key, E.id, x)) || 's');
       const chips = el('div', 'chips');
       EXSTAGES.forEach((st) => {
@@ -2239,7 +2281,7 @@
     page(tname(o.t, o.k) + ' · range', true);
   }
   // The exercise list: one exercise on a tune's chorus, at a tempo.
-  const exKind = (E) => ({ exId: E.pat ? 'pattern' : E.updown ? 'updown' : 'sweep', opt: E.half ? { half: true } : E.fill ? { fill: true } : E.aim ? { aim: true } : {} }); // how an exercise of the list is run
+  const exKind = (E) => ({ exId: E.pat ? 'pattern' : E.updown ? 'updown' : 'sweep', opt: E.half ? { half: true } : E.fill ? { fill: true } : E.aim ? { aim: true } : E.zig ? { zig: true } : {} }); // how an exercise of the list is run
   function openTex(key, id, st) {
     const tc = tuneChords(key), E = exDef(id), tu = tuneOf(key);
     BARS = tc.prog.length;
@@ -2897,6 +2939,7 @@
     if (written()) return placeWritten(i, midi);
     if (opt().fill) return placeFill(i, midi);
     if (opt().aim) return placeAim(i, midi);
+    if (opt().zig) return placeZig(i, midi);
     const b = i >> 2, slot = i & 3, bar = run.bars[b], pc = midi % 12, ch = chordOn(i), k = ch.pcs.indexOf(pc);
     if (opt().half && (i & 1)) { const nm = ch.scale[pc]; bar.notes[slot] = { pc, midi, k, state: 'no', rest: true }; show(i, 'no', nm, Math.floor(midi / 12) - 1 + (nm[0] === 'C' && pc === 11 ? 1 : 0)); return; } // two a bar: a note on a rest is a miss
     let prev = null; for (let j = i - 1; j >= 0 && !prev; j--) { const n = run.bars[j >> 2].notes[j & 3]; if (n && !n.rest) prev = n; } // the last note played, right or wrong (not one on a rest)
@@ -2908,6 +2951,17 @@
     bar.notes[slot] = { pc, midi, k, state, dir, want };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
     if (k >= 0) slots[i].append(el('span', 'deg', ch.degs[k])); // which chord tone it is (1, 3, 5, 7), to learn the number with the sound
+  }
+  // Top to bottom, zigzag: see zigStep. As in Top to bottom, beat 1 of a bar after a slip may be any chord tone, and
+  // the line goes on from it the way it moved.
+  function placeZig(i, midi) {
+    const b = i >> 2, slot = i & 3, bar = run.bars[b], pc = midi % 12, ch = chordOn(i), k = ch.pcs.indexOf(pc), name = ch.scale[pc], z = zigFor(i, run.bars), prev = z.prev;
+    let ok = z.oks.includes(midi), dir = z.dir;
+    const fresh = !ok && slot === 0 && b > 0 && k >= 0 && midi <= sweepTop() && run.bars[b - 1].notes.some((n) => !n || n.state === 'no');
+    if (fresh) { ok = true; dir = prev && midi !== prev.midi ? (midi > prev.midi ? 1 : -1) : dir; if (midi >= sweepTop()) dir = -1; else if (midi <= LOW + 4) dir = 1; }
+    bar.notes[slot] = { pc, midi, k, state: ok ? 'ok' : 'no', dir, want: ok ? midi : z.want, why: ok ? '' : z.why };
+    show(i, ok ? 'ok' : 'no', name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
+    if (k >= 0) slots[i].append(el('span', 'deg', ch.degs[k]));
   }
   // Top to bottom, walking: see fillWant.
   function placeFill(i, midi) {
@@ -3132,7 +3186,7 @@
     else if (run.ex.pat) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = bar.notes.some((n, x) => !n && !dsRest(b * 4 + x)) ? (dsTog() ? 'a pair was not heard' : 'missed a beat') : s >= 0 && bar.notes[s].why ? 'on ' + chordOn(b * 4 + s).name + ' ' + bar.notes[s].why : s >= 0 ? 'beat ' + (s + 1) + ' had to be the ' + bar.notes[s].want.l + ' (' + chordOn(b * 4 + s).scale[bar.notes[s].want.pc] + ')' + (bar.notes[s].far ? ': the right note, but it has to be that distance above the low note, not in another octave' : '') : ''; }
     else if (written()) { const s = bar.notes.findIndex((n) => n && n.state === 'no'), W = written(); why = s < 0 ? (bar.notes.some((n, x) => !n && W[b * 4 + x] !== null) ? 'missed a beat' : '') : 'beat ' + (s + 1) + (bar.notes[s].rest ? ' is a rest: no note there' : ' was written ' + sweepName(b * 4 + s, bar.notes[s].want)); }
     else if (run.ex.sweep && opt().aim) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = s >= 0 ? 'beat ' + (s + 1) + ' ' + bar.notes[s].why : bar.notes.some((n, x) => !n && aimOn(x)) ? 'missed a beat' : ''; }
-    else if (run.ex.sweep && opt().fill) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = bar.notes.some((n) => !n) ? 'missed a beat' : s >= 0 ? 'beat ' + (s + 1) + ' ' + bar.notes[s].why : ''; }
+    else if (run.ex.sweep && (opt().fill || opt().zig)) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = bar.notes.some((n) => !n) ? 'missed a beat' : s >= 0 ? 'beat ' + (s + 1) + ' ' + bar.notes[s].why : ''; }
     else if (run.ex.sweep && opt().half && (bar.notes.some((n, x) => !n && !(x & 1)) || bar.notes.some((n) => n && n.rest))) { const r = bar.notes.findIndex((n) => n && n.rest); why = r >= 0 ? 'beat ' + (r + 1) + ' is a rest: no note there' : 'missed a beat'; }
     else if (run.ex.sweep) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = bar.notes.some((n, x) => !n && !(opt().half && (x & 1))) ? 'missed a beat' : s >= 0 ? 'beat ' + (s + 1) + ' had to be ' + sweepName(b * 4 + s, bar.notes[s].want) + ', the next chord tone ' + (bar.notes[s].dir > 0 ? 'up' : 'down') : ''; }
     else why = bar.notes.some((n) => !n) ? 'missed a beat' : run.ex.beats ? 'beats ' + run.ex.beats.map((j) => j + 1).join(' and ') + ' have to be chord tones' : bar.notes.some((n) => n && (n.k < 0 || n.k >= run.ex.tones)) ? 'wrong note' : bar.notes[0].offStart ? 'has to start on the ' + ['root', '3rd', '5th'][run.ex.first] : run.ex.tones === 3 ? 'needs all three notes, one of them twice' : 'same note twice';
@@ -3707,7 +3761,7 @@
         let prev = null; for (let j = i - 1; j >= 0 && !prev; j--) { const n = r.bars[j >> 2].notes[j & 3]; if (n && !n.rest) prev = n; }
         const ref = prev ? prev.midi : 43, H = had[i];
         let m, dir = 1;
-        if (H && (i === F.from * 4 || (s === 1 && opt().aim ? aimFits(N[0].midi, H.midi, N[2].midi) : opt().aim ? aimWant(i).ok(H.midi) && !(s === 2 && N[1] && !aimFits(N[0].midi, N[1].midi, H.midi)) : opt().fill ? fillWant(i).ok(H.midi) : prev && sweepNext(prev.midi, prev.dir, ch)[0] === H.midi))) { m = H.midi; dir = H.dir; } // (the first beat of the passage: nothing before it has changed)
+        if (H && (i === F.from * 4 || (s === 1 && opt().aim ? aimFits(N[0].midi, H.midi, N[2].midi) : opt().aim ? aimWant(i).ok(H.midi) && !(s === 2 && N[1] && !aimFits(N[0].midi, N[1].midi, H.midi)) : opt().fill ? fillWant(i).ok(H.midi) : opt().zig ? prev && zigFor(i, r.bars).oks.includes(H.midi) : prev && sweepNext(prev.midi, prev.dir, ch)[0] === H.midi))) { m = H.midi; dir = H.dir; } // (the first beat of the passage: nothing before it has changed)
         else if (s === 1 && (opt().aim || opt().fill)) {
           const a = N[0].midi, c = N[2].midi, btw = all.filter((x) => x > Math.min(a, c) && x < Math.max(a, c)), by = all.filter((x) => x !== a && x !== c && Math.abs(x - c) < 4), inn = (l) => l.filter((x) => ch.inside[x % 12]);
           m = nearest(some(inn(btw), btw, inn(by), by), (a + c) / 2);
@@ -3718,7 +3772,8 @@
         } else if (opt().fill) {
           const w = fillWant(i);
           if (s === 3) { const l = all.filter(w.ok); m = nearest(some(l.filter((p) => p !== ref), l), ref); } else [m, dir] = w.next[0];
-        } else if (prev) [m, dir] = sweepNext(prev.midi, prev.dir, ch); else ({ midi: m, dir } = sweepPath()[i]);
+        } else if (opt().zig) { const z = zigFor(i, r.bars); m = z.want; dir = z.dir; }
+        else if (prev) [m, dir] = sweepNext(prev.midi, prev.dir, ch); else ({ midi: m, dir } = sweepPath()[i]);
         out[i] = m; N[s] = { midi: m, pc: m % 12, dir, state: 'ok' };
       }
     } finally { for (let b = F.from; b <= F.to; b++) r.bars[b].notes = real[b]; }
@@ -4604,6 +4659,7 @@
     if (written()) return written()[i];
     if (cur.q) { const q = cur.q[kbdPos()]; return q ? q.midi : null; }
     if (opt().fill || opt().aim) return null; // (see fillWant and aimWant, below)
+    if (opt().zig) return zigFor(i, run.bars).want;
     if (run.ex.sweep) { let prev = null; for (let j = i - 1; j >= 0 && !prev; j--) { const n = run.bars[j >> 2].notes[j & 3]; if (n && !n.rest) prev = n; } return prev ? sweepNext(prev.midi, prev.dir, chordOn(i))[0] : sweepPath()[i].midi; }
     if (run.ex.updown) return clWant(i).want;
     return (i & 3) === 0 && callM[b] !== undefined ? callM[b] : null;
@@ -4665,6 +4721,7 @@
       const pc = +b.dataset.pc, all = [];
       for (let m = LOW; m <= HIGH; m++) if (m % 12 === pc) all.push(m);
       if (!written() && (run.ex.updown || opt().fill || opt().aim)) { const w = opt().fill ? fillWant(kbdPos()) : opt().aim ? aimWant(run.pos) : clWant(run.pos), fit = all.filter((m) => (w.key || w.ok)(m)); if (opt().aim && (run.pos & 3) === 2) { const [a, m] = run.bars[run.pos >> 2].notes, can = (f) => (a && m ? fit.filter(f) : []), near = can((c) => aimFits(a.midi, m.midi, c)), far = near.length || !m || !m.kb ? near : can((c) => aimOcts(m.midi).some((x) => aimFits(a.midi, x, c))); if (far.length) fit.splice(0, fit.length, ...far); } /* (beat 3: an octave with beat 2 inside it, or one that beat 2, if tapped, can be moved into) */ if (fit.length) all.splice(0, all.length, ...fit); } // (a start or its half step: the octave that is in range)
+      if (!written() && opt().zig) { const fit = all.filter((m) => zigFor(run.pos, run.bars).oks.includes(m)); if (fit.length) all.splice(0, all.length, ...fit); } // (zigzag: the octave that fits, when a beat has more than one right note)
       let want = null, land; try { want = kbdWant(); land = (run.pos & 3) === 3 ? callM[(run.pos >> 2) + 1] : undefined; } catch (e) { /* no pitch to go by: the nearest octave */ }
       const ref = land !== undefined ? land : kbdLast === null ? 43 : kbdLast; // (an approach to a called pitch sits next to that pitch)
       const midi = want !== null && want % 12 === pc ? want : all.reduce((best, m) => (Math.abs(m - ref) < Math.abs(best - ref) || (Math.abs(m - ref) === Math.abs(best - ref) && m > best) ? m : best), all[0]);

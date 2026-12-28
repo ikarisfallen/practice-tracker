@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v91'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v92'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -170,9 +170,22 @@ wish; nothing before), so the pass mark, `fMark`, goes in halves. Freshness: pas
 amber, older grey. The daily test, drills, levels and cells are on hold; their code and data stay.
 
 Shown now (24 Dec 2026, the player's wish to keep to a few things): `EXL` is `EXALL` without the entries marked `hide`.
-Shown: two a bar, every beat, Top to bottom, walking, Approach notes, and Double Stops. Up the chord, down the scale and the masters'
+Shown: two a bar, every beat, Top to bottom, zigzag, Top to bottom, walking, Approach notes, and Double Stops. Up the chord, down the scale and the masters'
 patterns are hidden; their code and results stay, `exDef` still finds them (history, old records), and taking `hide` off
 brings one back.
+
+Top to bottom, zigzag (`tbz`, `opt.zig`, on the `sweep` exercise; 28 Dec 2026, the player's design: up and down "in that stepped way", the next note
+between the last two or the note before last again): two chord tones on and one back. Beats 2 and 4 leap past a chord tone the way the line is
+going; beats 1 and 3 are the chord tone between the last two notes, of the chord on that beat (C G E B♭ | G C B♭ E on C7). The line turns where a
+whole leap no longer fits under the top note or over F1. `zigStep(i, prev, prev2, ch, was)` gives a beat from the two notes before it: on a
+fill-in beat every chord tone between them is right (a new chord may have two; the line itself, `want`, takes the one nearest the note before
+last), and the note before last again too when the chord has changed and has it; with none between, which only a slip brings about, that note or
+the chord tone nearest it. `zigFor(i, bars)` judges from the last two notes played, right or wrong; `placeZig` places, and beat 1 after a slip may
+be any chord tone, as in Top to bottom. `sweepPath` makes the line, so Written, Play, the start note and the custom quiz work as they do there;
+`kbdWant`, the screen keys and `fixLine` ask `zigFor`. Scored on all four beats. It is marked `side` in `EXALL`: it opens after Top to bottom is
+passed but is not asked of the exercises after it (`exGate`), so adding it locked nothing that was open. Checked in headless Chrome on Freight
+Trane with `?sim`: its own line gives 48 of 48 in Stepped, in Real-Time and on the screen keys, a wrong leap costs that one note, and Fix mistakes
+goes back and shows the note.
 
 Top to bottom, walking (`tbw`, `opt.fill`, on the `sweep` exercise): beats 1 and 3 are the line of two a bar, beat 2 is
 any note (its hint, `MID_SVG`, a ring between two lines, says between, but any is taken), beat 4 a half step above or below the next beat 1. `fillWant(i)` judges; `fillNext`/`fillAt` follow the line
