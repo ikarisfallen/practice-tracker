@@ -256,11 +256,106 @@
     return { midi: 69 + 12 * Math.log2(best.c.f / 440), conf: second && second.s > 0 ? best.s / (best.s + second.s) : 1, rise };
   }
 
+  // ---- Two notes struck together (Double Stops, 28 Dec 2026) ----
+  //
+  // pairSound(x, sr, t, end) takes the sound of the attack at `t` seconds, up to half a second of it or as far as
+  // `end` (the next attack), and returns a function has(lo, hi) that says whether each of two expected notes (MIDI
+  // numbers, sounding) is in it: { lo, hi, sure }. The page knows which two notes it asked for, so nothing has to be
+  // found, only confirmed, which is far easier than reading a chord. The method is the one of the cellordie app's
+  // chordNotes (its listen.js, from this same listener): the spectrum of what the attack ADDED (the sound after it
+  // less the sound before, so a string left ringing is not part of it), its peaks, and for each note a peak at its
+  // own fundamental and at its harmonics, a little sharp up high as strings are stiff.
+  // A note is there when it has a fundamental of its own within half a semitone of where it should be (the
+  // instruments are fretless) and, where it has harmonics the other note does not share, at least one of them.
+  // An octave cannot be heard this way: every harmonic of the upper note is one of the lower note's too. It is then
+  // only asked that the lower note is there, and `sure` is false. (A twelfth is the same.)
+  const SPEC_N = 16384, specFFT = { fft: null };
+  function spectrumOf(y) {
+    if (!specFFT.fft) specFFT.fft = makeFFT(SPEC_N);
+    const re = new Float64Array(SPEC_N), im = new Float64Array(SPEC_N), n = Math.min(y.length, SPEC_N);
+    let norm = 0;
+    for (let i = 0; i < n; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1)); re[i] = y[i] * w; norm += w; }
+    specFFT.fft(re, im);
+    const mag = new Float64Array(SPEC_N / 2);
+    for (let k = 0; k < SPEC_N / 2; k++) mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]) / (norm / 2);
+    return mag;
+  }
+  function pairSound(x, sr, t, end) {
+    const dec = Math.max(1, Math.round(sr / 12000)), fs = sr / dec;
+    const grab = (from, len) => {
+      const s = Math.max(0, Math.round(from * sr)), n = Math.floor(len * fs);
+      if (n < 0.08 * fs || s + n * dec > x.length) return null;
+      const y = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let v = 0; for (let k = 0; k < dec; k++) v += x[s + i * dec + k]; y[i] = v / dec; }
+      return y;
+    };
+    const stop = Math.min(x.length / sr, end === undefined || end === null ? Infinity : end), L = Math.min(0.5, stop - t - 0.05);
+    const post = L >= 0.12 ? grab(t + 0.045, L) : null, preLen = Math.min(L, t - 0.02), pre = post && preLen >= 0.08 ? grab(t - 0.015 - preLen, preLen) : null;
+    let real = null, top = 0; // (the spectrum is only made when it is asked for: most attacks are single notes nobody asks about)
+    const peaksOf = () => {
+      if (real) return real;
+      real = [];
+      if (!post) return real;
+      const P = spectrumOf(post), Q = pre ? spectrumOf(pre) : null, bin = fs / SPEC_N;
+      const kLo = Math.floor(36 / bin), kHi = Math.min(P.length - 2, Math.floor(5000 / bin));
+      // What the attack added. When it added little (the same pair played again while it rings), what is sounding.
+      let S = P;
+      if (Q) {
+        const A = new Float64Array(P.length); let ea = 0, ep = 0;
+        for (let k = kLo; k <= kHi; k++) { A[k] = Math.sqrt(Math.max(0, P[k] * P[k] - Q[k] * Q[k])); ea += A[k] * A[k]; ep += P[k] * P[k]; }
+        if (ea >= 0.25 * ep) S = A;
+      }
+      for (let k = kLo; k <= kHi; k++) if (S[k] > top) top = S[k];
+      if (top <= 0) return real;
+      // Peaks, with their frequency read between bins. A peak much smaller than a bigger one close by is that one's
+      // side lobe, not a sound.
+      const peaks = [];
+      for (let k = kLo + 1; k < kHi; k++) {
+        const b = S[k];
+        if (b < 0.012 * top || b < S[k - 1] || b < S[k + 1]) continue;
+        const a = S[k - 1], c = S[k + 1], den = a - 2 * b + c, d = den ? (0.5 * (a - c)) / den : 0;
+        peaks.push({ f: (k + d) * bin, a: b - 0.25 * (a - c) * d });
+      }
+      real = peaks.filter((p) => !peaks.some((q) => q !== p && q.a > 12 * p.a && Math.abs(q.f - p.f) < 10));
+      return real;
+    };
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    const biggest = (lo, hi) => { let best = null; for (const p of peaksOf()) if (p.f >= lo && p.f <= hi && (!best || p.a > best.a)) best = p; return best; };
+    const harm = (f0, h) => biggest(h * f0 * 0.985 - 1, h * f0 * Math.sqrt(1 + 0.0008 * h * h) * 1.015 + 1);
+    // Is frequency q a harmonic of the note at f (within its stiffness and a quarter tone, or what the window can tell apart)?
+    const shared = (q, f) => { for (let h = 1; h <= 16; h++) { const e = h * f * Math.sqrt(1 + 0.0004 * h * h); if (Math.abs(q - e) < Math.max(4, 0.025 * q)) return true; } return false; };
+    // One note: its fundamental, and the harmonics the other note (at fo) does not share.
+    const read = (m, fo) => {
+      const f = hz(m), p = biggest(f * Math.pow(2, -0.5 / 12), f * Math.pow(2, 0.5 / 12));
+      const f0 = p ? p.f : f, own = !shared(f0, fo); // (own: its fundamental is not one of the other note's harmonics)
+      let clear = 0, seen = 0, sum = p && own ? p.a : 0;
+      for (let h = 2; h <= 8; h++) {
+        const e = h * f0; if (e > 5000) break;
+        if (shared(e, fo)) continue;
+        clear++; const q = harm(f0, h);
+        if (q && q.a >= 0.03 * top) { seen++; sum += q.a; }
+      }
+      return { f: f0, a: p ? p.a : 0, own, clear, seen, sum };
+    };
+    return function has(lo, hi) {
+      if (!post || !peaksOf().length) return null;
+      let A = read(lo, hz(hi)), B = read(hi, A.f); A = read(lo, B.f); // (each against where the other really is)
+      const there = (n) => (n.own ? n.a >= 0.04 * top && (!n.clear || n.seen >= 1) : n.seen >= 2 || (n.clear <= 1 && n.seen >= 1 && n.a >= 0.04 * top));
+      const same = [12, 19, 24].includes(Math.round(hi - lo)); // the upper note has nothing of its own to be heard by: an octave, a twelfth, two octaves
+      return { lo: there(A), hi: same ? there(A) : there(B) && B.sum >= 0.04 * (A.sum + B.sum), sure: !same, cents: [1200 * Math.log2(A.f / hz(lo)), 1200 * Math.log2(B.f / hz(hi))] };
+    };
+  }
+
   // Notes as they are played. Give it each block of input with the time of its first sample; it gives back the notes
   // that have started, once each, about a fifth of a second after the attack, read the same way as in a finished
   // take (detectOnsets, then pitchOver) over the last second and a half of sound.
   // onDrop, if given, is told of every attack that was read and then thrown away: { t, midi, why, conf, rise, ratio }.
-  function liveListener(sr, sensitivity, onDrop) {
+  // opts.pairs (read live): when true, each attack reported is reported a second time about half a second later
+  // (or when the next attack comes), as { t, midi, final: true, has }: has(lo, hi) is pairSound's, to ask whether
+  // two expected notes were struck together. The page takes the place of the first report with it.
+  function liveListener(sr, sensitivity, onDrop, opts) {
+    const pending = []; // attacks waiting for their long read: { t, midi }
+    const pairsOn = () => !!(opts && opts.pairs);
     const KEEP = Math.round(sr * 1.5), LEAD = 0.3, NEED = 0.22;
     let buf = new Float32Array(0), t0 = 0, nextAt = -Infinity, lastPc = null, lastMidi = null, lastAt = -Infinity;
     // Quieter than this is taken as silence. It was 0.004 until 21 Dec 2026, when takes on a bass through a USB input
@@ -290,6 +385,15 @@
         buf = all; t0 = t - keep / sr;
         const len = buf.length / sr, out = [];
         if (len < LEAD + NEED) return out;
+        // The long reads that are due: half a second of sound after the attack, or up to the next attack.
+        for (let i = 0; i < pending.length;) {
+          const abs = pending[i].t, on = abs - t0;
+          if (on < 0.3) { pending.splice(i, 1); continue; } // fell out of the buffer
+          const next = done.filter((d) => d > abs + 0.09).sort((p, q) => p - q)[0], end = Math.min(abs + 0.6, next === undefined ? Infinity : next);
+          if (t0 + len < end) { i++; continue; }
+          const p = pending.splice(i, 1)[0];
+          out.push({ t: abs, midi: p.midi, final: true, has: pairSound(buf, sr, on, end - t0) });
+        }
         // This runs on the page's own thread about 23 times a second, and the analysis below is the heavy part
         // (an FFT pass over the whole buffer, then the pitch reader for each new note). Two things keep it from
         // starving the page:
@@ -325,6 +429,7 @@
             if (before >= FLOOR && pcOf(p.midi) === lastPc && after < before * 2.2 && hfJump(on) < HF_NEW) { drop('ring', p); continue; }
             if (Math.round(p.midi) === lastMidi && abs - lastAt < TWICE) continue; // the same attack found twice
             lastPc = pcOf(p.midi); lastMidi = Math.round(p.midi); lastAt = abs; out.push({ t: abs, midi: p.midi });
+            if (pairsOn()) pending.push({ t: abs, midi: p.midi });
             continue;
           }
           // No louder than what was already ringing. A walking line does this all the time: beat 1 is played hard
@@ -345,6 +450,7 @@
           if (pc === lastPc && p.rise < 2 * RISE) { drop('soft', p); continue; } // the ringing note read an octave out
           done.push(abs); if (done.length > 24) done.shift();
           lastPc = pc; lastMidi = m; lastAt = abs; out.push({ t: abs, midi: p.midi });
+          if (pairsOn()) pending.push({ t: abs, midi: p.midi });
         }
         // (Never longer than a third of a second: a note is only in reach for about a second.)
         nextAt = t + Math.min(0.33, (3 * (clock() - began)) / 1000) - data.length / sr;
@@ -357,5 +463,5 @@
   // played: [{ t, end, midi|null }] sorted by t (end = release, may be null).
   // Times are AudioContext seconds, already latency-corrected.
 
-  RP.analysis = { liveListener, pitchOver };
+  RP.analysis = { liveListener, pitchOver, pairSound };
 })(window.RP = window.RP || {});

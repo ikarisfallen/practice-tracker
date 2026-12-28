@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec e'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec f'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -519,7 +519,7 @@
       wheels: 'The row of buttons makes the exercise easier. Beat 3 ct turns the chord tone on beat 3 on or off: with it off, beats 2 and 3 are rests, you only play the half step into the next number, and a note on a rest costs nothing. 1, 3, 5 and 7 are the chord tones beat 1 is picked from: start with the 1, then try the 3 alone, then mix them. Turning beat 3 on or off keeps the numbers, so you can play one set without it, then with it. Same again: after a run under 90% you get the same numbers back until you pass them; turned on after such a run, it brings back the ones you just missed. All of this is practice, at any tempo, and is not counted. To pass a tempo, play it with beat 3 and 1, 3, 5 and 7 all on, on new numbers. Starting from the target and adding the approach behind it is Hal Galper\u2019s idea (Forward Motion); using it for walking bass is this app\u2019s.',
       why: 'The teachers put chord tones on 1 and 3 and the notes that connect on 2 and 4: Pinheiro read ten walking methods and found them all agreeing on it. In the FiloBass transcriptions a half step is the commonest way into a new chord, 47.7% of the time, a little more often from above than from below. Coming from both sides is an enclosure: Khan documents it in Israel Crosby\u2019s lines, mostly a whole step above and then a half step below. The random numbers and a half step every time are the drill, not a habit of the masters.' },
     { id: 'ds', name: 'Double Stops', who: 'Scott LaFaro', degs: 'Two notes at once on every chord: the root with its 5th, then the root with its 10th, turn about', pat: [[]], ds: true,
-      play: 'Every chord has one pair of notes, drawn as a stack: the low note at the bottom, the high one above it. Play the low note on the chord\u2019s first beat and let it ring, then add the high note on the next beat, so the two sound together. A chord that has a whole bar then rests for two beats: let the pair ring. The low note is written by its number and the high one with a +: +5 is the 5th above the note you just played, +10 the 3rd an octave higher. The low note can be in any octave; the high one has to be that distance above it. The two pairs take turns from chord to chord, and the next run starts with the other one, so every chord gets both. A note heard on a rest is grey and costs nothing. The Pairs menu picks the pairs: 5ths and 10ths, 5ths alone, 10ths alone, or octaves and 4ths (the root with the root an octave up; the 5th with the root a 4th above it).',
+      play: 'Every chord has one pair of notes, drawn as a stack: the low note at the bottom, the high one above it. Play both strings at once on the chord\u2019s first beat and let them ring; a chord that has a whole bar rings through it. The low note is written by its number and the high one with a +: +5 is the 5th above the low note, +10 the 3rd an octave higher. The low note can be in any octave; the high one has to be that distance above it. The app listens for both notes about half a second after you strike them, so the stack fills in a moment late. If only one is heard, it says which. The two pairs take turns from chord to chord, and the next run starts with the other one, so every chord gets both. A note heard on a rest is grey and costs nothing. The menus pick the pairs (5ths and 10ths, 5ths alone, 10ths alone, or octaves and 4ths) and how they are played: both at once, or one after the other (the low note on the first beat, the high one on the next, over the low one still ringing). An octave struck at once cannot be told from its low note alone, so there only the low note is checked. With the screen keys, tap the low note.',
       why: 'In the transcriptions of LaFaro\u2019s 1961 trio playing in the player\u2019s library, the double stops are 5ths (36%), octaves (23%), 4ths (22%) and 10ths (10%); plain 3rds are under 2%, and what sounds like thirds on My Foolish Heart is 10ths. He used them in ballads, ostinatos and fills, not while walking. The app hears one note at a time, so the pair is played one note after the other with the first left ringing: that way of practising is the app\u2019s own, not his.',
       src: 'This project\u2019s own count of 1,969 double stops in 23 LaFaro transcriptions (interval sizes; major against minor was not read). Ray Brown calls tenths his main source of colour. In fifths tuning a 5th is the next string at the same place and a 10th two strings over, one or two half steps up: that is worked out here, not taken from a source.' },
     { id: 'cs', hide: true, name: 'Up the chord, down the scale', line: 'Three bars, over and over: up by chord tones, then any chord tone, near or a jump away, then down with chord tones on 1 and 3, any note between them on 2, and a half step into the next bar on 4. F1 to G3.', updown: true },
@@ -2270,6 +2270,43 @@
     return { pc: ch.pcs[hi], gap, l: '+' + (tenth ? ch.type.deg[hi].replace('3', '10') : gap === 12 ? '8' : ch.type.deg[hi]) };
   }
   const dsRest = (i) => dsOn() && !dsWant(i);
+  // Struck together (28 Dec 2026, the player's ask; prefs.dsHow, 'roll' for one after the other): the pair is played
+  // on the chord's first beat, both strings at once, and the beat after it is part of the ring. The listener's
+  // first report of an attack (one note) is passed over; its second, about half a second later, comes with has(lo,
+  // hi), which says whether each of two expected notes is in the sound (see pairSound in listen.js), and that
+  // judges the pair (dsPlace). The low note may be in any octave: every octave it could be in is asked, and the
+  // best answer taken. An octave cannot be told from its low note alone, so there the low note decides (`loose`).
+  // The screen keys play one note: the low note tapped counts for the pair. ?sim: sim.heard({ t, midi, also: [..] }).
+  const dsTog = () => dsOn() && prefs.dsHow !== 'roll';
+  const dsSkip = (i) => dsRest(i) || (dsTog() && !!(i & 1)); // a beat nothing is played on
+  let dsNote = null; // the report being placed (heard sets it)
+  function dsHas(note) {
+    if (note.has) return note.has;
+    if (note.kb) return (lo) => ({ lo: lo % 12 === Math.round(note.midi) % 12, hi: lo % 12 === Math.round(note.midi) % 12, sure: true });
+    const all = [Math.round(note.midi)].concat(note.also || []);
+    return (lo, hi) => ({ lo: all.includes(lo), hi: all.includes(hi), sure: true });
+  }
+  function dsPlace(i) {
+    const slot = i & 3, bar = run.bars[i >> 2], ch = chordOn(i), w = dsWant(i), wh = dsWant(i + 1), has = dsHas(dsNote), near = Math.round(dsNote.midi);
+    let best = null;
+    for (let lo = LOW; lo + wh.gap <= HIGH; lo++) {
+      if (lo % 12 !== w.pc) continue;
+      const r = has(lo, lo + wh.gap); if (!r) continue;
+      const v = (r.lo ? 2 : 0) + (r.hi ? 2 : 0) + (lo === near || lo + wh.gap === near ? 1 : 0);
+      if (!best || v > best.v) best = { v, lo, r };
+    }
+    if (!best) return false; // (too little sound to tell)
+    const was = [bar.notes[slot], bar.notes[slot + 1]], ok = [best.r.lo || !!(was[0] && was[0].state === 'ok'), best.r.hi || !!(was[1] && was[1].state === 'ok')]; // (the two strings read as two attacks: what one heard stays heard)
+    const why = ok[0] && ok[1] ? '' : ok[0] ? 'only the low note was heard' : ok[1] ? 'only the high note was heard' : 'neither note of the pair was heard';
+    [best.lo, best.lo + wh.gap].forEach((m, x) => {
+      const pc = m % 12, nm = ch.scale[pc], keep = was[x] && was[x].state === 'ok' && !([best.r.lo, best.r.hi][x]) ? was[x] : null;
+      bar.notes[slot + x] = keep || { pc, midi: m, k: ch.pcs.indexOf(pc), state: ok[x] ? 'ok' : 'no', want: x ? wh : w, why, loose: !!x && !best.r.sure };
+      if (keep) return;
+      if (ok[x]) { show(i + x, 'ok', nm, Math.floor(m / 12) - 1 + (nm[0] === 'C' && pc === 11 ? 1 : 0)); slots[i + x].append(el('span', 'deg', (x ? wh : w).l.replace('+', ''))); }
+      else show(i + x, 'no', '–');
+    });
+    return true;
+  }
   // The Pairs menu, in the row under the tempos.
   function dsRow() {
     const box = $('ap-row'), lab = el('label', 'fp-reps', 'Pairs'), sel = el('select', 'cq-ex');
@@ -2277,7 +2314,12 @@
     DS_NAMES.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; sel.append(o); });
     sel.value = dsSet(); sel.disabled = !!run;
     sel.onchange = () => { prefs.ds = sel.value; save('tracker-prefs', prefs); buildBars(); say(''); $('score').hidden = true; };
-    lab.append(sel); box.append(lab);
+    const how = el('select', 'cq-ex');
+    [['tog', 'Both at once'], ['roll', 'One after the other']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; how.append(o); });
+    how.setAttribute('aria-label', 'How the two notes are played');
+    how.value = prefs.dsHow === 'roll' ? 'roll' : 'tog'; how.disabled = !!run;
+    how.onchange = () => { prefs.dsHow = how.value; save('tracker-prefs', prefs); buildBars(); whyHere(); say(''); $('score').hidden = true; };
+    lab.append(sel, how); box.append(lab);
   }
   // A pattern's note on beat i: { pc, l }. A bar with two chords takes the first half of the pattern on each.
   function patWant(i) {
@@ -2899,6 +2941,7 @@
   }
   // A pattern: the note written in the beat, in any octave.
   function placePat(i, midi) {
+    if (dsTog() && !dsRest(i)) { if (!(i & 1) && dsNote) dsPlace(i); return; }
     if (dsRest(i)) { const nm = chordOn(i).scale[midi % 12]; run.bars[i >> 2].notes[i & 3] = { pc: midi % 12, midi, k: -1, state: 'over', rest: true }; show(i, 'over', nm, Math.floor(midi / 12) - 1 + (nm[0] === 'C' && midi % 12 === 11 ? 1 : 0)); return; } // Double Stops: a note on a rest (the pair ringing on, say) is grey and costs nothing
     const slot = i & 3, bar = run.bars[i >> 2], pc = midi % 12, ch = chordOn(i), w = patWant(i), low = w && w.gap && bar.notes[slot - 1], far = !!low && low.state === 'ok' && midi - low.midi !== w.gap, state = w && w.pc === pc && !far ? 'ok' : 'no', name = ch.scale[pc]; // (far: Double Stops, the right note but not that distance above the low one)
     bar.notes[slot] = { pc, midi, k: ch.pcs.indexOf(pc), state, want: w, far: far && w.pc === pc };
@@ -3083,7 +3126,7 @@
         : 'has to be ' + [0, 1, 2, 3].map((s) => lineAt(b * 4 + s).label).join(' ');
     }
     else if (run.ex.updown) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = bar.notes.some((n) => !n) ? 'missed a beat' : s >= 0 ? 'beat ' + (s + 1) + ' ' + bar.notes[s].why : ''; }
-    else if (run.ex.pat) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = bar.notes.some((n, x) => !n && !dsRest(b * 4 + x)) ? 'missed a beat' : s >= 0 ? 'beat ' + (s + 1) + ' had to be the ' + bar.notes[s].want.l + ' (' + chordOn(b * 4 + s).scale[bar.notes[s].want.pc] + ')' + (bar.notes[s].far ? ': the right note, but it has to be that distance above the low note, not in another octave' : '') : ''; }
+    else if (run.ex.pat) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = bar.notes.some((n, x) => !n && !dsRest(b * 4 + x)) ? (dsTog() ? 'a pair was not heard' : 'missed a beat') : s >= 0 && bar.notes[s].why ? 'on ' + chordOn(b * 4 + s).name + ' ' + bar.notes[s].why : s >= 0 ? 'beat ' + (s + 1) + ' had to be the ' + bar.notes[s].want.l + ' (' + chordOn(b * 4 + s).scale[bar.notes[s].want.pc] + ')' + (bar.notes[s].far ? ': the right note, but it has to be that distance above the low note, not in another octave' : '') : ''; }
     else if (written()) { const s = bar.notes.findIndex((n) => n && n.state === 'no'), W = written(); why = s < 0 ? (bar.notes.some((n, x) => !n && W[b * 4 + x] !== null) ? 'missed a beat' : '') : 'beat ' + (s + 1) + (bar.notes[s].rest ? ' is a rest: no note there' : ' was written ' + sweepName(b * 4 + s, bar.notes[s].want)); }
     else if (run.ex.sweep && opt().aim) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = s >= 0 ? 'beat ' + (s + 1) + ' ' + bar.notes[s].why : bar.notes.some((n, x) => !n && aimOn(x)) ? 'missed a beat' : ''; }
     else if (run.ex.sweep && opt().fill) { const s = bar.notes.findIndex((n) => n && n.state === 'no'); why = bar.notes.some((n) => !n) ? 'missed a beat' : s >= 0 ? 'beat ' + (s + 1) + ' ' + bar.notes[s].why : ''; }
@@ -3636,6 +3679,7 @@
   const offBy = (c) => (Math.abs(c) < 5 ? 'in tune' : Math.abs(c) + ' cents ' + (c > 0 ? 'sharp' : 'flat'));
   // only: the nearest semitone is the note before, so it is not a candidate (see 'moved' in heard): the other one or nothing.
   function take(i, note, only) {
+    if (dsTog()) { const m = Math.max(LOW, Math.min(HIGH, Math.round(note.midi))); place(i, m); return run.bars[i >> 2].notes[i & 3] ? m : null; } // Double Stops, both at once: no neighbouring semitone to try
     const m = Math.round(note.midi), off = note.midi - m, slot = i & 3, bar = run.bars[i >> 2];
     let midi = m;
     if (only) {
@@ -3685,8 +3729,14 @@
     if (!run) return;
     if (run.away || (!note.kb && note.t < (run.from || 0))) return; // (Stepped, with the app in the background: see leave)
     if (note.t < (run.hold || 0)) return; // (Fix mistakes has just gone back: see fixTo)
+    const tog = dsTog(); // Double Stops, both at once: only an attack's second read is judged (the screen keys and ?sim have no second read)
+    if (note.final && !tog) return;
+    if (tog && !note.final && !note.kb && !SIM) return;
+    if (tog && run.pairAt !== undefined && Math.abs(note.t - run.pairAt) < 0.12 && !note.kb) { if (run.rt) dsNote = note; else return; } // (the two strings read as two attacks: in Stepped the pair is already taken)
+    dsNote = tog ? note : null;
     run.act = Date.now();
     let midi = Math.round(note.midi);
+    if (tog) midi = Math.max(LOW, Math.min(HIGH, midi)); // (two notes together can read as some other note: has() is what counts)
     if (midi < LOW || midi > HIGH) return;
     if (run.dead && midi === run.dead.midi && note.t - run.dead.at < 0.25) return;
     // The same note again. The note just played, still ringing, can come back as a new one, so a repeat is only
@@ -3703,12 +3753,14 @@
     // moved: the pitch rounds to the note before, but sits well off where that note was and within reach of the next
     // semitone: a new note played out of tune (the landing after a half-step approach, say), not the old one ringing.
     const moved = midi === run.last && run.lastExact !== undefined && Math.abs(note.midi - midi) >= 1 - NEAR && Math.abs(note.midi - run.lastExact) >= 0.3;
-    const sameAgain = (slot) => !moved && midi === run.last && !((run.rt || (written() ? written()[run.pos] === midi : opt().fill ? slot !== 1 && fillWant(run.pos).ok(midi) : opt().aim ? aimOn(1) ? !(slot === 1 || slot === 2) && aimWant(run.pos).ok(midi) : aimWant(run.pos).ok(midi) : slot === 0) || (slot === 3 && (run.ex.join || (run.ex.updown && ['lead', 'pass'].includes(clPart(run.pos)))))) && note.t > (run.sameOkAfter || 0) && note.t - run.lastAt > (run.rt ? Math.max(0.25, 0.6 * run.spb) : 0.25));
+    const sameAgain = (slot) => !tog && !moved && midi === run.last && !((run.rt || (written() ? written()[run.pos] === midi : opt().fill ? slot !== 1 && fillWant(run.pos).ok(midi) : opt().aim ? aimOn(1) ? !(slot === 1 || slot === 2) && aimWant(run.pos).ok(midi) : aimWant(run.pos).ok(midi) : slot === 0) || (slot === 3 && (run.ex.join || (run.ex.updown && ['lead', 'pass'].includes(clPart(run.pos)))))) && note.t > (run.sameOkAfter || 0) && note.t - run.lastAt > (run.rt ? Math.max(0.25, 0.6 * run.spb) : 0.25));
     if (!run.rt) {
       const b = run.pos >> 2, bar = run.bars[b], slot = run.pos & 3;
       if (sameAgain(slot)) return;
-      const got = take(run.pos, note, moved);
-      if (got === null) return;
+      if (tog && !bar.notes[slot]) { bar.notes[slot] = bar.notes[slot + 1] = null; }
+      const got = take(run.pos, note, moved && !tog);
+      if (got === null || (tog && !bar.notes[slot])) return;
+      if (tog) { const hi = bar.notes[slot + 1]; if (hi.state === 'no' && bar.notes[slot].state === 'ok') bar.notes[slot].state = 'no'; if (bar.notes[slot].state === 'no') { bar.notes[slot + 1] = null; show(run.pos + 1); } else run.pairAt = note.t; } // (Stepped: the pair is right or it is played again)
       midi = run.last = got; run.lastExact = note.midi; run.lastAt = note.t; run.sameOkAfter = 0;
       let g = run.grace;
       if (g && g.pos !== run.pos) { g.drop(); g = null; } // (the beat it was for is no longer the one waiting)
@@ -3716,6 +3768,7 @@
         if (written()) say(bar.notes[slot].far ? 'Right note, wrong octave.' : '', 'bad');
         else if (opt().aim) say(bar.notes[slot].far ? 'Right note, wrong octave: go to the one a half step from the note you led in with.' : '', 'bad');
         if (cur.q) say(bar.notes[slot].oct ? 'Right note, wrong octave.' : '', 'bad');
+        if (tog) say(bar.notes[slot].why ? bar.notes[slot].why[0].toUpperCase() + bar.notes[slot].why.slice(1) + '.' : '', 'bad');
         if (run.ex.updown && bar.notes[slot].pick) say('Beat ' + (slot + 1) + ' ' + bar.notes[slot].why + '.', 'bad'); // (a note of the player's own choosing: say what was wrong with it. The others are for finding.)
         const bad = bar.notes[slot];
         bar.notes[slot] = null;
@@ -3732,7 +3785,7 @@
       if (opt().one) run.pos = (b + 1) * 4; // (one note a bar)
       if (opt().aim) while (!aimOn(run.pos & 3)) run.pos++; // (approach notes: over its rests)
       if (opt().half && (run.pos & 1)) run.pos++; // (two a bar: rests on beats 2 and 4)
-      while (run.pos < BARS * 4 && dsRest(run.pos)) run.pos++; // (Double Stops: over the beats left to ring)
+      while (run.pos < BARS * 4 && dsSkip(run.pos)) run.pos++; // (Double Stops: over the beats left to ring)
       if (slot === 3 || opt().one || (opt().half && slot === 2) || (dsOn() && (run.pos >> 2) > b)) {
         const ban = opt().half || opt().one || opt().aim || dsOn() ? null : banned(b); // (two a bar: no order to repeat)
         if (ban && ban.kind !== 'octaves') { // not an order that counts: clear the bar and play it again
@@ -3752,7 +3805,7 @@
     // Real time: the note belongs to the beat nearest to when it was played. How late notes arrive (the sound
     // getting out, then back in through USB) is learned from the notes themselves and remembered.
     const at = note.t - latency, x = (at - run.start) / run.spb;
-    const gap = cur.q ? askGap() : 4; let i = note.kb ? gap * Math.round(x / gap) : Math.round(x); // (a tap, only in the chord quiz: the nearest note asked for)
+    const gap = cur.q ? askGap() : 4; let i = note.kb ? gap * Math.round(x / gap) : tog ? 2 * Math.round(x / 2) : Math.round(x); // (a tap, only in the chord quiz: the nearest note asked for)
     if (goesRound(run) && i >= BARS * 4 && i < BARS * 8 && run.round < roundsOf(run)) { // Walking goes round: this note belongs to the next time, so close this one first
       if (i === BARS * 4) run.carry = { midi, pc: midi % 12, state: chordOn(0).pcs.includes(midi % 12) ? 'ok' : 'no' }; // the landing the last bar's approach note was waiting for
       const round = run.round;
@@ -3763,9 +3816,11 @@
       if (run.bars[i >> 2].notes[i & 3]) run.crowd[i] = noteName(midi) + ' was heard too, but nearest to beat ' + ((i & 3) + 1) + ', which already had a note';
       else if (sameAgain(i & 3)) run.crowd[i] = noteName(midi) + ' was heard on beat ' + ((i & 3) + 1) + ' but is the same note as the one before it';
     }
-    if (i < 0 || i >= BARS * 4 || i < run.judged * 4 || run.bars[i >> 2].notes[i & 3] || sameAgain(i & 3)) return;
-    const got = take(i, note, moved);
-    if (got === null) return;
+    const again = tog && i >= 0 && i < BARS * 4 && !dsRest(i) && !!run.bars[i >> 2].notes[i & 3] && !(run.bars[i >> 2].notes[i & 3].state === 'ok' && run.bars[i >> 2].notes[(i & 3) + 1].state === 'ok'); // a pair not yet whole: this attack may be its other string
+    if (i < 0 || i >= BARS * 4 || i < run.judged * 4 || (run.bars[i >> 2].notes[i & 3] && !again) || sameAgain(i & 3)) return;
+    const got = take(i, note, moved && !tog);
+    if (got === null || !run.bars[i >> 2].notes[i & 3]) return;
+    if (tog) run.pairAt = note.t;
     midi = run.last = got; run.lastExact = note.midi; run.lastAt = note.t;
     if (!note.kb) latency = Math.max(0, Math.min(0.4, latency + 0.15 * (at - (run.start + i * run.spb))));
     if (marks(run.ex)) tally();
@@ -3787,14 +3842,15 @@
     if (opt().one) run.pos &= ~3;
     if (opt().aim) while (!aimOn(run.pos & 3)) run.pos--;
     if (opt().half && (run.pos & 1)) run.pos--; // (back over a rest)
-    while (run.pos > 0 && dsRest(run.pos)) run.pos--;
+    while (run.pos > 0 && dsSkip(run.pos)) run.pos--;
     const b = run.pos >> 2, prev = run.bars[b];
-    if ((run.pos & 3) === 3 || opt().one || (opt().half && (run.pos & 3) === 2) || (dsOn() && (run.pos & 3) === 1 && !halfAt(run.pos >> 2))) { // the bar had been closed: open it again
+    if ((run.pos & 3) === 3 || opt().one || (opt().half && (run.pos & 3) === 2) || (dsOn() && !halfAt(run.pos >> 2) && (run.pos & 3) === (dsTog() ? 0 : 1)) || (dsTog() && (run.pos & 3) === 2)) { // the bar had been closed: open it again
       if (!marks(run.ex)) run.good -= prev.points;
       run.judged = b; prev.order = prev.pitches = null;
       barEls[b].classList.remove('good', 'part', 'bad', 'rept'); note(b, '');
     }
     prev.notes[run.pos & 3] = null; if (!run.fix) delete run.first[run.pos];
+    if (dsTog()) { prev.notes[(run.pos & 3) + 1] = null; show(run.pos + 1); run.pairAt = undefined; }
     show(run.pos); say(run.fix ? run.fix.say : ''); fixHints();
     if (opt().aim && (run.pos & 3) === 2) aimMid(b); // (beat 2 waits for a beat 3 again)
     if (marks(run.ex)) tally(); else score(run.good);
@@ -4397,7 +4453,7 @@
     await c.captureReady;
     const src = c.createMediaStreamSource(stream), sink = c.createGain();
     const node = new AudioWorkletNode(c, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
-    const listener = window.RP.analysis.liveListener(c.sampleRate, 0.5, dropped);
+    const listener = window.RP.analysis.liveListener(c.sampleRate, 0.5, dropped, { get pairs() { return !!run && dsTog(); } });
     node.port.onmessage = (ev) => {
       const d = ev.data.data;
       let peak = 0;

@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v82'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v83'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -204,6 +204,17 @@ low, in a two-row bar (`.bar.dsb`, `.two` for a bar with two chords), the number
 the notes only (`fN` counts the beats that are not rests). The counts behind it (5ths 36%, octaves 23%, 4ths 22%, 10ths 10% of 1,969
 double stops in 23 transcriptions) are this project's own, in the reference; playing them rolled and the fifths-tuning shapes are the
 app's own.
+Both at once (28 Dec 2026, the player's ask; `prefs.dsHow`, 'roll' brings back one after the other; `dsTog`, `dsSkip`): the pair is
+struck on the chord's first beat and the next beat is part of the ring. `pairSound(x, sr, t, end)` in listen.js (the method of the
+cellordie app's `chordNotes`, `../cellordie/js/listen.js`: the spectrum of what the attack added, over up to half a second) returns
+`has(lo, hi)` = `{ lo, hi, sure }`: is each of two expected notes in the sound. `liveListener` takes a fourth argument, `{ pairs }`
+(read live: true only during such a run); each attack is then reported a second time about half a second later, or at the next attack,
+as `{ t, midi, final: true, has }`. `heard()` passes over the first report and judges the second (`dsPlace`: every octave the low
+note could be in is asked; two attacks 0.12 s apart are one pair). An octave or a twelfth cannot be heard this way, so there the low
+note decides (`sure` false). Stepped needs the whole pair; Real-Time marks each note. The screen keys: the low note counts for the pair.
+`?sim`: `sim.heard({ t, midi, also: [midi] })`. Check: `node tools/pair-test.js` (simulated strings, about 17 minutes, or `node tools/pair-test.js 7` for one interval; on 28 Dec 2026 every case right but one of 24 fifths played over a ringing pair) and `node
+tools/pair-test.js <takes.wav>` (real single notes: none of the five takes of 21 Dec was heard as a pair, 392 askings). Not yet
+checked on real double stops: it needs takes of them.
 
 Written (27 Dec 2026, the player's design): a button beside Stepped / Real-Time on the four shown exercises (`canWrite`), off each
 time a page opens. It fills every beat with a note that fits the exercise (`writeLine`), to be played as it stands. `cur.wOn` is the
