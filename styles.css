@@ -652,3 +652,22 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .fp-bit.good, .fp-sv.good { color: #6fdc92; } .fp-bit.warn { color: var(--warn); } .fp-bit.bad, .fp-sv.bad { color: #ff8a80; } .fp-bit.dim { color: var(--dim); }
 .fp-do .lv-warm { margin-top: 2px; }
 #ap-row .fp-last { margin-top: 0; min-height: 46px; align-self: center; }
+/* Double Stops: a pair is one stack, the high note over the low one; a chord with the whole bar has a rest beside it */
+.bar.dsb { grid-template-columns: repeat(2, 1fr); grid-template-rows: 1fr 1fr; height: 84px; }
+.bar.dsb .slot:nth-child(1) { grid-column: 1; grid-row: 2; } .bar.dsb .slot:nth-child(2) { grid-column: 1; grid-row: 1; }
+.bar.dsb .slot:nth-child(3) { grid-column: 2; grid-row: 2; } .bar.dsb .slot:nth-child(4) { grid-column: 2; grid-row: 1; }
+.bar.dsb:not(.two) .slot:nth-child(3) { grid-row: 1 / 3; } .bar.dsb:not(.two) .slot:nth-child(4) { display: none; }
+.bar.dsb .slot:nth-child(2), .bar.dsb.two .slot:nth-child(4) { border-bottom: 1px dashed var(--line); border-radius: 5px 5px 0 0; }
+.bar.dsb .slot { flex-direction: row; align-items: baseline; justify-content: center; gap: 1px; font-size: 15px; padding-top: 2px; }
+.bar.dsb .slot small { order: 0; font-size: 12px; } .bar.dsb .slot .deg { order: 2; margin-left: 7px; font-size: 12px; }
+.bar.dsb .slot .restg { align-self: center; }
+.bar.dsb.two .slot { font-size: 13px; letter-spacing: -.3px; overflow: hidden; } .bar.dsb.two .slot small { font-size: 10px; } .bar.dsb.two .slot .deg { margin-left: 3px; font-size: 10px; }
+.bar.dsb.two .slot:nth-child(3), .bar.dsb.two .slot:nth-child(4) { border-left: 1px solid var(--line); border-radius: 0; }
+/* (the number on the left, right-aligned, and the note on the right, left-aligned: they meet in the middle of the stack) */
+.bar.dsb .slot { justify-content: flex-start; padding-left: 44%; }
+.bar.dsb .slot .deg, .bar.dsb.two .slot .deg { position: absolute; right: 60%; margin: 0; text-align: right; white-space: nowrap; }
+.bar.dsb .slot:has(.ghost) { justify-content: center; padding-left: 0; }
+.bar.dsb .slot .deg, .bar.dsb.two .slot .deg { top: 50%; transform: translateY(-45%); line-height: 1; } .bar.dsb .slot { align-items: center; }
+.bar.dsb { height: 58px; } .bar.dsb .slot { padding-top: 0; line-height: 1; }
+.bar.dsb .slot .deg, .bar.dsb.two .slot .deg { right: 58%; transform: translateY(-50%); }
+.bar.dsb .slot { padding-left: 47%; } .bar.dsb .slot .deg, .bar.dsb.two .slot .deg { right: 61%; }

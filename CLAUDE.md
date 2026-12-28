@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v81'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v82'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -170,7 +170,7 @@ wish; nothing before), so the pass mark, `fMark`, goes in halves. Freshness: pas
 amber, older grey. The daily test, drills, levels and cells are on hold; their code and data stay.
 
 Shown now (24 Dec 2026, the player's wish to keep to a few things): `EXL` is `EXALL` without the entries marked `hide`.
-Four are shown: two a bar, every beat, Top to bottom, walking, and Approach notes. Up the chord, down the scale and the masters'
+Shown: two a bar, every beat, Top to bottom, walking, Approach notes, and Double Stops. Up the chord, down the scale and the masters'
 patterns are hidden; their code and results stay, `exDef` still finds them (history, old records), and taking `hide` off
 brings one back.
 
@@ -191,6 +191,19 @@ are the same or a half step apart, or either is wrong). Only beat 1 goes into `t
 design): beat 3 on or off (`no3`, which makes beats 2 and 3 both rests; steps A to C with beat 1 alone were too easy), the chord tones beat 1 is picked from (`ks`, only the 1 to
 begin with), and Same again (a run not passed gives the same numbers, `cur.aimRep`). Only beat 3 on with all four on new
 numbers counts (`aimFull`); the rest is practice, open at every tempo.
+
+Double Stops (28 Dec 2026, the player's ask and layout, from LaFaro's playing; `EXALL` id `ds`, flag `ds`, on the `pattern`
+exercise): one pair on every chord, the low note on the chord's first beat and the high one on the next, over the low one still
+ringing (the listener hears one note at a time, so a pair struck together cannot be judged; whether it reads the high note over a
+ringing low one on the real bass is not yet checked). A chord with a whole bar rests on beats 3 and 4 (the player: LaFaro lets them
+ring and does not over-use them); a note heard on a rest is grey (`over`) and costs nothing. `DS` has the pairs by the Pairs menu
+(`prefs.ds`, `dsRow`): 5ths and 10ths (the default), 5ths, 10ths, octaves and 4ths; the two take turns from chord to chord and
+`cur.dsFlip` swaps them each run. `dsWant(i)` gives the note or null for a rest (`dsRest`, `dsOn`); the low note is any octave,
+the high one must be `gap` semitones above the low note as played (`placePat`, `far`). The page draws a pair as a stack, high over
+low, in a two-row bar (`.bar.dsb`, `.two` for a bar with two chords), the number on the left and the note on the right. Scored on
+the notes only (`fN` counts the beats that are not rests). The counts behind it (5ths 36%, octaves 23%, 4ths 22%, 10ths 10% of 1,969
+double stops in 23 transcriptions) are this project's own, in the reference; playing them rolled and the fifths-tuning shapes are the
+app's own.
 
 Written (27 Dec 2026, the player's design): a button beside Stepped / Real-Time on the four shown exercises (`canWrite`), off each
 time a page opens. It fills every beat with a note that fits the exercise (`writeLine`), to be played as it stands. `cur.wOn` is the
@@ -249,7 +262,7 @@ whose lines were only checked on the tunes; `prefs.cqEx` keeps the choice). `ope
 `cur.tex` with a null `key`) with `cur.quiz` = `{ set, back }`: the ticked chords one a bar in random order (`quizChords`), 12 bars, or more so that every chord
 comes once. The Order menu (27 Dec 2026, the player's design; `cqOrder`, Random each time the builder opens) also offers the progressions the ticked
 chords can make (`cqMoves`): ii V ii V, V I V I or ii V I I, four bars and so one line of the page each (`cur.quiz.moves`), in random order when there are several;
-a I may be a △7, a m7 or a 7 (a blues), and chords that fit none are left out. `cur.quiz.vary`: the order changes each run. Written, the training wheels and `tallyTones` work as on a tune. `quizDeal` makes a deal (chords, and the start note or
+a I may be a △7, a m7 or a 7 (a blues), and chords that fit none are left out. The Length menu under it (28 Dec 2026, the player's ask; `cqLen`, `cqShort`, `movesLen`) gives the short form, two beats a chord: ii V or V I in one bar, four times a line, or ii V in one bar and I in the next, twice (`quizDeal` then fills `cur.half`). `cur.quiz.vary`: the order changes each run. Written, the training wheels and `tallyTones` work as on a tune. `quizDeal` makes a deal (chords, and the start note or
 numbers); after a run the next one waits in `cur.next` until `buildBars`. `quizRecord` scores it: 90% passes and moves the next run up a tempo
 (`toneRec('cq-<id>').at`), and goes in the practice history, never in `tracker-ex`. Every tempo is open. A quiz the phone closed is not brought back.
 Before that it asked a 3, 5 or 7 at random (`cur.q`, `cur.names.set`, `dealCustom`, `askWant`, `placeAsk`): that code is still there but nothing opens it.
