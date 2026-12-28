@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec i'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec j'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -3390,12 +3390,15 @@
       const B = [0, 0, 0, 0, 0, 0, 0, 0], D = [0, 0, 0, 0, 0], Ld = [0, 0, 0, 0, 0], S = {};
       pool.forEach((x) => { add(B, (x.bt || {})[ch.key]); add(D, (x.dg || {})[ch.key]); add(Ld, (x.ld || {})[ch.key]); const sh = (x.sh || {})[ch.key] || {}; Object.keys(sh).forEach((k) => { S[k] = (S[k] || 0) + sh[k]; }); });
       const nB = B[1] + B[3] + B[5] + B[7], nD = sum(D), shapes = Object.keys(S).sort((x, y) => S[y] - S[x]), nS = sum(shapes.map((k) => S[k]));
+      // Why a beat of the chord fell short, from the bars kept: how often it had no note, and how often it was the note before it again.
+      const gone = [0, 0, 0, 0], rep = [0, 0, 0, 0];
+      pool.forEach((x) => (x.br || []).forEach((q) => { for (let s = 0; s < 4; s++) if (chordOnT(tc, q[0] * 4 + s).key === ch.key && q[6 + s] >= 0 && q[6 + s] < 1) { if (!q[1 + s]) gone[s]++; else if (s && q[1 + s] === q[s]) rep[s]++; } }));
       if (!nB) return null;
       const base = (B[0] + B[2] + B[4] + B[6]) / nB * 100, never = nD >= FREE_MIN ? [0, 1, 2, 3].filter((k) => !D[k]) : [], same = nS >= FREE_FEW && S[shapes[0]] / nS >= FREE_SAME;
       const loss = (k) => (B[k * 2 + 1] - B[k * 2]) / nB * 100, dull = never.length * FREE_NEVER + (same ? FREE_DULL : 0);
       const costs = [['b13', loss(0) + loss(2)], ['b2', loss(1)], ['b4', loss(3)], ['never', never.length * FREE_NEVER], ['shape', same ? FREE_DULL : 0]].sort((x, y) => y[1] - x[1]);
       let nx = null; for (let i = 0; i < len && !nx; i++) if (chordOnT(tc, i).key === ch.key && chordOnT(tc, (i + 1) % len).key !== ch.key) nx = chordOnT(tc, (i + 1) % len); // the chord it leads to
-      return { ch, nx, B, D, Ld, S, shapes, nD, nS, nL: sum(Ld), base, dull, never, same, loss, score: Math.max(0, Math.round(base - dull)), why: costs[0][1] >= 1 ? costs[0][0] : null, cost: Math.round(costs[0][1]), sure: nB >= 2 }; // (ranked from half a bar: the report is one run, and a chord may come only once in it)
+      return { ch, nx, B, D, Ld, S, gone, rep, shapes, nD, nS, nL: sum(Ld), base, dull, never, same, loss, score: Math.max(0, Math.round(base - dull)), why: costs[0][1] >= 1 ? costs[0][0] : null, cost: Math.round(costs[0][1]), sure: nB >= 2 }; // (ranked from half a bar: the report is one run, and a chord may come only once in it)
     }).filter(Boolean);
   }
   // Every recent time a chord was played (27 Dec 2026, the player's ask: to compare how it is got through each time):
@@ -3440,10 +3443,19 @@
   // What cost a chord most, as a sentence, and the exercise for it: [text, exercise id, chords].
   function freeWhy(r) {
     const c = r.ch, both = r.nx ? [c, r.nx] : [c];
-    // (a beat that came once in the run "was not", one that came more often "is often not"; beat 4 says how much it
-    // earned, as a note that leads in by the fifth, or is only in the scale, has not failed to lead)
+    // (a beat that came once in the run "was not", one that came more often "is often not"; a beat with no note, or with
+    // the note before it again, is said as that and not as a wrong note; beat 4 says how much it earned, as a note that
+    // leads in by the fifth, or is only in the scale, has not failed to lead)
     const k13 = r.loss(0) >= r.loss(2) ? 0 : 2, n = (k) => r.B[k * 2 + 1], pc = (k) => Math.round(r.B[k * 2] / n(k) * 100), to = r.nx ? r.nx.name : 'the next chord';
-    return { b13: ['Beat ' + (k13 + 1) + (n(k13) > 1 ? ' is often not a chord tone' : ' was not a chord tone'), 'tb4', [c]], b2: ['Beat 2 ' + (n(1) > 1 ? 'is often' : 'was') + ' outside the scale', 'tb4', [c]],
+    const say = (k, other) => {
+      const g = r.gone[k], rp = r.rep[k], rest = n(k) - r.B[k * 2] - g - rp * 0.5 > 0.01, many = n(k) > 1, parts = [];
+      if (g && !rp && !rest) return 'Beat ' + (k + 1) + ' had no note' + (many ? ' ' + g + ' of the ' + n(k) + ' times' : '');
+      if (rest || (!g && !rp)) parts.push((many ? 'is often ' : 'was ') + other);
+      if (rp) parts.push((many ? 'often repeats' : 'repeated') + ' the note before it');
+      if (g) parts.push((many ? 'sometimes has' : 'had') + ' no note');
+      return 'Beat ' + (k + 1) + ' ' + parts.join(' or ');
+    };
+    return { b13: [say(k13, 'not a chord tone'), 'tb4', [c]], b2: [say(1, 'outside the scale'), 'tb4', [c]],
       b4: ['Beat 4 earned ' + pc(3) + '% going into ' + to + ' (a half step or a scale step from the note you land on earns it all)', 'ap', both],
       never: ['You never play the ' + r.never.map((k) => c.degs[k] + ' (' + c.names[k] + ')').join(' or the '), 'ap', [c]], shape: ['Nearly always the same shape: ' + r.shapes[0], 'ap', [c]] }[r.why];
   }

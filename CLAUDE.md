@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v86'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v87'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -299,7 +299,7 @@ one shape (the numbers of a bar in order, a half-bar chord has two) fills `FREE_
 played 1 5 1 5 is not wrong but is the hand shape the player wants out of. The penalties and the cut-offs (solid from 90, getting there from
 75) are the app's own guess. `why` is what cost most: beats 1 and 3, beat 2, beat 4, a number never played, one shape. The page is a card for every chord (`.fp-chip`, four to a line), the lowest score first, left to right and top to bottom
 (28 Dec 2026, the player's design; before it the three weakest came first as big cards and the rest in the tune's order): its name, score
-and in two or three words what cost most (`brief`). The lowest is selected when the report opens. Tapping one gives that reason in a sentence (`freeWhy`: "is often" only for a beat that came more than once, and beat 4 says the share it earned, not that it did not lead) with a button that starts the
+and in two or three words what cost most (`brief`). The lowest is selected when the report opens. Tapping one gives that reason in a sentence (`freeWhy`: "is often" only for a beat that came more than once, and beat 4 says the share it earned, not that it did not lead; a beat that had no note, or the note before it again, is said as that, counted by `freeRank` from `br` as `gone` and `rep`, as "outside the scale" was said of a beat with no note) with a button that starts the
 exercise for it (`.fp-do`): Top to bottom on the chord for wrong notes, Approach notes on the chord for sameness, Approach notes on the chord
 and the next for beat 4. `freeDrill` opens it as a custom quiz (two Backs first, through `afterBack`, run by the popstate handler, so Back
 from the quiz goes to the Progress page, then home). Tapping also says
