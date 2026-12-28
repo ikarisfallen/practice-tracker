@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v84'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v85'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -287,7 +287,7 @@ scale note 1, a note outside the scale 1 when a half step from beat 3; beat 3 ou
 beat 4 (a chromatic run: an arrow on the slot, said as it happens, listed in the results); beat 4 a half step from the next beat 1 as played 1,
 a scale step or the fifth 0.75 (`apKind`), another scale note 0.5; anything else and no note 0 (never less); the same note as the beat before
 half. While it is played a slot shows only the note and its octave (27 Dec 2026, the player's wish); `freePaint` grades the page when the run is over:
-slots turn green, amber (`.slot.some`) or red, with the number of each chord tone and the kind of each approach, and tapping a bar says what
+slots turn green, amber (`.slot.some`) or red, with the octave over every note and its number under it (a chord tone's, or for any other note its place above the root from `CL_DEG`, since 28 Dec 2026, the player's ask: before it a note outside the chord had no number and its octave dropped underneath) and the kind of each approach, and tapping a bar says what
 each beat earned and why. The score is out of 100: 90 for the
 notes, 10 for range (the span holding the middle four fifths of the notes, none at `FREE_LO` = 12 semitones, all at `FREE_HI` = 24). `freeEnd` keeps a run in `tracker-free` (last 30 a tune; one stopped inside its first
 time round is shown but not kept). After the run the page stays (28 Dec 2026, the player's design): `freeAgain` and `freeEnd` keep each time round as a page (`F.pages`: its bars, whys and score), `freeNav` fills `#fp-nav` under the bars with ‹ › to page through them (`freePage` draws one again, graded) and a Full report button, which calls `freeShow`.

@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec g'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec h'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -3267,7 +3267,7 @@
         }
         if (p && prev && prev.midi === n.midi) { p /= 2; why += ', but the same note as the beat before: half'; lost = 'rep'; tag = '='; }
         n.pts = p; if (!p) n.state = 'no'; // (a note that earned nothing stays off the Progress page: see keepNotes)
-        (bar.fpm = bar.fpm || [])[s] = { cls: p >= 1 ? 'ok' : p ? 'some' : 'no', tag, deg: n.k >= 0 ? ch.degs[n.k] : '' };
+        (bar.fpm = bar.fpm || [])[s] = { cls: p >= 1 ? 'ok' : p ? 'some' : 'no', tag, deg: n.k >= 0 ? ch.degs[n.k] : CL_DEG[iv] }; // (every note has its number under it: a chord tone's, or the note's place above the root, 2, 4, ♭6)
         { const D = F.d[ch.key] = F.d[ch.key] || [0, 0, 0, 0, 0]; D[n.k >= 0 ? n.k : 4]++; } // how often each number of the chord was played (the fifth count: any other note)
         if (i === freeVisit(i)) { const Ld = F.l[ch.key] = F.l[ch.key] || [0, 0, 0, 0, 0]; Ld[n.k >= 0 ? n.k : 4]++; } // and which one the chord was landed on
         F.mids.push(n.midi);
