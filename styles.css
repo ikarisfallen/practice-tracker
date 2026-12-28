@@ -606,3 +606,14 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .apg button.on { background: #1b2740; color: #fff; font-weight: 600; }
 .apg:nth-child(2) button { height: 30px; border: 1px solid var(--line); border-radius: 7px; }
 .apg:nth-child(2) button.on { border-color: var(--accent); }
+
+/* Free play: a note that earned part of its points, the times-round menu, and the results */
+.slot.some { color: var(--warn); }
+.fp-reps { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 14px; color: var(--dim); white-space: nowrap; }
+.fp-big { margin: 6px 2px 2px; font-size: 17px; color: var(--dim); } .fp-big b { font-size: 44px; font-weight: 650; color: var(--text); }
+.fp-ch { margin: 8px 2px 0; } .fp-ch .pick-note { margin: 2px 0 0; }
+.fp-chh { display: flex; align-items: center; gap: 10px; } .fp-chh b { min-width: 4.2em; } .fp-chh span { min-width: 2.8em; text-align: right; font-weight: 600; }
+.fp-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .fp-bar i { display: block; height: 100%; }
+.fp-row { margin: 8px 10px 0 2px; } .fp-row p { margin: 0; } .fp-row .pick-note { margin: 1px 0 0; } .fp-ch { padding-right: 10px; }
+.fp-tag { flex: none; font-style: normal; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; } .fp-tag.good { color: #6fdc92; } .fp-tag.warn { color: var(--warn); } .fp-tag.bad { color: #ff8a80; }
+.fp-three { margin: 4px 0 0; font-size: 14px; font-weight: 600; } .fp-chh b { min-width: 3.2em; }

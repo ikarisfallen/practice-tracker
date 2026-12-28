@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v23'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v75'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -253,6 +253,26 @@ a I may be a △7, a m7 or a 7 (a blues), and chords that fit none are left out.
 numbers); after a run the next one waits in `cur.next` until `buildBars`. `quizRecord` scores it: 90% passes and moves the next run up a tempo
 (`toneRec('cq-<id>').at`), and goes in the practice history, never in `tracker-ex`. Every tempo is open. A quiz the phone closed is not brought back.
 Before that it asked a 3, 5 or 7 at random (`cur.q`, `cur.names.set`, `dealCustom`, `askWant`, `placeAsk`): that code is still there but nothing opens it.
+
+Free play (27 Dec 2026, the player's design; exercise `free`, flag `fp`, section "Free play" in app.js): the first row of each tune's exercises
+(`renderExHome`) opens the chorus with the track (`openFree`, `cur.fp` = `{ key, mode, last }`, key `fp-<tune key>`), Real-Time only (the mode row is
+hidden and `prefs.mode` put back on leaving), any notes, as many times round as chosen (`prefs.freeReps`, `FREE_REPS`, the menu in `#ap-row`;
+`goesRound`/`roundsOf` share Walking's way of going round, `freeAgain`). Nothing is passed. `freeBar(r, b)` scores a bar a bar late, as Walking
+does, since beat 4 is judged by the note landed on: beats 1 and 3 a chord tone 1, the 6th or 9th 0.75, another scale note 0.5; beat 2 a chord or
+scale note 1, a note outside the scale 1 when a half step from beat 3; beat 3 outside the scale 1 when it passes by half steps from beat 2 to
+beat 4 (a chromatic run: an arrow on the slot, said as it happens, listed in the results); beat 4 a half step from the next beat 1 as played 1,
+a scale step or the fifth 0.75 (`apKind`), another scale note 0.5; anything else and no note 0 (never less); the same note as the beat before
+half. Slots turn green, amber (`.slot.some`) or red, and tapping a bar says what each beat earned and why. The score is out of 100: 90 for the
+notes, 10 for range (the span holding the middle four fifths of the notes, none at `FREE_LO` = 12 semitones, all at `FREE_HI` = 24). A chord's
+score is its beats 1 to 3 and the beat 4 leading into it. `freeEnd` keeps a run in `tracker-free` (last 30 a tune; one stopped inside its first
+time round is shown but not kept) and `freeShow` puts the results on the report page, the chords first (27 Dec 2026, the player's ask: a score by chord, not for the song).
+Each time a chord comes round is a visit (`freeVisit`, `F.vis`, kept with the run as `v`: chord, start beat, then points and beats of the
+landing, its first beat, inside, the rest, and the way in, the beat 4 before it). `freeChords` judges each chord over the last `FREE_POOL` = 5
+runs: the average of its visits, the weakest visit, the three parts, the chord it comes from when that change is 10 points under the rest, and
+what cost most (`FREE_LOST`). `FREE_VIS` = 3 visits give a verdict: solid from 90%, getting there from 75%, else work on this (the app's own
+cut-offs). Then a button that ticks the lowest three in the custom quiz (`freeQuiz`, which goes Back twice first: `afterBack` in the popstate handler). The whole song comes last: its score against the last five runs, the chromatic runs, each beat, each time round. Tuning and timing
+are not scored; a note that earned nothing is left off the Progress page. The table is on the (i) page (`FREE_TABLE`); its weights are the
+app's own guess, the habits behind them are from the reference (Mitchell's beat 3, Chambers's approaches, Friedland's fifth).
 
 Top to bottom first (22 Dec 2026, the player's plan; `FOCUS` = true; on hold under `EXLIST`). The home page is `renderFocus`, not the levels:
 the tunes in `FOCUS_TUNES` (B♭ blues, Autumn Leaves in G minor, All of Me in C, fewest tonal centres first, then Groovin' High in E♭, added 23 Dec 2026 as a tune the player is learning new; its changes are the Weimar Jazz Database's for Gillespie's 1945 solo, and Freight Trane in A♭, added 26 Dec 2026: Tommy
