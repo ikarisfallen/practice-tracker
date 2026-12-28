@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec j'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec k'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -3291,7 +3291,7 @@
       S[sh] = (S[sh] || 0) + 1;
     });
     if (!of) return;
-    F.bars.push([b].concat(N.map((n) => (n ? Math.round(n.midi) : 0)), land ? Math.round(land.midi) : 0, ps)); // the bar as played: its place, four notes, the note landed on, four scores (see freeBars)
+    F.bars.push([b].concat(N.map((n) => (n ? Math.round(n.midi) : 0)), land ? Math.round(land.midi) : 0, ps, r.round || 1)); // the bar as played: its place, four notes, the note landed on, four scores and the time round it was (see freeBars)
     bar.fpc = sum >= of - 0.5 ? 'good' : sum >= of / 2 ? 'part' : 'bad';
     note(b, 'Bar ' + (b + 1) + ': ' + fpNum(sum) + ' of ' + of + '. ' + lines.join('. ') + '.', sum >= of - 0.5 ? '' : 'warn');
   }
@@ -3407,10 +3407,15 @@
   // player's ask): the bar before and the bar after, one to a line, or for a chord that has half a bar the half
   // before and the half after, two to a line.
   const FREE_SHOW = 12;
-  function freeBars(r, pool, tc) {
+  // The time round each kept bar was played in: written with the bar since 28 Dec 2026, and for the runs before that
+  // worked out from the order (the bars are kept as played, so a bar number that does not go up starts a new time).
+  const brRounds = (br) => { let rd = 1, prev = -1; return br.map((q) => { if (q[10]) rd = q[10]; else if (q[0] <= prev) rd++; prev = q[0]; return rd; }); };
+  // (go, when given: a tap on one of the bars calls it with the time round and the bar, see freeGoto)
+  function freeBars(r, pool, tc, go) {
     const on = (b, s) => chordOnT(tc, b * 4 + s), degOf = (c, m) => { const k = c.pcs.indexOf(m % 12); return k >= 0 ? c.degs[k] : CL_DEG[(m % 12 - c.root + 12) % 12]; }, len = tc.prog.length;
     const all = [];
-    pool.slice().reverse().forEach((x) => { const br = x.br || []; for (let j = br.length - 1; j >= 0; j--) { const B = br[j], mine = [0, 1, 2, 3].filter((k) => on(B[0], k).key === r.ch.key); if (mine.length && mine.some((k) => B[1 + k]) && mine.every((k) => B[6 + k] >= 0)) all.push({ B, mine, at: all.length, pv: br[j - 1], nx: br[j + 1] }); } }); // (a bar the run stopped in is left out)
+    let nR = 1;
+    pool.slice().reverse().forEach((x) => { const br = x.br || [], rds = brRounds(br); nR = Math.max(nR, ...rds); for (let j = br.length - 1; j >= 0; j--) { const B = br[j], mine = [0, 1, 2, 3].filter((k) => on(B[0], k).key === r.ch.key); if (mine.length && mine.some((k) => B[1 + k]) && mine.every((k) => B[6 + k] >= 0)) all.push({ B, mine, at: all.length, pv: br[j - 1], nx: br[j + 1], rd: rds[j] }); } }); // (a bar the run stopped in is left out)
     const pick = all.slice(0, FREE_SHOW).sort((x, y) => x.B[0] - y.B[0] || x.mine[0] - y.mine[0] || x.at - y.at), box = el('div', 'fp-bars');
     if (!pick.length) return null;
     const halves = pick.every((x) => x.mine.length < 4);
@@ -3433,7 +3438,8 @@
     pick.forEach((x) => {
       const B = x.B, bar = el('div', 'fp-b'), line = el('div', 'fp-line'), first = x.mine[0], last = x.mine[x.mine.length - 1];
       const pv = x.pv && x.pv[0] === (B[0] + len - 1) % len ? x.pv : null, nx = x.nx && x.nx[0] === (B[0] + 1) % len ? x.nx : null; // (the bars played just before and after, when they are the tune's)
-      bar.append(el('span', 'fp-bh', 'Bar ' + (B[0] + 1) + (x.mine.length < 4 ? ', beats ' + (first + 1) + '\u2013' + (last + 1) : '')));
+      bar.append(el('span', 'fp-bh', 'Bar ' + (B[0] + 1) + (x.mine.length < 4 ? ', beats ' + (first + 1) + '\u2013' + (last + 1) : '') + (nR > 1 ? ' \u00b7 time ' + x.rd : ''))); // (which time round, when the run had more than one: 28 Dec 2026, the player's ask)
+      if (go) { bar.classList.add('tap'); bar.setAttribute('role', 'button'); bar.tabIndex = 0; bar.onclick = () => go(x.rd, B[0]); }
       const n = x.mine.length < 4 ? 2 : 4, before = first >= n ? [B, [first - n, first - 1]] : [pv, [4 - n, 3]], after = last + n <= 3 ? [B, [last + 1, last + n]] : [nx, [0, n - 1]], span = ([x0, x1]) => { const l = []; for (let k = x0; k <= x1; k++) l.push(k); return l; };
       line.append(part(before[0], span(before[1]), 'pre'), part(B, x.mine, 'me'), part(after[0], span(after[1]), 'post'));
       bar.append(line); box.append(bar);
@@ -3465,6 +3471,42 @@
   // A tune's last report, at any time (28 Dec 2026, the player's ask): made again from the runs kept, so it is the
   // same as after the run, but for the note count. Opened from the tune's list (home) or from the Free play page.
   let fpShown = null; // (the report on the page: see freeDrill)
+  // From a bar in the report to that bar in the tune (28 Dec 2026, the player's ask): the report closes, the Free play
+  // page shows the time round the bar was played in, and the bar is selected, with what each of its beats earned.
+  // The pages of the run just played are still there; for an older run (Last report) they are made again from its bars.
+  function freeGoto(L, rd, b) {
+    const res = L.res, key = L.key || (cur && cur.fp && cur.fp.key);
+    const there = () => {
+      if (!cur || !cur.fp || cur.fp.key !== key || run) return;
+      let last = cur.fp.last;
+      if (!last || last.res !== res || !last.pages.length) { const pages = freeRebuild(res); if (!pages.length) return; last = cur.fp.last = { res, kept: true, before: [], pool: [res], pages, at: 0, tn: null, low: '', all: res.reps }; }
+      freePage(Math.min(rd, last.pages.length) - 1);
+      if (barEls[b]) { barEls[b].click(); barEls[b].scrollIntoView({ block: 'center' }); }
+    };
+    afterBack = L.home ? () => { openFree(key); there(); } : there; // (from the tune's list the Free play page is not open yet)
+    history.back();
+  }
+  // A kept run's times round as pages, from its bars: each bar is scored again by freeBar, so the colours and the
+  // reasons are today's rules (a run from before a rule changed may differ a little from its score).
+  function freeRebuild(res) {
+    const br = res.br || [], rds = brRounds(br), n = Math.max(0, ...rds), pages = [];
+    const mk = (m, i) => { if (!m) return null; const pc = m % 12; return { pc, midi: m, k: chordOn(i).pcs.indexOf(pc), state: 'free' }; };
+    let last = null;
+    for (let rd = 1; rd <= n; rd++) {
+      const mine = br.filter((q, j) => rds[j] === rd && q[0] < BARS), bars = Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null }));
+      mine.forEach((q) => { bars[q[0]].notes = [0, 1, 2, 3].map((s) => mk(q[1 + s], q[0] * 4 + s)); });
+      const end = mine.find((q) => q[0] === BARS - 1), cut = mine.length < BARS;
+      const F = { pts: 0, n: 0, rp: 0, rn: 0, rounds: [], ch: {}, beat: [[0, 0], [0, 0], [0, 0], [0, 0]], mids: [], runs: [], b: {}, d: {}, l: {}, sh: {}, bars: [], last };
+      const r = { fp: F, bars, cut, reps: n, round: rd, carry: end && end[5] ? mk(end[5], 0) : null };
+      buildBars(); // (freeBar writes each bar's reason on the page: a clean one for each time round)
+      mine.forEach((q) => freeBar(r, q[0]));
+      const P = { bars, whys: whys.slice(), score: F.rn ? Math.round(F.rp / F.rn * 100) : 0 };
+      if (cut) P.cut = true;
+      pages.push(P);
+      last = bars[BARS - 1].notes[3] || null;
+    }
+    return pages;
+  }
   const freeKept = (key) => freeList(key).filter((r) => typeof r.d === 'string');
   function freeLast(key, home) {
     const l = freeKept(key);
@@ -3497,7 +3539,7 @@
       const deg = (k) => (k < 4 ? r.ch.degs[k] : 'other');
       say2.textContent = ''; shown.textContent = ''; doIt.textContent = '';
       { const w = r.sure && r.why && freeWhy(r); if (w) { const go = el('button', 'lv-warm', 'Practise ' + exDef(w[1]).name + ' on ' + w[2].map((c) => c.name).join(' and ')); go.onclick = () => freeDrill(w[1], w[2].map((c) => c.key)); doIt.append(go); } } // what cost most, and the exercise for it
-      { const bs = freeBars(r, L.pool, tc); if (bs) shown.append(el('p', 'fp-cap', (bs.n >= FREE_SHOW ? 'The last ' + bs.n + ' times' : bs.n > 1 ? 'The ' + bs.n + ' times' : 'The time') + ' you played ' + r.ch.name + ' in this run, in the tune\u2019s order, with what you played before and after. Green earned full points, amber part, red none.'), bs.box); if (!quiet) setTimeout(() => { list.scrollTop = Math.max(list.scrollTop, Math.min(list.scrollHeight - list.clientHeight, list.scrollTop + say2.getBoundingClientRect().top - list.getBoundingClientRect().top - 8)); }, 0); } // (as much of the bars in sight as fits, the summary still above them)
+      { const bs = freeBars(r, L.pool, tc, np === 1 ? (rd, b) => freeGoto(L, rd, b) : null); if (bs) shown.append(el('p', 'fp-cap', (bs.n >= FREE_SHOW ? 'The last ' + bs.n + ' times' : bs.n > 1 ? 'The ' + bs.n + ' times' : 'The time') + ' you played ' + r.ch.name + ' in this run, in the tune\u2019s order, with what you played before and after. Green earned full points, amber part, red none.' + (np === 1 ? ' Tap one to see it in the tune.' : '')), bs.box); if (!quiet) setTimeout(() => { list.scrollTop = Math.max(list.scrollTop, Math.min(list.scrollHeight - list.clientHeight, list.scrollTop + say2.getBoundingClientRect().top - list.getBoundingClientRect().top - 8)); }, 0); } // (as much of the bars in sight as fits, the summary still above them)
       // The summary as a short list, a bold heading to each line (28 Dec 2026, the player's ask: it was one paragraph).
       const line = (head, body, cls) => { const d = el('div', 'fp-sl'), v = el('span', 'fp-sv' + (cls ? ' ' + cls : '')); if (typeof body === 'string') v.textContent = body; else body.forEach((x) => v.append(x)); d.append(el('b', '', head), v); say2.append(d); };
       const bit = (text, cls) => el('span', 'fp-bit' + (cls ? ' ' + cls : ''), text), col = (v) => (v >= 90 ? 'good' : v >= 75 ? 'warn' : 'bad');

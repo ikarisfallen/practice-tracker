@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v87'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v88'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -305,8 +305,8 @@ and the next for beat 4. `freeDrill` opens it as a custom quiz (two Backs first,
 from the quiz goes to the Progress page, then home). Tapping also says
 what is behind its score, as a list with a bold heading to each line (`.fp-sl`: Score, Beats, Numbers, Lands on, Shapes, Cost most): beats, numbers, landings, shapes, and under that every recent time the chord was played (`freeBars`, the player's ask,
 to compare how it is got through each time: the last `FREE_SHOW` = 12 bars with it, in the tune's bar order, newest first within a bar, each note with its number and coloured by what it earned; since 28 Dec 2026, the player's ask, with the bar before and the bar after,
-faded at the outer edge, one to a line, or for a chord with half a bar the half before and the half after, two to a line). The bars are kept with a
-run as `br` (bar, four notes, the note landed on, four scores), only for the last `FREE_POOL` runs. Without a chord tapped it is one phone screen. Kept with each run for it, by chord: `bt` (points and
+faded at the outer edge, one to a line, or for a chord with half a bar the half before and the half after, two to a line; since 28 Dec 2026, the player's ask, each says which time round it was, "time 2", when the run had more than one (`brRounds`), and a tap on one closes the report and shows that time round on the Free play page with the bar selected: `freeGoto`, which uses the run's pages, or for an older run, from Last report, pages made again from `br` by `freeRebuild`, scored by today's rules; from the tune's list it opens the Free play page first. Checked in headless Chrome with `?sim` on all three ways in). The bars are kept with a
+run as `br` (bar, four notes, the note landed on, four scores, and since 28 Dec 2026 the time round), only for the last `FREE_POOL` runs. Without a chord tapped it is one phone screen. Kept with each run for it, by chord: `bt` (points and
 times by beat), `dg` (times each number, fifth count other notes), `ld` (landings, by `freeVisit`), `sh` (shapes). The whole-song score is in
 the heading, the status line and the home row. A tune's last report can be opened at any time (28 Dec 2026, the player's ask): a Last report
 button (`freeLastBtn`) under Free play in the tune's list and on the Free play page calls `freeLast(key, home)`, which makes the report again
