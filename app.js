@@ -444,7 +444,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec q'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec r'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1717,6 +1717,23 @@
   // nearest one up (or down) from the note before, turning only when none of the chord's 3, 5 and 7 is left under the top note or over F1. A deal is { prog, q }: q[beat] = { midi, k, dir, turn } where a chord tone is asked. Walking has one more, past
   // the end, for the last half step to lead to: on the first chord again.
   const CUSTOM = 'your chords', mixed = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+  // Chord quizzes (28 Dec 2026, the player's ask: a manager of them at the top of the Progress page, where Chords to
+  // learn was): prefs.cqSets, a list of lists of chord keys, the newest first, CQ_SETS at most. A row opens the builder
+  // with its chords ticked, to pick the exercise and the order and play; the cross beside it removes it. They are added
+  // with Save in the builder (customBar).
+  const CQ_SETS = 20, cqSets = () => prefs.cqSets || (prefs.cqSets = []), cqSame = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  function quizSection(box) {
+    box.append(el('h3', 'day-head first', 'Chord quizzes'));
+    if (!cqSets().length) box.append(el('p', 'pick-note', 'None saved yet. Tap New chord quiz, tick the chords you want, then Save: they are kept here to play again with any exercise and order.'));
+    cqSets().forEach((l, j) => {
+      const row = el('div', 'cq-set'), b = el('button', 'rrow' + (cqOn && cqSame(l, cqKeys) ? ' picked' : '')), x = el('button', 'cq-del', '\u00d7'), names = l.map((key) => (chordByKey(key) || { name: '?' }).name);
+      b.append(el('b', '', names.join('  ')), el('span', 'rsub', l.length + (l.length === 1 ? ' chord' : ' chords') + ' \u00b7 tap to pick an exercise and play'));
+      b.onclick = () => { cqOn = true; cqKeys = l.slice(); cqOrder = 'r'; cqLen = 'l'; renderProgress(); box.scrollTop = 0; };
+      x.setAttribute('aria-label', 'Remove ' + names.join(' '));
+      x.onclick = () => { cqSets().splice(j, 1); save('tracker-prefs', prefs); const y = box.scrollTop; renderProgress(); box.scrollTop = y; };
+      row.append(b, x); box.append(row);
+    });
+  }
   let cqOn = false, cqKeys = []; // the checkboxes are showing; the chords ticked (none each time the builder is opened; kept on the way back from a quiz)
   let cqLen = 'l'; // how long a progression is (28 Dec 2026, the player's ask): 'l' a chord a bar (ii V over two bars, ii V I I over four), 's' two beats a chord (ii V in one bar; ii V in one bar and I in the next). See cqShort
   let cqOrder = 'r'; cqLen = 'l'; // the order asked for: 'r' random, or a kind of progression (see cqMoves). One the ticked chords cannot make gives way to random
@@ -1810,11 +1827,15 @@
     return out.join('; ');
   }
   function customBar(box, picked) { // (picked(): the keys of the chords ticked) the toggle, and when it is on: the exercise, the order of the chords, and the button that opens it on the ticked chords
-    const t = el('button', 'lv-warm cq-tog' + (cqOn ? ' on' : ''), 'Build a custom quiz');
+    const t = el('button', 'lv-warm cq-tog' + (cqOn ? ' on' : ''), 'New chord quiz');
     t.setAttribute('aria-pressed', cqOn);
     t.onclick = () => { cqOn = !cqOn; cqKeys = []; cqOrder = 'r'; cqLen = 'l'; const y = box.scrollTop; renderProgress(); box.scrollTop = y; };
     box.append(t);
     if (!cqOn) return null;
+    // Save (28 Dec 2026, the player's ask: to go back to the chords of a quiz and try them with other exercises and
+    // orders) keeps the chords ticked as a chord quiz (see quizSection), and reads Remove when they are one as they stand.
+    const row = el('div', 'cq-sets'), keep = el('button', 'cq-keep');
+    keep.onclick = () => { const l = picked(), j = cqSets().findIndex((x) => cqSame(x, l)); if (j >= 0) cqSets().splice(j, 1); else if (l.length) { cqSets().unshift(l.slice()); cqSets().splice(CQ_SETS); } save('tracker-prefs', prefs); const y = box.scrollTop; renderProgress(); box.scrollTop = y; };
     const pan = el('div', 'cq-pan'), sel = el('select', 'cq-ex'), txt = el('p', 'pick-note'), make = el('button', 'cq-make'), ord = el('select', 'cq-ex cq-ord'), len = el('select', 'cq-ex cq-ord'), ordTxt = el('p', 'pick-note');
     len.setAttribute('aria-label', 'Length of each progression');
     ord.setAttribute('aria-label', 'Order of the chords');
@@ -1823,6 +1844,8 @@
     sel.value = cqEx().id;
     const draw = () => {
       const chs = picked().map(chordByKey).filter(Boolean), k = chs.length, M = cqMoves(chs), kinds = KINDS.filter((x) => M[x].length), now = kinds.includes(+cqOrder) ? cqOrder : 'r';
+      const at = cqSets().findIndex((x) => cqSame(x, picked()));
+      keep.textContent = at >= 0 ? 'Remove' : 'Save'; keep.disabled = at < 0 && !k;
       txt.textContent = cqEx().line;
       ord.textContent = '';
       [['r', 'Random order']].concat(kinds.map((x) => [String(x), movesName(M[x]) + (M[x].length === 1 ? ': ' + moveChords(M[x]) : ', ' + M[x].length + ' of them')])).forEach(([v, name]) => { const o = el('option', '', name); o.value = v; ord.append(o); });
@@ -1838,7 +1861,7 @@
     ord.onchange = () => { cqOrder = ord.value; draw(); };
     len.onchange = () => { cqLen = len.value; draw(); };
     make.onclick = () => openCustom();
-    pan.append(sel, txt, ord, len, ordTxt, make); box.append(pan); draw();
+    row.append(make, keep); pan.append(sel, txt, ord, len, ordTxt, row); box.append(pan); draw();
     return draw;
   }
   function openCustom() {
@@ -1952,7 +1975,7 @@
   }
   function notesPage(box) {
     const T = notesTotals(), keys = Object.keys(T.C).filter(chordByKey);
-    if (keys.length || weakChords().length) namesSection(box);
+    if (keys.length || cqSets().length) quizSection(box); // (where Chords to learn was until 28 Dec 2026: namesSection is still there, and the quiz on a chord's 3, 5 and 7 opens from the chord's own page)
     if (!keys.length) { box.append(el('p', 'pick-note', 'Nothing yet. Play any exercise with your instrument, and the notes you play on each chord, and how well in tune each one was, will show here. It counts from this version on: earlier runs were not kept note by note. Notes tapped on the keyboard are not counted.')); return; }
     if (T.weeks > 4) box.append(spanSeg());
     const tot = sumN(Object.values(T.C).map(sumN)), sum = el('div', 'pline');

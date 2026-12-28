@@ -591,6 +591,10 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .cq-pan { position: sticky; top: 0; z-index: 2; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
 .cq-ex { font: inherit; font-size: 16px; font-weight: 600; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 46px; width: 100%; padding: 0 12px; }
 .cq-ord:disabled { opacity: 1; color: var(--dim); }
+.cq-sets { display: flex; gap: 8px; } .cq-sets .cq-make { flex: 1; margin: 0; }
+.cq-keep { flex: none; min-height: 46px; min-width: 92px; margin: 0; font-weight: 600; } .cq-keep:disabled { color: var(--dim); }
+.cq-set { flex: none; display: flex; gap: 8px; align-items: stretch; } .cq-set .rrow { flex: 1; min-width: 0; margin: 0; } .cq-set .rrow b { width: auto; white-space: pre-wrap; }
+.cq-del { flex: none; width: 46px; margin: 0; font-size: 22px; line-height: 1; color: var(--dim); }
 .cq-make { min-height: 46px; font-weight: 650; background: var(--accent); border-color: var(--accent); color: #fff; }
 .cq-make:disabled { background: var(--panel); border-color: var(--line); color: var(--dim); }
 .cq-box { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid #5a6676; border-radius: 5px; font-size: 15px; font-weight: 700; line-height: 1; color: #fff; }

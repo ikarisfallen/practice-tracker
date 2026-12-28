@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v94'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v95'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -272,8 +272,7 @@ source. The range is F1 to G3 whatever the top note in Settings: from these star
 inside it on these five tunes (every path checked, Freight Trane's on 26 Dec 2026; from A1 some do not), so check again when a tune is added. Only arrows are written in: ↑ start, ↑↓ bar 2 beat 1, → half step; and `labelBars` puts (up) or (down) beside each bar's chord (`.way`).
 
 The chord quiz (24 Dec 2026, the player's ask: to be able to name the 3, 5 and 7 of a chord, off the home page, not as
-the focus; exercise `names`, `opt.one`). Reached only from the Progress page: "Chords to learn" at its top (`namesSection`)
-and a button on each chord's page. 12 bars, one note a bar (`nameCards` deals `cur.prog` and `calls` anew each run): the
+the focus; exercise `names`, `opt.one`). Reached only from the button on each chord's page on the Progress page ("Chords to learn" at its top, `namesSection`, gave way to the chord quizzes on 28 Dec 2026). 12 bars, one note a bar (`nameCards` deals `cur.prog` and `calls` anew each run): the
 number of a chord tone, 3, 5 or 7, answered on beat 1 in any octave, on the bass or on the screen keys, which stay up in
 Real-Time here (`note.kb`: a tap goes to the nearest bar and does not teach `latency`). The chord chosen is on every other
 bar, each tone twice, other chords between (missed ones first, then the same tune's), so no hand shape can be repeated;
@@ -294,6 +293,7 @@ chords can make (`cqMoves`): ii V ii V, V I V I or ii V I I, four bars and so on
 a I may be a △7, a m7 or a 7 (a blues), and chords that fit none are left out. The Length menu under it (28 Dec 2026, the player's ask; `cqLen`, `cqShort`, `movesLen`) gives the short form, two beats a chord: ii V or V I in one bar, four times a line, or ii V in one bar and I in the next, twice (`quizDeal` then fills `cur.half`). `cur.quiz.vary`: the order changes each run. Written, the training wheels and `tallyTones` work as on a tune. `quizDeal` makes a deal (chords, and the start note or
 numbers); after a run the next one waits in `cur.next` until `buildBars`. `quizRecord` scores it: 90% passes and moves the next run up a tempo
 (`toneRec('cq-<id>').at`), and goes in the practice history, never in `tracker-ex`. Every tempo is open. A quiz the phone closed is not brought back.
+Chord quizzes (28 Dec 2026, the player's ask: to keep the chords of a quiz and go back to them with other exercises and orders, managed where Chords to learn was): the Progress page starts with `quizSection`, a row for each saved set of chords (`prefs.cqSets`, newest first, `CQ_SETS` = 20 at most, so they are in the backup with the prefs) and a cross to remove it. A row opens the builder with its chords ticked; the toggle, now New chord quiz, opens it empty; Save beside Play it keeps the ticked chords and reads Remove when they are a saved set. A saved chord that is not on the list for the span shown is not ticked. `namesSection` (Chords to learn) is no longer drawn; the chord quiz still opens from a chord's page.
 Before that it asked a 3, 5 or 7 at random (`cur.q`, `cur.names.set`, `dealCustom`, `askWant`, `placeAsk`): that code is still there but nothing opens it.
 
 Free play (27 Dec 2026, the player's design; exercise `free`, flag `fp`, section "Free play" in app.js): the first row of each tune's exercises
