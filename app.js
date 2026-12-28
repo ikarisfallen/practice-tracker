@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec l'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec m'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -4609,34 +4609,49 @@
     return (i & 3) === 0 && callM[b] !== undefined ? callM[b] : null;
   }
   // Written: Play, beside Start, sounds the line as it stands (28 Dec 2026, the player's ask: to hear what it should
-  // sound like), one note a beat at the page's tempo, a rest silent, with the cursor on the beat. Each note is at its
-  // own pitch, a saw wave under a low-pass filter: its overtones are what a phone's speaker gives of a low F.
+  // sound like), one note a beat at the page's tempo, a rest silent, with the cursor on the beat. The line is played
+  // on the piano two octaves up (HEAR_UP: a high key, which a phone's speaker gives clearly and which sits over the
+  // chords), with the drum loop and the piano's chords under it as in Music, at the volumes set in Settings. With no
+  // piano within 5 seconds (no connection the first time) the line is a saw wave at its own pitch, over the drums.
   // A second tap stops it, as does anything that draws the bars again (Start, New line, another page) or Back.
+  const HEAR_UP = 24;
   let hear = null;
   function hearStop() {
     if (!hear) return;
     hear.nodes.forEach((o) => { try { o.stop(); } catch (e) { /* not started yet, or over */ } }); hear.timers.forEach(clearTimeout);
+    try { hear.bus.disconnect(); } catch (e) { /* never connected */ } // (the piano's notes and the drums go silent with it)
     hear = null; if (!run) markNow(-1); $('hear').textContent = 'Play';
   }
-  function hearLine() {
+  async function hearLine() {
     if (hear) { hearStop(); return; }
     const l = written();
     if (run || !l) return;
-    const c = getCtx(), spb = 60 / (+prefs.tempo || 80), t0 = c.currentTime + 0.12;
+    const c = getCtx(), tempo = +prefs.tempo || 80, spb = 60 / tempo, me = hear = { nodes: [], timers: [], bus: c.createGain() };
     if (c.state === 'suspended') c.resume();
-    hear = { nodes: [], timers: [] };
+    me.bus.connect(c.destination); $('hear').textContent = 'Stop';
+    let loop = null;
+    if (LOOPS[tempo]) { try { loop = await drumLoop(tempo); } catch (e) { /* the line and the chords alone */ } }
+    const keys = await Promise.race([pianoLoad().catch(() => null), new Promise((r) => setTimeout(() => r(null), 5000))]);
+    if (hear !== me || run) { if (hear === me) hearStop(); return; } // (stopped, or a run started, while it was loading)
+    const t0 = c.currentTime + 0.15, end = t0 + l.length * spb;
+    if (loop) drums(me.bus, loop, tempo, t0, end, 0);
+    if (keys) for (let b = 0; b * 4 < l.length; b++) { // the chords: each struck where it starts, for a beat
+      const a = chordOn(b * 4), z = chordOn(b * 4 + 2), vel = 0.45 * prefs.pianoVol / 100;
+      voicing(a).forEach((m) => pianoNote(me.bus, keys, m, t0 + b * 4 * spb, spb, vel));
+      if (z.key !== a.key) voicing(z).forEach((m) => pianoNote(me.bus, keys, m, t0 + (b * 4 + 2) * spb, spb, vel));
+    }
     l.forEach((m, i) => {
       const t = t0 + i * spb;
-      hear.timers.push(setTimeout(() => markNow(i), (t - c.currentTime) * 1000));
+      me.timers.push(setTimeout(() => markNow(i), (t - c.currentTime) * 1000));
       if (m === null) return;
+      if (keys) { pianoNote(me.bus, keys, m + HEAR_UP, t, spb * 0.8, 1); return; }
       const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), hz = 440 * Math.pow(2, (m - 69) / 12), len = Math.min(spb * 0.95, 1.2);
       o.type = 'sawtooth'; o.frequency.value = hz; f.type = 'lowpass'; f.frequency.value = Math.max(700, hz * 6); f.Q.value = 0.7;
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.012); g.gain.exponentialRampToValueAtTime(0.18, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(f); f.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.02);
-      hear.nodes.push(o);
+      o.connect(f); f.connect(g); g.connect(me.bus); o.start(t); o.stop(t + len + 0.02);
+      me.nodes.push(o);
     });
-    hear.timers.push(setTimeout(hearStop, (t0 + l.length * spb - c.currentTime) * 1000 + 100));
-    $('hear').textContent = 'Stop';
+    me.timers.push(setTimeout(hearStop, (end - c.currentTime) * 1000 + 100));
   }
   function beep(midi) { // the note, an octave up so that a phone's speaker can sound it
     const c = getCtx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
