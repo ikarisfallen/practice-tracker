@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v83'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v84'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -290,10 +290,10 @@ half. While it is played a slot shows only the note and its octave (27 Dec 2026,
 slots turn green, amber (`.slot.some`) or red, with the number of each chord tone and the kind of each approach, and tapping a bar says what
 each beat earned and why. The score is out of 100: 90 for the
 notes, 10 for range (the span holding the middle four fifths of the notes, none at `FREE_LO` = 12 semitones, all at `FREE_HI` = 24). `freeEnd` keeps a run in `tracker-free` (last 30 a tune; one stopped inside its first
-time round is shown but not kept) and `freeShow` puts the results on the report page.
+time round is shown but not kept). After the run the page stays (28 Dec 2026, the player's design): `freeAgain` and `freeEnd` keep each time round as a page (`F.pages`: its bars, whys and score), `freeNav` fills `#fp-nav` under the bars with ‹ › to page through them (`freePage` draws one again, graded) and a Full report button, which calls `freeShow`.
 The report (27 Dec 2026, the player's aim: which chords earn the least, and why, so as to build an exercise on them; before it came a table of
 every pitch, one of each chord's scale and a grid of stat cards, none of which spoke to them). `freeRank(pool, tc)` scores each chord over the
-last `FREE_POOL` = 5 runs: the points earned on its own four beats as a percentage (beat 4 is how the chord is left; until this version a chord
+runs in `pool`, which is one run only since 28 Dec 2026 (the player's ask: ten bad takes before a good one were most of what the report showed; `FREE_POOL` = 5 now only says how long the bars are kept; a chord is ranked from two beats): the points earned on its own four beats as a percentage (beat 4 is how the chord is left; until this version a chord
 was given the beat 4 before it), less `FREE_NEVER` = 15 for each of its numbers never played (from `FREE_MIN` = 8 notes) and less `FREE_DULL` = 20 when
 one shape (the numbers of a bar in order, a half-bar chord has two) fills `FREE_SAME` = 0.75 of its bars (from `FREE_FEW` = 4): a chord always
 played 1 5 1 5 is not wrong but is the hand shape the player wants out of. The penalties and the cut-offs (solid from 90, getting there from

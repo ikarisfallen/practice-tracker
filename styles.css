@@ -671,3 +671,11 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .bar.dsb { height: 58px; } .bar.dsb .slot { padding-top: 0; line-height: 1; }
 .bar.dsb .slot .deg, .bar.dsb.two .slot .deg { right: 58%; transform: translateY(-50%); }
 .bar.dsb .slot { padding-left: 47%; } .bar.dsb .slot .deg, .bar.dsb.two .slot .deg { right: 61%; }
+/* Free play, after a run: the times round to page through, and the full report */
+#fp-nav { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; }
+#fp-nav[hidden] { display: none; }
+#fp-nav .fp-pg { flex: 0 0 46px; height: 46px; font-size: 24px; line-height: 1; border-radius: 10px; }
+#fp-nav .fp-pg:disabled { opacity: .35; }
+#fp-nav .fp-pn { flex: 1 1 auto; text-align: center; font-weight: 600; font-size: 14px; }
+#fp-nav .fp-full { flex: 1 1 auto; height: 46px; margin: 0; }
+#fp-nav .fp-pn { white-space: nowrap; font-size: 13px; } #fp-nav .fp-pg { flex-basis: 42px; } #fp-nav .fp-full { flex: 0 1 132px; }
