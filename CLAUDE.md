@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v85'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v86'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -284,8 +284,8 @@ hidden and `prefs.mode` put back on leaving), any notes, as many times round as 
 `goesRound`/`roundsOf` share Walking's way of going round, `freeAgain`). Nothing is passed. `freeBar(r, b)` scores a bar a bar late, as Walking
 does, since beat 4 is judged by the note landed on: beats 1 and 3 a chord tone 1, the 6th or 9th 0.75, another scale note 0.5; beat 2 a chord or
 scale note 1, a note outside the scale 1 when a half step from beat 3; beat 3 outside the scale 1 when it passes by half steps from beat 2 to
-beat 4 (a chromatic run: an arrow on the slot, said as it happens, listed in the results); beat 4 a half step from the next beat 1 as played 1,
-a scale step or the fifth 0.75 (`apKind`), another scale note 0.5; anything else and no note 0 (never less); the same note as the beat before
+beat 4 (a chromatic run: an arrow on the slot, said as it happens, listed in the results); beat 4 a half step or a scale step from the next beat 1 as played 1 (the scale step was 0.75 until 28 Dec 2026: the player's ruling, G into F leads in),
+the fifth 0.75 (`apKind`), another scale note 0.5; anything else and no note 0 (never less); the same note as the beat before
 half. While it is played a slot shows only the note and its octave (27 Dec 2026, the player's wish); `freePaint` grades the page when the run is over:
 slots turn green, amber (`.slot.some`) or red, with the octave over every note and its number under it (a chord tone's, or for any other note its place above the root from `CL_DEG`, since 28 Dec 2026, the player's ask: before it a note outside the chord had no number and its octave dropped underneath) and the kind of each approach, and tapping a bar says what
 each beat earned and why. The score is out of 100: 90 for the
@@ -299,7 +299,7 @@ one shape (the numbers of a bar in order, a half-bar chord has two) fills `FREE_
 played 1 5 1 5 is not wrong but is the hand shape the player wants out of. The penalties and the cut-offs (solid from 90, getting there from
 75) are the app's own guess. `why` is what cost most: beats 1 and 3, beat 2, beat 4, a number never played, one shape. The page is a card for every chord (`.fp-chip`, four to a line), the lowest score first, left to right and top to bottom
 (28 Dec 2026, the player's design; before it the three weakest came first as big cards and the rest in the tune's order): its name, score
-and in two or three words what cost most (`brief`). The lowest is selected when the report opens. Tapping one gives that reason in a sentence (`freeWhy`) with a button that starts the
+and in two or three words what cost most (`brief`). The lowest is selected when the report opens. Tapping one gives that reason in a sentence (`freeWhy`: "is often" only for a beat that came more than once, and beat 4 says the share it earned, not that it did not lead) with a button that starts the
 exercise for it (`.fp-do`): Top to bottom on the chord for wrong notes, Approach notes on the chord for sameness, Approach notes on the chord
 and the next for beat 4. `freeDrill` opens it as a custom quiz (two Backs first, through `afterBack`, run by the popstate handler, so Back
 from the quiz goes to the Progress page, then home). Tapping also says

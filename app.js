@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec h'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec i'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -3178,7 +3178,7 @@
   //   beats 1 and 3: a chord tone 1, the 6th or 9th 0.75, another scale note 0.5; on beat 3 a note outside the scale
   //     earns 1 when it passes by half steps from beat 2 to beat 4 (flagged on the slot and said as it happens);
   //   beat 2: a chord tone or scale note 1, a note outside the scale 1 when it is a half step from beat 3;
-  //   beat 4: a half step from the next beat 1 (the note really played) 1, a scale step or the fifth above 0.75,
+  //   beat 4: a half step from the next beat 1 (the note really played) or a scale step from it 1, the fifth above 0.75,
   //     another scale note 0.5. With no landing to go by: a half step from any chord tone of the next chord 1;
   //   anything else 0, no note 0, and the same note as the beat before earns half.
   // The run's score is out of 100: 90 for the notes and 10 for range (the span holding the middle four fifths of the
@@ -3190,7 +3190,7 @@
   const FREE_TABLE = [
     ['Beats 1 and 3', ['A chord tone (1 3 5 7): 1 point', 'The 6th or the 9th: 0.75', 'Another note of the scale: 0.5', 'Beat 3 only: a note outside the scale that passes by half steps from beat 2 to beat 4 (a chromatic run): 1 point, marked with an arrow']],
     ['Beat 2', ['A chord tone or a note of the scale: 1 point', 'A note outside the scale a half step from beat 3: 1 point']],
-    ['Beat 4', ['A half step above or below the note you land on: 1 point', 'A scale step from it, or the fifth above it: 0.75', 'Another note of the scale: 0.5']],
+    ['Beat 4', ['A half step or a scale step above or below the note you land on: 1 point', 'The fifth above it: 0.75', 'Another note of the scale: 0.5']],
     ['Everything else', ['A note outside the scale that leads nowhere, or no note: 0', 'The same note as the beat before: half of what it would earn', 'Timing is not scored, and neither is tuning: how well in tune you were is shown beside the score']],
     ['Each chord', ['A chord\u2019s score is the points earned on its own four beats in that run, as a percentage: each report is one run and nothing before it', 'Less ' + FREE_NEVER + ' for each of its numbers (1 3 5 7) you never play, and less ' + FREE_DULL + ' when three quarters of its bars or more have the same shape (the same numbers in the same order)', 'Solid from 90, getting there from 75, work on this below that. A chord needs ' + FREE_MIN + ' beats to be ranked']],
     ['The whole song', ['Out of 100: 90 for the notes and 10 for range. Range is the span that holds most of your notes (the middle four fifths of them): an octave or less earns nothing, two octaves or more all 10', 'Range is not part of a chord\u2019s score']]];
@@ -3260,7 +3260,8 @@
           lost = 'ap';
           const k = land ? apKind(n.midi, land.midi, ch, to) : to.pcs.includes((n.pc + 1) % 12) || to.pcs.includes((n.pc + 11) % 12) ? 'h' : null, tn = land ? to.scale[land.pc] : to.name;
           if (k === 'h') { p = 1; why = nm + ' is a half step from ' + (land ? 'the ' + tn + ' you landed on' : 'a chord tone of ' + tn); }
-          else if (k) { p = 0.75; why = nm + (k === 's' ? ' is a scale step from the ' : ' is the fifth above the ') + tn + ' you landed on'; }
+          else if (k === 's') { p = 1; why = nm + ' is a scale step from the ' + tn + ' you landed on'; } // (full points since 28 Dec 2026, the player's ruling: G into F leads as well as a half step does; it was 0.75)
+          else if (k) { p = 0.75; why = nm + ' is the fifth above the ' + tn + ' you landed on'; }
           else if (sc) { p = 0.5; why = nm + ' is in the scale' + on + ' but does not lead into ' + (land ? 'the ' + tn + ' you landed on' : tn); }
           else { why = nm + ' is outside the scale' + on + ' and does not lead into ' + (land ? 'the ' + tn + ' you landed on' : tn); }
           if (k) tag = AP_MARK[k];
@@ -3439,7 +3440,11 @@
   // What cost a chord most, as a sentence, and the exercise for it: [text, exercise id, chords].
   function freeWhy(r) {
     const c = r.ch, both = r.nx ? [c, r.nx] : [c];
-    return { b13: [(r.loss(0) >= r.loss(2) ? 'Beat 1' : 'Beat 3') + ' is often not a chord tone', 'tb4', [c]], b2: ['Beat 2 is often outside the scale', 'tb4', [c]], b4: ['Beat 4 often does not lead into the next chord', 'ap', both],
+    // (a beat that came once in the run "was not", one that came more often "is often not"; beat 4 says how much it
+    // earned, as a note that leads in by the fifth, or is only in the scale, has not failed to lead)
+    const k13 = r.loss(0) >= r.loss(2) ? 0 : 2, n = (k) => r.B[k * 2 + 1], pc = (k) => Math.round(r.B[k * 2] / n(k) * 100), to = r.nx ? r.nx.name : 'the next chord';
+    return { b13: ['Beat ' + (k13 + 1) + (n(k13) > 1 ? ' is often not a chord tone' : ' was not a chord tone'), 'tb4', [c]], b2: ['Beat 2 ' + (n(1) > 1 ? 'is often' : 'was') + ' outside the scale', 'tb4', [c]],
+      b4: ['Beat 4 earned ' + pc(3) + '% going into ' + to + ' (a half step or a scale step from the note you land on earns it all)', 'ap', both],
       never: ['You never play the ' + r.never.map((k) => c.degs[k] + ' (' + c.names[k] + ')').join(' or the '), 'ap', [c]], shape: ['Nearly always the same shape: ' + r.shapes[0], 'ap', [c]] }[r.why];
   }
   // From the report to an exercise on those chords: the custom quiz, started for the player. The report and the Free
@@ -3490,7 +3495,7 @@
       if (r.nD) line('Numbers', [0, 1, 2, 3].map((k) => bit(r.ch.degs[k] + ': ' + Math.round(r.D[k] / r.nD * 100) + '%', r.D[k] ? '' : 'warn')));
       if (r.nL) line('Lands on', [0, 1, 2, 3, 4].filter((k) => r.Ld[k]).sort((x, y) => r.Ld[y] - r.Ld[x]).map((k) => bit(deg(k) + ' \u00d7' + r.Ld[k])));
       if (r.nS) line('Shapes', r.shapes.slice(0, 3).map((k, j) => bit(k + ' \u00d7' + r.S[k], r.same && !j ? 'warn' : '')).concat(r.shapes.length > 3 ? [bit('+' + (r.shapes.length - 3) + ' more', 'dim')] : []));
-      { const w = r.sure && r.why && freeWhy(r); if (w) line('Cost most', w[0] + ': ' + r.cost + ' points.', 'bad'); }
+      { const w = r.sure && r.why && freeWhy(r); if (w) line('Cost most', w[0] + '. It cost ' + r.cost + (r.cost === 1 ? ' point.' : ' points.'), 'bad'); }
     };
     // A card for every chord, the lowest score first, left to right and top to bottom (28 Dec 2026, the player's
     // design, in place of the three weakest): its name, its score and in two or three words what cost most. A
