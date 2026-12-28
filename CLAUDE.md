@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v90'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v91'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -338,7 +338,7 @@ What was played (23 Dec 2026, the player's ask: the Progress page was always bla
 sessions only and the exercise list makes none). `keepNotes(r)` runs in `endRun` and before each Walking round is
 cleared: every note of any run, Real-Time or Stepped, that was not wrong, on a rest or tapped on the keyboard (`n.kb`)
 goes into `tracker-notes` under the chord it was played on. The Progress page starts with it (`notesPage`): a strip
-from F1 to E4 for each chord (`rangeStrip`), then the notes map from the same totals (`notesMap(P, from)` now takes
+from F1 to E4 for each chord (`rangeStrip`; the chords by root from C to B, and on a root in the order of `TYPES`, major to diminished, since 28 Dec 2026, the player's ask, to find one by name; before it the most played came first), then the notes map from the same totals (`notesMap(P, from)` now takes
 its totals), and a chord's page (`notesChord`, view `nchord`) has a row a note: times played, share within 20 cents,
 average lean. `prefs.nspan` is `w4` (last four weeks played) or `all`. The tune-session grid follows under "Tune
 sessions" when there are sessions.

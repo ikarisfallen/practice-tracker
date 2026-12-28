@@ -392,7 +392,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '28 Dec m'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '28 Dec n'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1901,7 +1901,7 @@
     const redo = customBar(box, () => cqKeys.filter((key) => keys.includes(key))); // (the custom quiz: a checkbox on each chord while it is being built)
     const head = el('div', 'rrow rhead'); if (redo) head.append(el('span', 'cq-box none')); head.append(el('b', '', '')); head.insertAdjacentHTML('beforeend', rangeStrip()); head.append(el('b', '', '')); box.append(head);
     keys.map((key) => { const ch = chordByKey(key), c = T.C[key], ms = Object.keys(c).map(Number), tones = rowsOf(ch); return { key, ch, c, a: sumN(c), lo: Math.min(...ms), hi: Math.max(...ms), tones, got: tones.filter((m) => c[m]).length }; })
-      .sort((x, y) => y.a[0] - x.a[0])
+      .sort((x, y) => x.ch.root - y.ch.root || TYPES.indexOf(x.ch.type) - TYPES.indexOf(y.ch.type)) // (by root from C to B, and on a root from the major to the diminished, to find a chord by its name: 28 Dec 2026, the player's ask; it was the most played first)
       .forEach((x) => {
         const b = el('button', 'rrow'), top = el('span', 'rtop');
         top.append(el('b', '', x.ch.name)); top.insertAdjacentHTML('beforeend', rangeStrip(x.ch, x.c)); top.append(tuneB(x.a));
@@ -1915,7 +1915,7 @@
         }
         box.append(b);
       });
-    box.append(el('p', 'pick-note', 'A line is a chord, the one you played most first. The strip runs from F1 to E4, a square a semitone: blue is a chord tone you played, violet another note you played on that chord, brighter is more often, and a dot is a chord tone you have not played. On the right: how often your notes on that chord were within 20 cents. Tap a chord for each of its notes.'));
+    box.append(el('p', 'pick-note', 'A line is a chord, in order of its root from C to B. The strip runs from F1 to E4, a square a semitone: blue is a chord tone you played, violet another note you played on that chord, brighter is more often, and a dot is a chord tone you have not played. On the right: how often your notes on that chord were within 20 cents. Tap a chord for each of its notes.'));
     box.append(notesMap(T.P, 'from everything you played with your instrument ' + T.span + ', on any chord'));
   }
   // One chord: every note played on it and every chord tone not played, low to high, each with how often and how well in tune.
