@@ -2,9 +2,9 @@
 // The app's own files come from the network first (so an update shows on the next launch) and from the stored copy
 // when the network does not answer. Drum loops and icons never change, so they come from the stored copy first.
 // Raise CACHE when a file is added to or removed from the list.
-const CACHE = 'tracker-v101';
+const CACHE = 'tracker-v102';
 const ASSETS = [
-  './index.html', './styles.css', './app.js', './listen.js', './score.js', './manifest.webmanifest',
+  './index.html', './styles.css', './app.js', './listen.js', './score.js', './songbook.js', './chart.js', './manifest.webmanifest',
   './tools/listen-test.html', './tools/listen-test.js',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './drums/ballad-4-4-60bpm.mp3', './drums/ballad-4-4-80bpm.mp3', './drums/medium-4-4-140bpm.mp3', './drums/medium-4-4-100bpm.mp3', './drums/medium-4-4-120bpm.mp3', './drums/up-4-4-180bpm.mp3',

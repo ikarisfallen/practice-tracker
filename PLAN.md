@@ -1,7 +1,7 @@
 # Plan: levels, tunes and the masters' cells in Practice Tracker
 
 Written 21 December 2026. Not built yet. The research behind it is in
-`../practice-calendar/reports/Walking bass expert reference.md` (git-ignored there): the sections "The grammar",
+`../cellobass-tools-utils/research/reports/Walking bass expert reference.md` (git-ignored there): the sections "The grammar",
 "How the masters compare", the recipes table and "A practice sequence". Slowdowner stays a separate app for
 transcribing the masters; this plan does not depend on it.
 

@@ -13,18 +13,20 @@ a shared file (see Files). `git log --format="%ad %s" --date=short` gives the hi
 
 **Read `PLAN.md` first** (21 December 2026, untracked, not built yet): levels, rule refinements, the masters' cells,
 more tunes, feedback timing. Its Phase 0 is to check the listener on both instruments and write this file. Do not
-edit PLAN.md unless the player asks. The research behind it is `../practice-calendar/reports/Walking bass expert
+edit PLAN.md unless the player asks. The research behind it is `../cellobass-tools-utils/research/reports/Walking bass expert
 reference.md` (git-ignored there); read it before answering walking-bass questions.
 
 ## Files
 
 - `index.html` - page shell: header buttons, the views as hidden `<main>`/`<div>`s (`#home`, `#chord`, `#report`,
-  `#progress`, `#today`, `#fb`, `#info`, `#backup`), the "How it works" text and the Settings panel. Loads
+  `#progress`, `#fb`, `#info`, `#backup`), the "How it works" text and the Settings panel. Loads
   `listen.js` then `app.js` with plain `<script>` tags (no `?v=` stamps).
 - `app.js` (~2400 lines) - everything else, one IIFE. Sections are marked `/* ------ name ------ */`.
 - `listen.js` - the pitch listener, exported as `window.RP.analysis = { liveListener, pitchOver, pairSound }`. Shared with
   other apps, as are `tools/listen-test.js`, `tools/listen-replay.js` and `tools/pair-test.js`: change them in
   `../cellobass-tools-utils`, never here, then run `node sync.js` there (it also raises `BUILD` and `CACHE`).
+- `songbook.js` (Google Drive: sign in, list, read) and `chart.js` (a MusicXML chord chart into plain chords) - shared too
+  (`songbook/drive.js` and `songbook/chart.js` there); see "The home page and the songbook".
 - `score.js` - draws one bar of the score as an SVG string (`window.RP.score.bar`), nothing else; see "The score" below.
 - `styles.css` - dark theme, CSS variables in `:root` (`--bg`, `--good`, `--bad`, `--warn`, ...).
 - `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` - install and offline.
@@ -140,7 +142,7 @@ within 20 cents, summed over the `in:<midi>` facets) is in every level's checks;
 often out and whether they ran flat or sharp (their median, `x`).
 
 Masters' cells (PLAN Phase 3, first part, 22 Dec 2026). `CELLS` holds four, each from the walking-bass reference
-(practice-calendar/reports/Walking bass expert reference.md, with its sources in `src`): Chambers's slide to the 5th
+(cellobass-tools-utils/research/reports/Walking bass expert reference.md, with its sources in `src`): Chambers's slide to the 5th
 (four forms), Brown's 1-♭7-5-1, Brown's walk-ups chosen by root motion, Crosby's ii–V. A cell has `fits(a, nx)` (the
 chord and the next), `vs` (the forms a bar may take: any one is right, see `cellWant`), `land` (beat 1 of the bar
 after) and the progression it is practised on (`kind`). The exercise `cells` is Walking with `opt.cell`: `cellPlan()`
@@ -374,9 +376,29 @@ its totals), and a chord's page (`notesChord`, view `nchord`) has a row a note: 
 average lean. `prefs.nspan` is `w4` (last four weeks played) or `all`. The tune-session grid follows under "Tune
 sessions" when there are sessions.
 
+The home page and the songbook (29 Dec 2026, the player's design). Home (`renderExHome` -> `renderSongs`) is every tune by name and
+key and nothing about its exercises; a box filters by name (`plain`: no accents or punctuation), a pin keeps a tune at the top
+(`prefs.pins`, tune keys; the first tunes start out pinned, as they were the whole list before), and Progress sits beside the box. The
+Next button and the practice history (Today) are gone, at the player's wish, and with them `nextStep`, `openToday` and the setting Minutes
+a day; the minutes (`tracker-time`) and `tracker-log` are still kept. What was passed on a tune is on its own page (`homeTune`).
+Under the list, `#sb-line` opens the songbook: `sbUpdate` signs in to Google Drive (scope `drive.file`, with Slowdowner's client ID, which is
+in localStorage `gdrive_client_id` as both apps are on the same site; else it is asked for. Never put the ID or a tune file in this public
+repo), reads every `<title> - Chords.musicxml` that is new or changed (the player edits them in MuseScore) and keeps them all in
+`tracker-songbook` (about 170 KB for 148 tunes; not in the backup), so tunes open offline. It only reads. It never updates by itself: signing in needs a tap.
+A songbook tune is a tune like the others: `{ id: 'sb<name>', name, minor, sb: its row }` in `sbTunes`, key `pt-sb<name>-<k>`, found by `tuneOf`,
+its chords from `sbSpec`. Autumn Leaves, All of Me and Freight Trane are in the songbook too, but the app's own ones stay, with the results on
+them (`SB_HAVE`); so a change to those three in Drive does not reach the app. What the app cannot play as written: a chord with a 6 or a
+triad is its seventh chord (the first tunes' rule), 9ths, 11ths and 13ths are left off, a bar uses the chords on beats 1 and 3 only
+(`sbHeld`), and N.C. keeps the chord before; the tune's page says so (`sbChanged`). Tunes in 3/4 are listed, greyed, and do not open. Three
+chord types came with it: `sus7`, `aug7`, `mmaj7` (`FIVE` = the first five, the columns of the tune-session grid).
+The title of a song's or an exercise's page (`h1.prog`) has a line of its own under the header's buttons (the player: there was not enough room
+for it), so the box under it no longer repeats the exercise's name.
+Checked in headless browsers: on every 4/4 tune the chords shown are those of the original iReal chart, and each exercise's own written
+line, played in Stepped, gives 100%.
+
 ## app.js, top to bottom
 
-**Constants.** (Levels: see above.) `TYPES` (five chord types: maj7, 7, m7, m7b5, dim7, each with `iv` intervals and `deg` labels),
+**Constants.** (Levels: see above.) `TYPES` (maj7, 7, m7, m7b5, dim7, and for songbook tunes sus7, aug7, mmaj7, each with `iv` intervals and `deg` labels),
 `EXERCISES` (below), `BEBOP` (eight-note scales per type), `LOW = 29, HIGH = 64` (F1 to E4: notes outside are
 ignored by `heard()`), `LOOPS` (tempo to drum file; 160 plays the 180 loop slowed), `BUILD`, `SCALES` (seven-note
 scale per type, used by `inScale`), `KINDS`/`PBARS` (progressions 25, 51, 251 as bar patterns over `trio()`),
@@ -399,11 +421,12 @@ Keys: a tune is `pt-<id>-<k>` (`tkeyOf`), a progression `p<kind>-<maj|min>-<k>` 
   ids `tones`/`triad` are stored as `g`/`g3` by `pre()`).
 - `tracker-log` - what was played or passed per day: `{ '2026-12-19': { 'walk:pt-al-10': ['80'] } }`.
 - `tracker-time` - seconds practised per day, counted by a 1 s `setInterval` only while a run is on.
-- `tracker-prefs` - `mode` (`rt`/`step`), `backing` (`click`/`drums`), `tempo`, `target` (minutes a day, 15-90),
+- `tracker-prefs` - `mode` (`rt`/`step`), `backing` (`click`/`drums`), `tempo`, `pins` (tunes kept at the top of the list),
   `drumVol`, `pianoVol`, `shut` (folded tunes), `view` (`marks`/`bars`), `pstage` (Progress tempo), `fbA` (cello
   A string on the fingerboard).
 - `tracker-notes` - every right note played with the instrument, by week and chord: `{ week (its Monday, ms): { chord key:
   { midi: [played, measured, within 20 cents, cents added up, cents off added up] } } }` (`keepNotes`).
+- `tracker-songbook` - the songbook's charts, copied from Drive (not in backups).
 - `tracker-latency` - seconds (see the listener). `tracker-backup` - time of the last export (not in backups).
 - Day keys come from `today()`: `YYYY-M-D`, not zero-padded.
 - Backup (`KEPT`, Settings) writes all of these except `tracker-backup` to one JSON `.txt`; import replaces them.
@@ -469,12 +492,11 @@ and auto gain off, an AudioWorklet (`CAPTURE`) posting 2048-sample blocks stampe
 saved at the end of each run. So timing is never judged: an early or late habit is absorbed into `latency`. The
 cursor (`tick`) uses `outputLatency` only. `heard()` also drops a repeat of the same note inside a bar (ringing).
 
-**Views.** Home (`renderHome`, `nextStep`, `extraStep`, `dayOrder`, `dueWork`, `movedToday`, `tomorrowLine`: the day
-is planned to `prefs.target` minutes). Tune/progression/chord page (`openTune`, `openProg`, `openChord`, `page`,
+**Views.** Home (`renderHome`, `renderSongs`). Tune/progression/chord page (`openTune`, `openProg`, `openChord`, `page`,
 `whyHere`, `buildBars`, `labelBars`). Report (`renderReport`, `strengths`). Progress (`renderProgress`: chord grid,
-family and chord pages via `pstack`, `measure`, `weeksAt`, `notesMap`, `chordChart`). Practice history (`openToday`).
+family and chord pages via `pstack`, `measure`, `weeksAt`, `notesMap`, `chordChart`).
 Fingerboard (`fingerboards`, the lightbulb: F C G D with an A-string switch, in fifths). Info (`#info-btn`).
-Settings (`#backup`: minutes a day, Music volumes, backup, clear). Back navigation is `history.pushState` plus one
+Settings (`#backup`: Music volumes, backup, clear). Back navigation is `history.pushState` plus one
 `popstate` handler.
 
 ## listen.js
@@ -520,7 +542,7 @@ map, `callPitches` and the keyboard range. Plan question 6 (cello as its own pro
 - The listener has not yet been checked on the player's real bass or cello: run tools/listen-test.html (PLAN Phase 0).
   (The check page lists every input; the app itself needs `?any` to open a non-USB one.)
 - Timing is never judged (see latency above). One input channel. USB only by default.
-- Five chord types, two chords a bar at most (second on beat 3), 4/4 only.
+- Eight chord types, two chords a bar at most (second on beat 3), 4/4 only.
 - The piano needs a connection the first time; with no piano within 5 s, Music plays drums alone.
 - Stale or dead code: the comment above `LOW`/`HIGH` about "a row of the home page" and "Required/Additional"
   exercises is from Walker; `whyHere()` reads `EXERCISES[...].why`, which no exercise has; `ex.beats`, `ex.first` and
@@ -530,5 +552,5 @@ map, `callPitches` and the keyboard range. Plan question 6 (cello as its own pro
 - Wording that does not match the code: the `facets` comment and the Progress row "Half step into it" say half
   step, but `ap` counts any right approach (half step, scale step or fifth). The (i) page for an exercise shows
   `RULES[w.kind].goal`, which for "More fifths on beat 4" (`mix:d`) says 25% though the goal is `MIX_D.goal` (10%).
-- PLAN.md says "`prefs.target` exists but is global" as if it were a tempo; it is minutes a day. It also lists
+- PLAN.md speaks of `prefs.target`, which is gone (it was minutes a day). It also lists
   Stepped as a tempo stage of a session, but Stepped runs are never kept.

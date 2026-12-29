@@ -13,7 +13,11 @@
     { id: 'm7', label: 'm7', iv: [0, 3, 7, 10], deg: ['1', '♭3', '5', '♭7'] },
     { id: 'm7b5', label: 'ø7', iv: [0, 3, 6, 10], deg: ['1', '♭3', '♭5', '♭7'] },
     { id: 'dim7', label: '°7', iv: [0, 3, 6, 9], deg: ['1', '♭3', '♭5', '♭♭7'] },
-  ];
+    // Three more, only met on songbook tunes (29 Dec 2026): playing them as one of the five above would call a wrong note right.
+    { id: 'sus7', label: '7sus', iv: [0, 5, 7, 10], deg: ['1', '4', '5', '♭7'], st: [0, 3, 4, 6] }, // (st: how many letters above the root each note is, where they are not thirds)
+    { id: 'aug7', label: '7♯5', iv: [0, 4, 8, 10], deg: ['1', '3', '♯5', '♭7'] },
+    { id: 'mmaj7', label: 'm△7', iv: [0, 3, 7, 11], deg: ['1', '♭3', '5', '7'] },
+  ], FIVE = TYPES.slice(0, 5); // (FIVE: the ones the grid of the Progress page has columns for)
   let BARS = 16; // the bars in a run: 16, or on a tune its whole chorus (set when a page opens)
   const CELL = 4;       // grid scoring: how many marks one square (a chord tone on a beat) holds
   // first = the chord tone every bar must start on (0 root, 1 third, 2 fifth), or null for any. (No exercise sets
@@ -72,6 +76,9 @@
     m7: [[0, 11, 10, 9, 7, 5, 3, 2], ['1', '7', '♭7', '6', '5', '4', '♭3', '2']],
     m7b5: [[0, 11, 10, 8, 6, 5, 3, 1], ['1', '7', '♭7', '♭6', '♭5', '4', '♭3', '♭2']],
     dim7: [[0, 11, 9, 8, 6, 5, 3, 2], ['1', '7', '♭♭7', '♭6', '♭5', '4', '♭3', '2']], // the whole-half diminished scale, already eight notes
+    sus7: [[0, 11, 10, 9, 7, 5, 4, 2], ['1', '7', '♭7', '6', '5', '4', '3', '2']],
+    aug7: [[0, 11, 10, 8, 6, 5, 4, 2], ['1', '7', '♭7', '♭6', '♭5', '4', '3', '2']],
+    mmaj7: [[0, 11, 9, 8, 7, 5, 3, 2], ['1', '7', '6', '♭6', '5', '4', '♭3', '2']],
   };
   function lineTones(r) { // round r: the arpeggio from its starting note, as [semitones above the root], [labels]
     const t = cur.type;
@@ -88,7 +95,7 @@
     return slot === 0 ? { off: tn[0][0], label: tn[1][0], dir: -1 } : slot === 1 ? { step: true, label: '±2', target } : { enc: true, label: '↕', target };
   }
   // The masters' cells (PLAN.md Phase 3, built 22 Dec 2026): short patterns in scale degrees, each tied to the chord
-  // motion the master used it on, from the walking-bass reference (practice-calendar/reports/Walking bass expert
+  // motion the master used it on, from the walking-bass reference (cellobass-tools-utils/research/reports/Walking bass expert
   // reference.md). A note is { d: k } (the chord's own tone k: 0 root, 1 3rd, 2 5th, 3 7th) or { s, l } (semitones
   // above the root, with its label). vs(a, nx, j): the forms bar j may take (any one is right); land(a, nx): the note
   // beat 1 of the bar after it has to be, or null. kind: the progression it is practised on (progChords).
@@ -362,7 +369,7 @@
   // three bars between F1 and G3 on these tunes
   // (check again when a tune is added). The range is this exercise's own: Settings' top note does not change it.
   const CL_LO = 34, CL_HI = 41, CL_TOP = 55, CL_RANGE = 'B♭1 and F2';
-  const CL_DOWN = { maj7: [[0, 4, 7, 9], [0, 2, 4, 5, 7, 8, 9, 11]], 7: [[0, 4, 7, 10], [0, 2, 4, 5, 7, 9, 10, 11]], m7: [[0, 3, 7, 10], [0, 2, 3, 5, 7, 9, 10, 11]], m7b5: [[0, 3, 6, 10], [0, 1, 3, 5, 6, 8, 10, 11]], dim7: [[0, 3, 6, 9], [0, 2, 3, 5, 6, 8, 9, 11]] };
+  const CL_DOWN = { maj7: [[0, 4, 7, 9], [0, 2, 4, 5, 7, 8, 9, 11]], 7: [[0, 4, 7, 10], [0, 2, 4, 5, 7, 9, 10, 11]], m7: [[0, 3, 7, 10], [0, 2, 3, 5, 7, 9, 10, 11]], m7b5: [[0, 3, 6, 10], [0, 1, 3, 5, 6, 8, 10, 11]], dim7: [[0, 3, 6, 9], [0, 2, 3, 5, 6, 8, 9, 11]], sus7: [[0, 5, 7, 10], [0, 2, 4, 5, 7, 9, 10, 11]], aug7: [[0, 4, 8, 10], [0, 2, 4, 5, 6, 8, 10, 11]], mmaj7: [[0, 3, 7, 9], [0, 2, 3, 5, 7, 8, 9, 11]] };
   const CL_DEG = ['1', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♭6', '6', '♭7', '7'];
   const clPart = (i) => { const u = (i >> 2) % 3, s = i & 3; return u === 0 ? (s ? 'up' : 'start') : u === 1 && !s ? 'top' : u === 2 && s === 3 ? 'lead' : s === 3 ? 'pass' : s & 1 ? 'step' : 'tone'; };
   const clStart = (ch, m) => m >= CL_LO && m <= CL_HI && ch.pcs.includes(m % 12);
@@ -444,13 +451,13 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '29 Dec e'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '29 Dec f'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or off */ } };
   const progress = load('tracker-progress', {}); // { 'called:p25-maj-10': { s: 16, 80: 12 } } = best score per stage, for an exercise on a chord or progression
-  const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80', target: '60', drumVol: 40, pianoVol: 50 }, load('tracker-prefs', {})); // (the volumes: 0 to 100)
+  const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80', drumVol: 40, pianoVol: 50 }, load('tracker-prefs', {})); // (the volumes: 0 to 100)
   if (!prefs.topG3) { prefs.top = '55'; prefs.topG3 = 1; save('tracker-prefs', prefs); } // the top note is G3 (29 Dec 2026, the player's rule: never above it). Set once, over the E4 it was before; Settings can still raise it
   // Music has a drum loop for some tempos only (LOOPS); the metronome has more. With Music on, a tempo it has no loop for gives way to the nearest one that it has (the lower of two as near).
   const musicTempo = () => { if (prefs.backing === 'drums' && !LOOPS[prefs.tempo]) { prefs.tempo = String(Object.keys(LOOPS).map(Number).sort((a, b) => Math.abs(a - prefs.tempo) - Math.abs(b - prefs.tempo) || a - b)[0]); save('tracker-prefs', prefs); } };
@@ -463,7 +470,7 @@
   //      the perfect fifth is in neither chord's scale and the flat fifth is (A over Fm7 into the D of B♭7: the scale
   //      has A♭), it is the flat fifth that counts, and the perfect one does not. See isFifth.
   // (A scale step that is a half step counts as a half step.) Null: none of them.
-  const SCALES = { maj7: [0, 2, 4, 5, 7, 9, 11], 7: [0, 2, 4, 5, 7, 9, 10], m7: [0, 2, 3, 5, 7, 9, 10], m7b5: [0, 1, 3, 5, 6, 8, 10], dim7: [0, 2, 3, 5, 6, 8, 9, 11] };
+  const SCALES = { maj7: [0, 2, 4, 5, 7, 9, 11], 7: [0, 2, 4, 5, 7, 9, 10], m7: [0, 2, 3, 5, 7, 9, 10], m7b5: [0, 1, 3, 5, 6, 8, 10], dim7: [0, 2, 3, 5, 6, 8, 9, 11], sus7: [0, 2, 4, 5, 7, 9, 10], aug7: [0, 2, 4, 6, 8, 10], mmaj7: [0, 2, 3, 5, 7, 9, 11] }; // (7♯5: the whole-tone scale; m△7: the melodic minor)
   const inScale = (ch, pc) => SCALES[ch.type.id].includes((pc - ch.root + 12) % 12);
   // pc: the approach note; d: how many semitones above the note it leads to (7 a perfect fifth, 6 a flat one).
   const isFifth = (pc, d, leaving, arriving) => { const sc = (p) => inScale(leaving, p) || inScale(arriving, p); return d === 7 ? sc(pc) || !sc((pc + 11) % 12) : d === 6 ? sc(pc) && !sc((pc + 1) % 12) : false; };
@@ -486,7 +493,6 @@
   const log = load('tracker-log', {});
   const sweepLog = load('tracker-sweep', []); // Top to bottom, run by run: [{ d, key, m: { chord name: [missed, played] } }] (see record)
   setInterval(() => { if (run && !document.hidden && (run.rt || Date.now() - run.act < 30000)) { time[today()] = (time[today()] || 0) + 1; save('tracker-time', time); } }, 1000);
-  const minsToday = () => Math.round((time[today()] || 0) / 60) + ' min';
   const OPEN_ALL = new URLSearchParams(location.search).has('all'); // ?all opens every tune
   const SIM = new URLSearchParams(location.search).has('sim'); // ?sim = for trying the app with no instrument: Start needs no input, and window.sim.heard({ t, midi }) plays a note
 
@@ -519,13 +525,95 @@
   // open ones is settled: played three times or more, with no exercise open on it.
   const PATH = [['bl', 10], ['al', 10], ['bl', 5], ['al', 7], ['bl', 0], ['al', 0], ['al', 5], ['bl', 3], ['al', 3], ['bl', 7], ['al', 2], ['gs', 11]];
   // Each bar of the chorus: its chord, and its second chord or null. A chord is [root, type, spell the root as a sharp].
-  const tuneSpec = (t, k) => { const one = (ch) => (ch ? [(k + t.chords[ch][0]) % 12, t.chords[ch][1], t.chords[ch][2]] : null); return (t.bars ? t.bars.split(' ') : t.form.replace(/ /g, '').split('')).map((w) => [one(w[0]), one(w[1])]); };
+  const tuneSpec = (t, k) => { if (t.sb) return sbSpec(t.sb); const one = (ch) => (ch ? [(k + t.chords[ch][0]) % 12, t.chords[ch][1], t.chords[ch][2]] : null); return (t.bars ? t.bars.split(' ') : t.form.replace(/ /g, '').split('')).map((w) => [one(w[0]), one(w[1])]); };
   const tkeyOf = (t, k) => 'pt-' + t.id + '-' + k;
   const isTune = (key) => key.startsWith('pt-');
+  const tuneName = (o) => (o.t.title ? o.t.title(o.k) : o.t.name);
   const tname = (t, k) => (t.title ? t.title(k) : t.name + (t.minor ? ' in ' + keyLabel(REL(k), true) : ' in ' + ROOTS[k]));
-  const tuneOf = (key) => { const m = /^pt-(\w+)-(\d+)$/.exec(key), t = m && TUNES.find((x) => x.id === m[1]); return t ? { t, k: +m[2], key } : null; };
+  const tuneOf = (key) => { const m = /^pt-(\w+)-(\d+)$/.exec(key), t = m && (TUNES.find((x) => x.id === m[1]) || (sbTunes.find((o) => o.key === key) || {}).t); return t ? { t, k: +m[2], key } : null; };
+  // ---------------- The songbook (29 Dec 2026, the player's ask) ----------------
+  // The chord charts in the player's own Google Drive (songbook.js and chart.js, shared files). 'tracker-songbook' keeps a
+  // copy of every chart on this device, so the tunes open with no connection: { at, tunes: [{ name, k, minor, beats, id
+  // and v (the Drive file and its version), bars (as chart.js gives them) }] }. It is not in the backup: Update brings it back.
+  // A songbook tune is a tune like the others (t.sb: its row here), with the key 'pt-sb<its name>-<k>'.
+  const tcs = {}; // (each tune's chords, once worked out: see tuneChords)
+  let songbook = load('tracker-songbook', null), sbTunes = [], sbBusy = '', sbSaid = ''; // (sbSaid: how the last Update went)
+  const plain = (x) => x.normalize('NFD').replace(/[^\p{L}\p{N} ]/gu, '').toLowerCase(); // for finding a name: no accents, no punctuation
+  // The tunes the app had already, by their name in the songbook: they stay as they are, with the player's results on them.
+  const SB_HAVE = { autumnleaves: 'pt-al-10', allofme: 'pt-am-0', groovinhigh: 'pt-gh-3', freighttrain: 'pt-ft-8' };
+  function sbMake() { // the tunes from the kept copy
+    const seen = {};
+    sbTunes = ((songbook && songbook.tunes) || []).map((x) => {
+      const name = plain(x.name).replace(/ /g, ''), id = 'sb' + (name.replace(/[^a-z0-9]/g, '') || hashOf(x.name)), key = 'pt-' + id + '-' + x.k;
+      if ((SB_HAVE[name] || '').endsWith('-' + x.k) || seen[key]) return null;
+      seen[key] = 1; delete tcs[key];
+      return { t: { id, name: x.name, minor: x.minor, sb: x }, k: x.k, key };
+    }).filter(Boolean);
+  }
+  // A chord of the chart as [root, type, spelled as a sharp]. The app plays the 1 3 5 7 of a chord, so a 9, 11 or 13 is left
+  // off, and a chord with a 6, or with three notes, is played as the seventh chord of its kind, as on the first tunes.
+  const SB_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, typeIx = (id) => TYPES.findIndex((t) => t.id === id);
+  function sbChord([, root, kind, degs]) {
+    const d = (degs || '').split(','), up5 = d.includes('5#'), low5 = d.includes('5b');
+    const id = /^suspended/.test(kind) ? 'sus7' : /^augmented/.test(kind) || (/^dominant/.test(kind) && up5) ? 'aug7' : /^dominant/.test(kind) ? '7' : kind === 'major-minor' ? 'mmaj7'
+      : kind === 'half-diminished' || (/^minor/.test(kind) && low5) ? 'm7b5' : /^diminished/.test(kind) ? 'dim7' : /^minor/.test(kind) ? 'm7' : 'maj7';
+    return [(SB_PC[root[0]] + [...root.slice(1)].reduce((a, c) => a + (c === '#' ? 1 : -1), 0) + 24) % 12, typeIx(id), root[1] === '#' ? 1 : 0];
+  }
+  const sbNamed = (c) => c[1].replace('b', '♭').replace('#', '♯') + ({ major: '', minor: 'm', 'major-sixth': '6', 'minor-sixth': 'm6', augmented: '+', diminished: '°', dominant: '7', 'major-seventh': '△7' }[c[2]] || '') + (c[3] || '').split(',').filter((x) => /^5/.test(x)).map((x) => (x[1] === '#' ? '♯5' : '♭5')).join('');
+  // The chord sounding at beat 1 of each bar and the one at beat 3: the app has room for two a bar. A bar with no chord
+  // (or N.C.) goes on with the chord before it; a chart that starts with none, with the first it has.
+  function sbHeld(x) {
+    const all = x.bars.flat().filter((c) => c[2] !== 'none'); let on = all[0] || [0, 'C', 'major'];
+    return x.bars.map((bar) => { const l = bar.filter((c) => c[2] !== 'none'), at = (q) => l.filter((c) => c[0] <= q).pop(), a = at(0) || on, b = at(2) || a; on = l[l.length - 1] || on; return [a, b]; });
+  }
+  const sbSpec = (x) => sbHeld(x).map((p) => { const [a, b] = p.map(sbChord); return [a, a[0] === b[0] && a[1] === b[1] ? null : b]; });
+  // What the exercises change about the chart, in words, for the tune's page.
+  function sbChanged(x) {
+    const held = sbHeld(x), sw = {}, out = [];
+    held.flat().forEach((c) => { const n = sbNamed(c); if (/sixth$/.test(c[2]) || ['major', 'minor', 'augmented', 'diminished'].includes(c[2]) || /5b/.test(c[3] || '') || (/^major/.test(c[2]) && /5#/.test(c[3] || ''))) { const [r, t, sh] = sbChord(c); sw[n] = chordOf(r, TYPES[t], sh).name; } });
+    const s = Object.keys(sw).filter((n) => sw[n] !== n).map((n) => n + ' as ' + sw[n]);
+    if (s.length) out.push('Played ' + s.join(', ') + '.');
+    const lost = held.map((p, b) => (x.bars[b].some((c) => c[2] !== 'none' && !p.includes(c)) ? b + 1 : 0)).filter(Boolean);
+    if (lost.length) out.push((lost.length > 1 ? 'Bars ' : 'Bar ') + lost.join(', ') + (lost.length > 1 ? ' have' : ' has') + ' more chords than the exercises can use: they take the ones on beats 1 and 3.');
+    if (x.bars.some((bar) => bar.some((c) => c[2] === 'none'))) out.push('Where the chart has no chord (N.C.), the one before it goes on.');
+    return out.join(' ');
+  }
+  // Update: ask Drive what is there, and fetch the charts that are new or were changed since (MuseScore saves over them).
+  async function sbUpdate(id) {
+    if (sbBusy) return;
+    const D = window.RP.songbook, tell = (t) => { sbBusy = t; sbLine(); };
+    sbSaid = ''; tell('Connecting to Google Drive…');
+    try {
+      if (!D.connected()) await D.connect(id);
+      tell('Looking for the songbook…');
+      const files = await D.list(true), J = files.find((f) => f.name === 'songbook.json'), had = (songbook && songbook.tunes) || [], charts = {};
+      const rows = (J && JSON.parse(await D.read(J.id)).tunes) || [], END = / - Chords\.(musicxml|xml)$/;
+      files.filter((f) => END.test(f.name)).forEach((f) => { const n = f.name.replace(END, ''); if (!charts[n] || (f.at || '') > (charts[n].at || '')) charts[n] = f; }); // (two of a name: the one saved last)
+      const names = Object.keys(charts), got = [], failed = []; let next = 0, done = 0;
+      if (!names.length) throw Error('There are no chord charts in the songbook');
+      const one = async () => {
+        while (next < names.length) {
+          const i = next++, n = names[i], f = charts[n], old = had.find((x) => x.id === f.id), row = rows.find((x) => (x.files || []).some((y) => y.file === f.name)) || {};
+          if (old && f.at && old.v === f.at) got[i] = old;
+          else try {
+            const c = window.RP.chart.read(await D.read(f.id)), minor = c.minor === null ? /-$/.test(row.key || '') : c.minor;
+            if (!c.bars.length || !c.bars.flat().length) throw Error('no chords');
+            got[i] = { name: row.title || n, k: (c.fifths * 7 % 12 + 12) % 12, minor, beats: c.beats, id: f.id, v: f.at, bars: c.bars };
+          } catch (e) { if (!D.connected()) throw e; failed.push(n); got[i] = old; }
+          tell('Reading the charts: ' + ++done + ' of ' + names.length);
+        }
+      };
+      await Promise.all([1, 2, 3, 4, 5, 6].map(one));
+      const tunes = got.filter(Boolean), fresh = tunes.filter((x) => !had.includes(x)).length;
+      songbook = { at: Date.now(), tunes };
+      try { localStorage.setItem('tracker-songbook', JSON.stringify(songbook)); sbSaid = fresh ? fresh + (fresh === 1 ? ' chart' : ' charts') + ' new or changed.' : failed.length ? '' : 'Nothing has changed.'; } catch (e) { sbSaid = 'There was no room to keep the charts on this device: they are here until the app closes.'; }
+      if (failed.length) sbSaid = (sbSaid + ' Could not read ' + failed.join(', ') + ': as it was before, if it was here.').trim();
+      sbMake();
+    } catch (e) { sbSaid = 'Not updated: ' + ((e && e.message) || e) + '.'; }
+    sbBusy = '';
+    if (!cur && !homeTune) renderHome();
+  }
   // A tune's chords as the pages use them: { prog: the chord of each bar, half: its second chord or null }.
-  const tcs = {};
   const tuneChords = (key) => { if (!tcs[key]) { const o = tuneOf(key), spec = tuneSpec(o.t, o.k), mk = (x) => (x ? chordOf(x[0], TYPES[x[1]], x[2]) : null); tcs[key] = { prog: spec.map((w) => mk(w[0])), half: spec.map((w) => mk(w[1])) }; } return tcs[key]; };
   const chordOnT = (tc, i) => ((i & 3) >= 2 && tc.half[i >> 2]) || tc.prog[i >> 2]; // the chord beat i of the chorus is on
   const chordsOf = (tc) => { const out = []; tc.prog.forEach((ch, b) => [ch, tc.half[b]].forEach((c) => { if (c && !out.some((o) => o.name === c.name)) out.push(c); })); return out; }; // each chord once, in the order it first comes
@@ -609,10 +697,6 @@
   const agoLine = (d) => { const n = daysSince(d); return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
   const topPassed = (key, id) => [...EXSTAGES].reverse().find((st) => passedAt(key, id, st)) || null;
   const lastPass = (key, id) => EXSTAGES.map((st) => stGet(key, id, st).passed).filter(Boolean).sort((a, b) => daysSince(a) - daysSince(b))[0] || null;
-  function exNext(key) { // the next thing to play on a tune: the first exercise not passed at the top tempo, at its first tempo not passed
-    for (let i = 0; i < EXL.length; i++) { if (!exOpen(key, i)) return null; const st = EXSTAGES.find((x) => !passedAt(key, EXL[i].id, x)); if (st) return { E: EXL[i], st }; }
-    return null;
-  }
   let homeTune = null; // the tune whose exercises the home page shows, or null for the list of tunes
   const FOCUS_TUNES = [['bl', 10], ['al', 10], ['am', 0], ['gh', 3, true], ['ft', 8]]; // [tune, key, hidden]. A hidden one is off the home page, but what was done on it is kept (Groovin’ High: 27 Dec 2026, the player’s wish; take its true off to bring it back). In order, fewest tonal centres first: B♭ blues, Autumn Leaves in G minor, All of Me in C; then the player’s own additions, Groovin’ High in E♭ and Freight Trane in A♭
   const FSTAGES = ['s', '60', '80', '100', '120', '140', '160'];
@@ -1150,7 +1234,7 @@
   function spell(root, type, sharp) { // sharp: the root is spelled as a sharp (F♯, not G♭), and the chord follows
     const li = LETTERS.indexOf((sharp ? SHARPS : ROOTS)[root][0]);
     return type.iv.map((iv, k) => {
-      const l = (li + 2 * k) % 7, pc = (root + iv) % 12, d = ((pc - NATURAL[l] + 18) % 12) - 6;
+      const l = (li + (type.st ? type.st[k] : 2 * k)) % 7, pc = (root + iv) % 12, d = ((pc - NATURAL[l] + 18) % 12) - 6;
       return Math.abs(d) > 1 ? ROOTS[pc] : LETTERS[l] + (d < 0 ? '♭' : d > 0 ? '♯' : '');
     });
   }
@@ -1189,58 +1273,7 @@
     if (ret) history.replaceState({ chord: 1 }, ''); else history.pushState({ chord: 1 }, '');
     if (d.prog) openProg(d.prog.k, d.prog.minor, d.prog.kind, extra); else openChord(d.chord.root, TYPES[d.chord.t], d.chord.sharp, extra);
   }
-  // The day, tune by tune: play it, do its exercises, play it again. Returns the next of those, or null when all is done.
-  // The day. One tune at a time: play it, do its exercises (the one furthest from its goal first; one that was at its
-  // goal last time is left to the tune), play it again. Then the next tune, the one played longest ago, and so on
-  // until the day's minutes (prefs.target) are up. Nothing is locked after that: Keep going carries on down the list.
-  const target = () => +prefs.target || 60;
-  const minsNum = () => Math.round((time[today()] || 0) / 60);
-  let going = null; // the day Keep going was tapped on
   const lastValue = (w) => { const h = histOf(w); return h.length ? h[h.length - 1] : w.base; };
-  const gapOf = (w) => { const g = goalOf(w); return (g - lastValue(w)) / g; };
-  const dueWork = (key) => openWork(key).filter((w) => !streakOf(w)).sort((x, y) => gapOf(y) - gapOf(x) || (x.last || 0) - (y.last || 0));
-  // The open tunes in the order they come up: the ones begun today first, as they were begun, then the one played longest ago.
-  function dayOrder(tomorrow) {
-    const first = (o) => { const x = tomorrow ? null : sessionsOf(o.key).find((y) => y.d === today()); return x ? x.t : null; }, last = (o) => { const m = sessionsOf(o.key); return m.length ? m[m.length - 1].t : 0; };
-    return openTunes().filter((o) => !settled(o.key)).map((o, i) => ({ o, i, f: first(o), l: last(o) })).sort((a, b) => (a.f === null) - (b.f === null) || (a.f !== null ? a.f - b.f : a.l - b.l || a.i - b.i)).map((x) => x.o);
-  }
-  function nextStep() {
-    for (const o of dayOrder()) {
-      const mine = sessionsOf(o.key), todays = mine.filter((x) => x.d === today()), ws = dueWork(o.key), name = tname(o.t, o.k);
-      if (!todays.length) return { what: 'Play ' + name, sub: mine.length ? 'Four times round, to see where you are today.' : 'Your first session is the baseline. Just play.', go: () => playTune(o) };
-      const w = ws.find((x) => !x.days.includes(today()));
-      if (w) return { what: wText(w)[0], sub: drillName(w) + ' · for ' + name, go: () => openDrill(w) };
-      if (ws.some((x) => (x.last || 0) > todays[todays.length - 1].t)) return { what: 'Play ' + name + ' again', sub: 'Its exercises are done for today. See whether it shows.', go: () => playTune(o) };
-    }
-    return null;
-  }
-  // With the list finished and time to spare: the exercise furthest from its goal once more, or else a tune.
-  function extraStep() {
-    const ws = [];
-    dayOrder().forEach((o) => dueWork(o.key).forEach((w) => ws.push(w)));
-    ws.sort((x, y) => gapOf(y) - gapOf(x));
-    if (ws.length) return { what: wText(ws[0])[0] + ' once more', go: () => openDrill(ws[0]) };
-    const o = dayOrder(true)[0] || openTunes()[0];
-    return o ? { what: 'Play ' + tname(o.t, o.k), go: () => playTune(o) } : null;
-  }
-  // What the day did, for Done for today: exercises closed, and each exercise's number on the tune against what it was before today.
-  function movedToday() {
-    const out = [];
-    Object.keys(work).forEach((key) => work[key].forEach((w) => {
-      const ss = sessions.filter((x) => x.key === w.key && x.stage === w.stage && x.t > w.t && x.ev), now = ss.filter((x) => x.d === today()), before = ss.filter((x) => x.d !== today()).map((x) => valueAt(w, x)).filter((v) => v !== null);
-      if (w.won && sessions.some((x) => x.t === w.won && x.d === today())) { out.push(['good', '✓ ' + wText(w)[0] + ': shown on three days. Closed.']); return; }
-      if (w.won || !now.length) return;
-      const v = valueAt(w, now[now.length - 1]), was = before.length ? before[before.length - 1] : w.base;
-      if (v !== null && Math.abs(v - was) >= 0.05) out.push([v > was ? 'good' : 'down', wText(w)[0] + ': ' + pct(was) + ' → ' + pct(v) + ' on the tune.']);
-    }));
-    return out.slice(0, 4);
-  }
-  function tomorrowLine() {
-    const o = dayOrder(true)[0];
-    if (!o) return 'Tomorrow: nothing is open. Play any tune you like.';
-    const w = dueWork(o.key)[0];
-    return 'Tomorrow: ' + tname(o.t, o.k) + (sessionsOf(o.key).length ? '' : ', for the first time') + (w ? ', then ' + wText(w)[0] : '') + '.';
-  }
   function spark(v) {
     const W = 84, H = 30, lo = Math.min(...v), hi = Math.max(...v), span = Math.max(10, hi - lo), X = (i) => Math.round((4 + (W - 8) * i / (v.length - 1)) * 10) / 10, Y = (x) => Math.round((H - 5 - (H - 10) * (x - lo) / span) * 10) / 10;
     return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline points="' + v.map((x, i) => X(i) + ',' + Y(x)).join(' ') + '" fill="none" stroke="#6ea0ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="' + X(v.length - 1) + '" cy="' + Y(v[v.length - 1]) + '" r="3" fill="#fff"/></svg>';
@@ -1257,25 +1290,12 @@
     b.onclick = () => { if (ret) $('report').hidden = true; openDrill(w, ret); };
     return b;
   }
-  // Top to bottom first: the home page. The Next button takes the day in order: each tune's test, then its drills.
+  // Top to bottom first: the home page while FOCUS was on (EXLIST took over).
   let fFirst = false;
   function renderFocus() {
     if (!fFirst) { fFirst = true; focusTunes().forEach((o) => { if (testsOf(o.key).length === 1) fSpots(o.key); }); } // a first test from before drills opened on one
-    const box = $('tunes'), nb = $('next'), dd = $('day-done'), mins = minsNum(), steps = [], ts = focusTunes();
+    const box = $('tunes'), ts = focusTunes();
     const goTest = (o) => () => { history.pushState({ chord: 1 }, ''); openTest(o); }, goDrill = (o, d) => () => { history.pushState({ chord: 1 }, ''); openFDrill(o.key, d); };
-    ts.forEach((o) => { if (!testToday(o.key)) steps.push({ what: 'Test: ' + tname(o.t, o.k), sub: stName(fOf(o.key).stage) + ', cold', go: goTest(o) }); });
-    ts.forEach((o) => { if (testToday(o.key)) openDrills(o.key).forEach((d) => { const sp = spotById(o.key, d.id); if (sp && !d.days.includes(today())) steps.push({ what: 'Drill: ' + sp.name, sub: tname(o.t, o.k), go: goDrill(o, d) }); }); });
-    const nx = steps[0];
-    nb.classList.toggle('done', !nx);
-    $('next-what').textContent = '';
-    if (nx) $('next-what').append(el('span', 'next-tag', 'Next'), nx.what); else $('next-what').textContent = 'Done for today';
-    nb.setAttribute('aria-label', nx ? 'Next: ' + nx.what : 'Done for today. Open the practice history');
-    $('today-min').textContent = minsToday();
-    $('today-btn').setAttribute('aria-label', 'Practice history. ' + minsToday() + ' today');
-    $('next-count').textContent = (nx ? nx.sub + ' · ' : '') + mins + ' of ' + target() + ' min';
-    nb.onclick = nx ? nx.go : openToday;
-    dd.textContent = ''; dd.hidden = !!nx;
-    if (!nx) dd.append(el('p', '', 'Every test and drill is done for today. Play anything again whenever you like: it is practice, and nothing is kept.'));
     box.textContent = '';
     ts.forEach((o) => {
       const F = fOf(o.key), mine = testsOf(o.key), tt = testToday(o.key), sec = el('section', 'tune'), head = el('button', 'tune-head'), text = el('span', 'tune-text'), n = fStreak(o.key);
@@ -1307,38 +1327,55 @@
     });
     box.append(el('p', 'tune-locked', 'Levels, the masters\u2019 cells and the other exercises are on hold while you work on Top to bottom. Your progress on them is kept.'));
   }
+  // The home page (29 Dec 2026, the player's design): every tune by name and key, a box to filter them by name, a pin on
+  // each to keep it at the top (prefs.pins), and Progress. What was passed on a tune is on the tune's own page only.
+  // The first tunes were the whole list until then, so they start out pinned.
+  const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.5h8l-1 6.5 3 3.5H6L9 10z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 13.5v7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+  const keyShort = (o) => (o.t.minor ? kroot(REL(o.k), true) + 'm' : ROOTS[o.k]);
+  const beatsNo = (o) => (o.t.sb && o.t.sb.beats !== 4 ? o.t.sb.beats : 0); // a tune not in 4/4: the exercises cannot play it yet
+  let homeAt = 0; // how far down the list was, for coming back to it
+  function sbLine() { // the songbook's own line, under the list
+    let box = $('sb-line'); if (!box) return;
+    box.textContent = '';
+    if (sbBusy) { box.append(el('p', '', sbBusy)); return; }
+    const n = songbook ? songbook.tunes.length : 0, id = window.RP.songbook.clientId(), b = el('button', '', n ? 'Update' : 'Open the songbook');
+    box.append(el('p', '', (sbSaid ? sbSaid + ' ' : '') + (n ? n + ' songbook tunes, last read from Google Drive ' + new Date(songbook.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '. Update after you change one there.' : 'Adds the tunes of your songbook in Google Drive to this list. They are kept on this device, so they open without a connection too.')));
+    if (id) b.onclick = () => sbUpdate();
+    else {
+      const inp = el('input'); inp.type = 'text'; inp.autocomplete = 'off'; inp.placeholder = 'Google client ID'; inp.setAttribute('aria-label', 'Google client ID');
+      box.append(el('p', '', 'It needs the Google client ID that Slowdowner uses. If Slowdowner is set up in this browser, it is found by itself.'), inp);
+      b.onclick = () => { if (inp.value.trim()) sbUpdate(inp.value.trim()); else inp.focus(); };
+    }
+    box.append(b);
+  }
+  function renderSongs() {
+    const box = $('tunes'), want = plain($('song-filter').value).trim(), all = focusTunes().concat(sbTunes), pins = prefs.pins, on = (o) => pins.includes(o.key);
+    const byName = (a, b) => plain(tuneName(a)).localeCompare(plain(tuneName(b))), l = all.filter((o) => plain(tuneName(o)).replace(/ /g, '').includes(want.replace(/ /g, ''))).sort((a, b) => on(b) - on(a) || byName(a, b));
+    box.textContent = '';
+    l.forEach((o, i) => {
+      const row = el('div', 'song' + (on(o) ? ' pinned' : '') + (on(o) && l[i + 1] && !on(l[i + 1]) ? ' last' : '')), go = el('button', 'song-open'), pin = el('button', 'song-pin'), odd = beatsNo(o);
+      go.append(el('b', '', tuneName(o)), el('span', '', (odd ? odd + '/4 · ' : '') + keyShort(o)));
+      go.classList.toggle('odd', !!odd);
+      go.onclick = () => {
+        if (odd) { toast(tuneName(o) + ' is in ' + odd + '/4. The exercises only know 4/4 so far.'); return; }
+        homeAt = box.scrollTop; $('song-filter').blur(); history.pushState({ tune: 1 }, ''); homeTune = o.key; renderHome(); box.scrollTop = 0;
+      };
+      pin.innerHTML = PIN; pin.setAttribute('aria-pressed', on(o)); pin.setAttribute('aria-label', 'Pin ' + tuneName(o) + ' to the top'); pin.title = on(o) ? 'Unpin' : 'Pin to the top';
+      pin.onclick = () => { const at = box.scrollTop; prefs.pins = on(o) ? pins.filter((x) => x !== o.key) : pins.concat(o.key); save('tracker-prefs', prefs); renderSongs(); box.scrollTop = at; };
+      row.append(go, pin); box.append(row);
+    });
+    if (!l.length) box.append(el('p', 'tune-locked', 'No song has “' + $('song-filter').value.trim() + '” in its name.'));
+    if (!want || !songbook) { const sb = el('div'); sb.id = 'sb-line'; box.append(sb); sbLine(); }
+  }
   function renderExHome() {
-    const box = $('tunes'), nb = $('next'), dd = $('day-done'), ts = focusTunes();
-    dd.hidden = true; dd.textContent = '';
+    const box = $('tunes');
+    if (!prefs.pins) { prefs.pins = focusTunes().map((o) => o.key); save('tracker-prefs', prefs); }
+    $('home-top').hidden = !!homeTune;
     if (homeTune) { const tu = tuneOf(homeTune); $('title').textContent = tname(tu.t, tu.k); $('title').classList.add('prog'); $('back').hidden = false; }
     else { $('title').innerHTML = LOGO; $('title').classList.remove('prog'); $('back').hidden = true; }
     const goTex = (key, id, st) => () => { history.pushState({ chord: 1 }, ''); openTex(key, id, st); };
-    // Next: on the tune shown, or the first tune with something left
-    const nt = (homeTune ? ts.filter((o) => o.key === homeTune) : ts).map((o) => ({ o, n: exNext(o.key) })).find((x) => x.n);
-    nb.classList.toggle('done', !nt);
-    $('next-what').textContent = '';
-    if (nt) $('next-what').append(el('span', 'next-tag', 'Next'), nt.n.E.name + ' · ' + (nt.n.st === 's' ? 'Stepped' : nt.n.st)); else $('next-what').textContent = 'Everything passed';
-    nb.setAttribute('aria-label', nt ? 'Next: ' + nt.n.E.name + ', ' + stName(nt.n.st) + ', on ' + tname(nt.o.t, nt.o.k) : 'Everything passed');
-    $('today-min').textContent = minsToday(); $('today-btn').setAttribute('aria-label', 'Practice history. ' + minsToday() + ' today');
-    $('next-count').textContent = (nt ? tname(nt.o.t, nt.o.k) + ' · ' : '') + minsNum() + ' of ' + target() + ' min';
-    nb.onclick = nt ? goTex(nt.o.key, nt.n.E.id, nt.n.st) : openToday;
+    if (!homeTune) { renderSongs(); return; }
     box.textContent = '';
-    if (!homeTune) {
-      ts.forEach((o) => {
-        const sec = el('section', 'tune'), head = el('button', 'tune-head'), text = el('span', 'tune-text'), atTop = EXL.filter((e) => passedAt(o.key, e.id, EXSTAGES[EXSTAGES.length - 1])).length, n = exNext(o.key);
-        const f = { fresh: 0, fading: 0, stale: 0 }; EXL.forEach((e) => { const d = lastPass(o.key, e.id); if (d) f[freshOf(d)]++; });
-        text.append(el('b', '', tname(o.t, o.k)), el('span', 'tune-lv', atTop + ' of ' + EXL.length + ' exercises passed at ' + EXSTAGES[EXSTAGES.length - 1] + (n ? ' · next: ' + n.E.name + ', ' + (n.st === 's' ? 'Stepped' : n.st) : ' · all done')));
-        text.append(el('span', '', f.fresh + f.fading + f.stale ? ['fresh', 'fading', 'stale'].filter((k) => f[k]).map((k) => f[k] + ' ' + k).join(' · ') : 'Not started'));
-        head.append(text);
-        const strip = el('span', 'exstrip'); // each exercise: the top tempo passed, coloured by how fresh
-        EXL.forEach((e, i) => { const t = topPassed(o.key, e.id), c = el('i', t ? freshOf(lastPass(o.key, e.id)) : 'none', t ? stShort(t) : '·'); c.title = e.name; strip.append(c); });
-        head.append(strip);
-        head.onclick = () => { history.pushState({ tune: 1 }, ''); homeTune = o.key; renderHome(); window.scrollTo(0, 0); };
-        sec.append(head); box.append(sec);
-      });
-      box.append(el('p', 'tune-locked', 'Pass every exercise on a tune at ' + EXSTAGES[EXSTAGES.length - 1] + '. Stepped and 60 are always open on every exercise. Above that, each tempo opens when the one below it is passed, and each exercise when the one before it is passed. Colours: green passed in the last ' + FRESH + ' days, amber in the last ' + FADING + ', grey longer ago.'));
-      return;
-    }
     const key = homeTune;
     { // Free play, first (the player's wish): not an exercise to pass, so it has no tempos to tick off
       const row = el('section', 'exrow'), top = el('button', 'exhead'), l = freeList(key).filter((r) => typeof r.d === 'string'), x = l[l.length - 1];
@@ -1346,6 +1383,7 @@
       top.onclick = () => openFree(key);
       row.append(top); if (x) row.append(freeLastBtn(key, true)); box.append(row);
     }
+    { const x = tuneOf(key).t.sb, said = x && sbChanged(x); if (said) box.append(el('p', 'tune-locked', said)); }
     EXL.forEach((E, i) => {
       const open = exOpen(key, i), row = el('section', 'exrow') /* (never greyed out: Stepped and 60 are always open) */, top = el('button', 'exhead'), t = topPassed(key, E.id), lp = lastPass(key, E.id), n = EXSTAGES.find((x) => !passedAt(key, E.id, x));
       top.append(el('b', '', E.name + (E.who ? ' · ' + E.who : '')), el('span', 'work-where', E.degs ? E.degs : E.line));
@@ -1365,26 +1403,7 @@
   function renderHome() {
     if (EXLIST) return renderExHome();
     if (FOCUS) return renderFocus();
-    const box = $('tunes'), nb = $('next'), step = nextStep(), mins = minsNum(), over = mins >= target() && going !== today(), nx = over ? null : step, dd = $('day-done');
-    nb.classList.toggle('done', !nx);
-    $('next-what').textContent = '';
-    if (nx) $('next-what').append(el('span', 'next-tag', 'Next'), nx.what); else $('next-what').textContent = 'Done for today';
-    nb.setAttribute('aria-label', nx ? 'Next: ' + nx.what + '. ' + nx.sub : 'Done for today. Open the practice history');
-    $('today-min').textContent = minsToday(); // today's minutes, on the button that opens the days
-    $('today-btn').setAttribute('aria-label', 'Practice history. ' + minsToday() + ' today');
-    $('next-count').textContent = nx ? nx.sub + ' · ' + mins + ' of ' + target() + ' min' : mins + ' of ' + target() + ' min' + (step ? '. That is the day\u2019s target.' : '. Everything on today\u2019s list is done.');
-    nb.onclick = nx ? nx.go : openToday;
-    // Done for today: what moved, what tomorrow starts with, and a way to carry on.
-    dd.hidden = !!nx; dd.textContent = '';
-    if (!nx) {
-      const did = sessions.filter((x) => x.d === today()).length, drills = [];
-      Object.keys(work).forEach((key) => work[key].forEach((w) => { if (w.days.includes(today())) drills.push(w); }));
-      dd.append(el('p', '', did + (did === 1 ? ' tune session' : ' tune sessions') + ' and ' + drills.length + (drills.length === 1 ? ' exercise' : ' exercises') + ' today.'));
-      movedToday().forEach((m) => dd.append(el('p', m[0], m[1])));
-      dd.append(el('p', '', tomorrowLine()));
-      const more = step || extraStep();
-      if (more) { const b = el('button', '', 'Keep going: ' + more.what); b.onclick = () => { going = today(); more.go(); }; dd.append(b); }
-    }
+    const box = $('tunes');
     box.textContent = '';
     const open = openTunes();
     open.forEach((o) => {
@@ -1439,29 +1458,6 @@
     const nextUp = PATH.map(([id, k]) => ({ t: TUNES.find((x) => x.id === id), k })).find((p) => !open.some((o) => o.key === tkeyOf(p.t, p.k)));
     if (nextUp) box.append(el('p', 'tune-locked', tname(nextUp.t, nextUp.k) + ' opens when a tune above has been played three times and has no exercise open.'));
   }
-  // The practice history: each day with its minutes, the tunes played on it and the exercises passed, oldest at the top.
-  function openToday() {
-    const list = $('today-list'), by = {}, stamp = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd); };
-    list.textContent = '';
-    const day = (d) => (by[d] = by[d] || { tunes: [], passed: [] });
-    Object.keys(time).forEach(day);
-    sessions.forEach((x) => { const tu = tuneOf(x.key); if (tu) day(x.d).tunes.push(tname(tu.t, tu.k) + ' · ' + (x.stage === 's' ? 'stepped' : 'at ' + x.stage) + ' · ' + x.acc + '% of bars right' + (x.tune === null ? '' : ', ' + x.tune + '% in tune')); });
-    Object.keys(log).forEach((d) => Object.keys(log[d]).forEach((key) => { if (!isTune(key.slice(key.indexOf(':') + 1))) day(d).passed.push('✓ ' + keyName(key) + ' · ' + log[d][key].map((h) => (h === 's' ? 'stepped' : h)).join(', ')); }));
-    const all = Object.keys(by).sort((a, b) => stamp(a) - stamp(b));
-    if (!all.length) list.append(el('p', 'pick-note', 'Each day you practise will be listed here, with what you played.'));
-    let head = null;
-    all.forEach((d) => {
-      head = el('h3', 'day-head' + (d === today() ? ' now' : ''), (d === today() ? 'Today' : stamp(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + ' · ' + Math.round((time[d] || 0) / 60) + ' min');
-      list.append(head);
-      by[d].tunes.forEach((t) => list.append(el('p', 'day-line', t)));
-      by[d].passed.forEach((t) => list.append(el('p', 'day-line counts', t)));
-      if (!by[d].tunes.length && !by[d].passed.length) list.append(el('p', 'day-line', 'Nothing finished.'));
-    });
-    history.pushState({ today: 1 }, '');
-    $('today').hidden = false;
-    if (head) list.scrollTop = head.offsetTop - list.offsetTop; // the latest day, with the earlier ones above it
-  }
-
   /* ---------------- progress ---------------- */
 
   // The Progress page: every chord there is, how well it is known now, and how that has moved. It is made from the
@@ -2049,13 +2045,13 @@
       const allKeys = Object.keys(W), ser = seriesOf(W, allKeys), grid = el('div', 'pgrid');
       if (ser.length > 1) { const c = el('div', 'pline'); c.append(el('span', '', 'Beats 1 and 3 on a chord tone, all chords, by week')); c.insertAdjacentHTML('beforeend', trend(ser.slice(-12).map((x) => measure(x.a).right))); c.append(el('b', '', pct(measure(ser[ser.length - 1].a).right))); box.append(c); }
       grid.append(el('span'));
-      TYPES.forEach((type, t) => { const b = el('button', 'phead', type.label); b.setAttribute('aria-label', 'All ' + type.label + ' chords'); b.onclick = () => pushView({ kind: 'fam', t }); grid.append(b); });
+      FIVE.forEach((type, t) => { const b = el('button', 'phead', type.label); b.setAttribute('aria-label', 'All ' + type.label + ' chords'); b.onclick = () => pushView({ kind: 'fam', t }); grid.append(b); });
       ROOTS.forEach((name, root) => {
         const rb = el('button', 'phead', name);
         rb.setAttribute('aria-label', 'All ' + name + ' chords');
         rb.onclick = () => pushView({ kind: 'fam', root });
         grid.append(rb);
-        TYPES.forEach((type, t) => {
+        FIVE.forEach((type, t) => {
           const s1 = seriesOf(W, [ckey(root, t)]), b = el('button', 'pcell'), full = cname(root, t);
           if (!s1.length) { b.classList.add('none'); b.textContent = '·'; b.setAttribute('aria-label', full + ', not met yet'); b.onclick = () => toast('No tune you have played ' + what + ' has ' + full + ' in it yet.'); grid.append(b); return; }
           const m = nowOf(s1), mv = movedOf(s1);
@@ -2074,7 +2070,7 @@
     // A chord, or a family of them: the same page.
     const one = v.kind === 'chord', ch = one ? chordOf(v.root, TYPES[v.t]) : null;
     const members = [];
-    ROOTS.forEach((_, root) => TYPES.forEach((_t, t) => { if (one ? root === v.root && t === v.t : v.root !== undefined ? root === v.root : t === v.t) members.push({ root, t, key: ckey(root, t) }); }));
+    ROOTS.forEach((_, root) => FIVE.forEach((_t, t) => { if (one ? root === v.root && t === v.t : v.root !== undefined ? root === v.root : t === v.t) members.push({ root, t, key: ckey(root, t) }); }));
     const ser = seriesOf(W, members.map((x) => x.key)), title = one ? ch.name : v.root !== undefined ? 'All ' + ROOTS[v.root] + ' chords' : 'All ' + TYPES[v.t].label + ' chords';
     $('progress-title').textContent = title;
     if (!ser.length) { box.append(el('p', 'pick-note', 'No tune you have played ' + what + ' has ' + (one ? 'this chord' : 'any of these chords') + ' in it yet.')); return; }
@@ -2146,7 +2142,7 @@
       }
       if (seenLine()) { p.append(el('b', '', 'Practice. '), 'You have seen this line written, so this run does not count. Tap New line for one that does.'); return; }
       if (cur.quiz) { p.append(el('b', '', 'Custom quiz: ' + E.name + '. '), (cur.quiz.moves ? movesName(cur.quiz.moves) + ', ' + movesLen(cur.quiz.moves) + ': ' + moveChords(cur.quiz.moves) : cur.quiz.set.map((key) => chordByKey(key).name).join(', ')) + (cur.quiz.vary ? ', in a new order each run. ' : '. ') + F_PCT + ' of the notes passes and moves you up a tempo.'); return; }
-      p.append(el('b', '', E.name + (E.who ? ' (' + E.who + ')' : '') + '. '), (E.degs ? E.degs + '. ' : E.aim ? 'Beat 1 the number, beat 2 any note between beats 1 and 3, beat 3 the nearest chord tone above or below the next beat 1, or the same note if both chords have it (half a point), beat 4 a half step above or below it. ' : E.updown ? 'Start on the note written, then each new climb (↑) on any chord tone between ' + CL_RANGE + '. ' : '') + (done.length ? 'Passed: ' + done.map((x) => (x === 's' ? 'Stepped' : x)).join(', ') + '.' : 'Not passed yet.') + ' ' + F_PCT + ' of the notes passes.');
+      p.append(E.who ? el('b', '', E.who + '. ') : '', (E.degs ? E.degs + '. ' : E.aim ? 'Beat 1 the number, beat 2 any note between beats 1 and 3, beat 3 the nearest chord tone above or below the next beat 1, or the same note if both chords have it (half a point), beat 4 a half step above or below it. ' : E.updown ? 'Start on the note written, then each new climb (↑) on any chord tone between ' + CL_RANGE + '. ' : '') + (done.length ? 'Passed: ' + done.map((x) => (x === 's' ? 'Stepped' : x)).join(', ') + '.' : 'Not passed yet.') + ' ' + F_PCT + ' of the notes passes.');
       return;
     }
     if (cur && cur.names && cur.names.set) { p.hidden = false; p.append(el('b', '', 'Custom quiz. '), cur.names.set.map((key) => chordByKey(key).name).join(', ') + '. Play the nearest one up, through your range, then down: an arrow shows each turn. ' + F_PCT + ' passes.'); return; }
@@ -2330,7 +2326,7 @@
     setStage(st);
     cur = { prog: tc.prog, half: tc.half, tune: null, key: 'tx-' + key + '-' + id, name: tname(tu.t, tu.k), ...exKind(E), tex: { key, id }, start: E.pat || E.aim ? null : E.updown ? clPick(chordOnT(tc, 0)) : pickStart(chordOnT(tc, 0), Math.random()) };
     if (E.aim) cur.aim = dealAim();
-    page((E.updown ? 'Up and down' : E.name) + ' · ' + tu.t.name.replace('Autumn Leaves', 'Leaves'), true);
+    page((E.updown ? 'Up and down' : E.name) + ' · ' + tu.t.name, true);
   }
   // Double Stops (28 Dec 2026, the player's design, from LaFaro's playing): one pair on every chord, a low note on
   // the chord's first beat and a high one on the next, played over the low one still ringing (the listener hears
@@ -2354,7 +2350,7 @@
     if (pair[2] && LOW + ((ch.pcs[pair[0]] - LOW % 12 + 12) % 12) + gapOf(pair) > sweepTop()) pair = DS[5][0]; // (a 10th over the top note even from its lowest root, as on E7 with the top at G3: the 5th)
     const [lo, hi, tenth] = pair, gap = gapOf(pair);
     if (!(s & 1)) return { pc: ch.pcs[lo], l: ch.type.deg[lo] };
-    return { pc: ch.pcs[hi], gap, l: '+' + (tenth ? ch.type.deg[hi].replace('3', '10') : gap === 12 ? '8' : ch.type.deg[hi]) };
+    return { pc: ch.pcs[hi], gap, l: '+' + (tenth ? ch.type.deg[hi].replace('3', '10').replace('4', '11') : gap === 12 ? '8' : ch.type.deg[hi]) };
   }
   const dsRest = (i) => dsOn() && !dsWant(i);
   // Struck together (28 Dec 2026, the player's ask; prefs.dsHow, 'roll' for one after the other): the pair is played
@@ -2435,7 +2431,7 @@
     setStage(fOf(key).stage);
     // A drill is Called tones with rests: the called chord tone on beat 1, nothing on 2 and 3, an approach note on 4.
     cur = { prog, half, key: 'fd-' + key + '-' + d.id, name: sp.name, exId: 'called', opt: { rest: true }, focus: { kind: 'drill', key, d, sp } };
-    page(sp.name.replace(/ \(.*$/, '').replace(/, two beats each$/, '') + ' · ' + tu.t.name.replace('Autumn Leaves', 'Leaves'), true);
+    page(sp.name.replace(/ \(.*$/, '').replace(/, two beats each$/, '') + ' · ' + tu.t.name, true);
   }
   // A tune's page: one chorus, the chord of each bar above it. Walking is what is played on it.
   function openTune(t, k) {
@@ -2728,12 +2724,18 @@
       } while (calls[BARS - 1] === 0);
       return;
     }
+    // Each chord tone equally often, the first bar on the root, never the same twice running (the last bar leads back to the
+    // first). Dealt a bar at a time, the ones with most left likelier: shuffling until it came right never ended on a tune of 64 bars.
     do {
-      calls = [];
-      for (let k = 0; k < 4; k++) for (let n = k ? 0 : 1; n < BARS / 4; n++) calls.push(k); // (16 bars: the root three times, the others four)
-      for (let i = calls.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [calls[i], calls[j]] = [calls[j], calls[i]]; }
-      calls.unshift(0);
-    } while (calls.some((c, i) => c === calls[i + 1]) || calls[BARS - 1] === 0);
+      const left = [0, 1, 2, 3].map((k) => Math.ceil(BARS / 4) - (k ? 0 : 1));
+      calls = [0];
+      while (calls.length < BARS) {
+        const can = [0, 1, 2, 3].filter((k) => left[k] && k !== calls[calls.length - 1]), n = can.reduce((a, k) => a + left[k] ** 2, 0);
+        if (!can.length) break;
+        let x = Math.random() * n; const k = can.find((c) => (x -= left[c] ** 2) < 0);
+        calls.push(k === undefined ? can[0] : k); left[calls[calls.length - 1]]--;
+      }
+    } while (calls.length < BARS || (BARS > 1 && calls[BARS - 1] === 0));
   }
   function buildBars() {
     const box = $('bars');
@@ -4833,12 +4835,13 @@
     inp.value = prefs[pref]; show();
     inp.oninput = () => { prefs[pref] = +inp.value; save('tracker-prefs', prefs); show(); if (pref === 'drumVol' && run && run.drumG) run.drumG.gain.value = prefs.drumVol / 100; };
   });
-  $('today-btn').onclick = openToday;
+  $('song-filter').oninput = () => { renderSongs(); $('tunes').scrollTop = 0; };
+  $('song-filter').onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); }; // (puts the phone's keyboard away)
   $('progress-btn').onclick = openProgress;
   $('progress-back').onclick = () => history.back();
   $('progress-close').onclick = () => history.go(-pstack.length);
   let afterBack = null; // (a step to take once the Back just asked for has happened: see freeDrill)
-  window.addEventListener('popstate', (e) => { hearStop(); setTimeout(() => { const g = afterBack; afterBack = null; if (g) g(); }, 0); if (!$('progress').hidden) { pstack.length = (e.state && e.state.progress) || 0; if (pstack.length) renderProgress(); else $('progress').hidden = true; } else if (!$('report').hidden) $('report').hidden = true; else if (!$('fb').hidden) $('fb').hidden = true; else if (!$('today').hidden) $('today').hidden = true; else if (!$('backup').hidden) $('backup').hidden = true; else if (!$('info').hidden) $('info').hidden = true; else if (cur && (cur.names || cur.quiz)) { pstack = (cur.names || cur.quiz).back; closeChord(); $('progress').hidden = false; renderProgress(); } else if (cur && cur.ret) { const r = cur.ret; stop(); openTune(r.t, r.k); } else if (cur) closeChord(); else if (homeTune) { homeTune = null; renderHome(); } }); // (ret: an exercise opened from a tune's report goes back to the tune)
+  window.addEventListener('popstate', (e) => { hearStop(); setTimeout(() => { const g = afterBack; afterBack = null; if (g) g(); }, 0); if (!$('progress').hidden) { pstack.length = (e.state && e.state.progress) || 0; if (pstack.length) renderProgress(); else $('progress').hidden = true; } else if (!$('report').hidden) $('report').hidden = true; else if (!$('fb').hidden) $('fb').hidden = true; else if (!$('backup').hidden) $('backup').hidden = true; else if (!$('info').hidden) $('info').hidden = true; else if (cur && (cur.names || cur.quiz)) { pstack = (cur.names || cur.quiz).back; closeChord(); $('progress').hidden = false; renderProgress(); } else if (cur && cur.ret) { const r = cur.ret; stop(); openTune(r.t, r.k); } else if (cur) closeChord(); else if (homeTune) { homeTune = null; renderHome(); $('tunes').scrollTop = homeAt; } }); // (ret: an exercise opened from a tune's report goes back to the tune)
   $('go').onclick = () => (run ? stop(true) : start());
   $('report-btn').onclick = () => { const s = cur && sessionsOf(cur.key).slice(-1)[0]; if (s) showReport(s); };
   $('restart').onclick = () => { if (endRun()) { say(''); start(); } };
@@ -4873,7 +4876,7 @@
     });
     return box;
   }
-  $('report-close').onclick = $('today-close').onclick = $('info-close').onclick = $('backup-close').onclick = $('fb-close').onclick = () => history.back();
+  $('report-close').onclick = $('info-close').onclick = $('backup-close').onclick = $('fb-close').onclick = () => history.back();
 
   // Backup. Everything the app keeps (sessions, exercises, settings, the learned delay) goes into one small text file,
   // shared through the phone's share sheet or saved as a download. Importing a file replaces what is on this device.
@@ -4944,6 +4947,8 @@
     $('info-list').hidden = ex || FOCUS; $('info-ex').hidden = !ex && !FOCUS;
     if (!ex && EXLIST) { // the exercise list
       const box = $('info-ex'); box.textContent = '';
+      box.append(el('h3', '', 'The song list'), el('p', '', 'Every song by name, with its key. The box at the top filters them by name. The pin on the right keeps a song at the top of the list; tap it again to let go.'),
+        el('p', '', 'The first few are the app\u2019s own. The rest come from your songbook in Google Drive: the button at the end of the list opens it, and Update brings in what you changed there, such as chords edited in MuseScore. They are kept on this device, so they also open without a connection. The exercises are in 4/4 so far, with two chords a bar at most, on beats 1 and 3.'));
       box.append(el('h3', '', 'Tunes and exercises'), el('p', '', 'Each tune has a list of exercises played through its whole chorus: Top to bottom two a bar (a chord tone on 1 and 3, rests on 2 and 4), Top to bottom on every beat, Top to bottom, walking (chord tone, any note, chord tone, a half step into the next bar), then Approach notes (a chord tone the app picks on beat 1, led into by a chord tone on or beside it and a half step). The goal is every exercise on a tune passed at ' + EXSTAGES[EXSTAGES.length - 1] + '.'),
         el('h3', '', 'Tempos'), el('p', '', 'Each exercise has seven tempos: Stepped, then 60, 80, 100, 120, 140 and 160. One run at ' + F_PCT + ' of the notes passes a tempo, and opens the next one. In Stepped a note counts only if it was right the first time. Stepped and 60 are always open on every exercise, so you can try something else when one is stuck; 80 and up on an exercise open when the one before it is passed at any tempo. Two runs in a row under ' + F_PCT + ' at a tempo: the app suggests the one below.'),
         el('h3', '', 'Fresh'), el('p', '', 'Each tempo shows its best score and when you last passed it. Green: passed in the last ' + FRESH + ' days. Amber: in the last ' + FADING + '. Grey: longer ago, so play it again to see whether it has stayed.'),
@@ -5003,14 +5008,14 @@
       prefs[pref] = b.dataset.v; save('tracker-prefs', prefs);
       musicTempo();
       renderPrefs();
-      if (pref === 'target' || pref === 'top') renderHome();
+      if (pref === 'top') renderHome();
     };
   });
   document.addEventListener('visibilitychange', () => (document.hidden ? leave() : back()));
   $('build').textContent = 'Version ' + BUILD;
   // A new version: when the app comes back on screen with its files changed on the server, load them. An installed
   // app can sit open for days, and would otherwise keep running the version it was opened with.
-  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'score.js'];
+  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'score.js', 'songbook.js', 'chart.js'];
   const latest = () => Promise.all(FILES.map((f) => fetch(f, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : Promise.reject())))).then((t) => t.join('')).catch(() => null);
   let loaded = null;
   latest().then((t) => { loaded = t; });
@@ -5030,6 +5035,7 @@
 
   if (SIM) window.sim = { openProg, heard, now: () => getCtx().currentTime, run: () => run, cur: () => cur, calls: () => calls };
   if (history.state) history.replaceState(null, '');
+  sbMake();
   renderHome();
   comeBack();
   meter();
