@@ -25,6 +25,7 @@ reference.md` (git-ignored there); read it before answering walking-bass questio
 - `listen.js` - the pitch listener, exported as `window.RP.analysis = { liveListener, pitchOver, pairSound }`. Shared with
   other apps, as are `tools/listen-test.js`, `tools/listen-replay.js` and `tools/pair-test.js`: change them in
   `../cellobass-tools-utils`, never here, then run `node sync.js` there (it also raises `BUILD` and `CACHE`).
+- `score.js` - draws one bar of the score as an SVG string (`window.RP.score.bar`), nothing else; see "The score" below.
 - `styles.css` - dark theme, CSS variables in `:root` (`--bg`, `--good`, `--bad`, `--warn`, ...).
 - `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` - install and offline.
 - `tools/make-icons.py` - draws the three icons (`python tools/make-icons.py` from the repo root, needs Pillow).
@@ -46,6 +47,14 @@ The microphone needs localhost or https. URL flags (all read once at load):
 Leaving the app (`leave`, `back`, `comeBack`, 25 Dec 2026): Real-Time stops; Stepped waits (`run.away`: nothing heard
 counts) and goes on. An exercise of the list (`cur.tex`) is also written to `tracker-paused`, with its slots as they are
 drawn, and opens again as it was if the phone closed the app less than 12 hours ago. New state on `run` must survive JSON.
+
+The score (29 Dec 2026, the player's ask: a score in place of the boxes). The model is still the slots, four a bar: `show()` and
+the rest write each beat's note, octave, number, hint and state into them as before, but they are out of sight. `slotEyes` (a
+MutationObserver) sees any change and `drawBar(b)` draws that bar again from its slots (`slotView`), so an exercise never
+touches the score itself. A new kind of mark in a slot has to be read in `slotView` and coloured under `.sc` in styles.css.
+Written an octave above the sound (the 8 under the clef), four bars a line, with room over the stave for the top note in
+Settings (`staveTop`); a note above it is drawn an octave lower with an 8. `fitLines` keeps `#bars` at whole lines. The
+symbols are Bravura's outlines (SIL Open Font License), kept in the file so that it works offline.
 
 Stepped mode also works with no instrument: the note keyboard under the bars (`#kbd`, one octave of a piano, C to B) feeds `heard()`.
 

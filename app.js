@@ -45,7 +45,7 @@
     { id: 'arpexit', demo: 'C2:1 E2:3 G2:5 B2:7 | A2:any G2:any D2:any D♯2:→ | E2:3 G2:5 B2:7 C3:1', label: 'Arpeggio, then exit', tones: 4, first: null, noRepeat: 0, join: true, two: true, units: [0, 1, 2, 3, 3, 2, 1, 0], max: 8, pass: 7,
       play: 'Two bars at a time. Bar one is the arpeggio going up, starting one chord tone higher each time and then coming back down: 1 3 5 7, 3 5 7 1, 5 7 1 3, 7 1 3 5, then 7 1 3 5, 5 7 1 3, 3 5 7 1, 1 3 5 7. Bar two is the way out: beats 1 to 3 are free, and beat 4 is an approach note into the note that starts the next arpeggio: a half step or a scale step above or below it, or the fifth above it. Then you land on that very note. The last bar leads back to the 1. Every landing after a clean arpeggio adds a mark. Fill the grid: land on each of the four notes once from below and once from above.' },
     { id: 'called', demo: 'C2:1 D2:any F2:any D♯2:→ | E2:3 G2:any A2:any A♯2:→ | B2:7', label: 'Called tones', tones: 4, first: null, noRepeat: 0, join: true, called: true, max: 16, pass: 14,
-      play: 'The app calls the notes. Beat 1 of every bar is a chord tone the app picks, in a new random order each run, and you have to find it. The first two are showing before you start. After that each note stays hidden (an empty square) until you are in the bar before it. Beats 2 and 3 are free: play anything. Beat 4 is an approach note into the called note of the next bar: a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it, kept in the scale (V). Then you land on that very note. The last bar leads back to the 1. Every called note you land on from its approach note adds a mark. In stepped mode it only counts if you find the called note on the first try.' },
+      play: 'The app calls the notes. Beat 1 of every bar is a chord tone the app picks, in a new random order each run, and you have to find it. The first two are showing before you start. After that each note stays hidden (a small empty square) until you are in the bar before it. Beats 2 and 3 are free: play anything. Beat 4 is an approach note into the called note of the next bar: a half step above or below it (marked ½), a scale step, which is a whole step above or below it on a note of the scale (S), or the fifth above it, kept in the scale (V). Then you land on that very note. The last bar leads back to the 1. Every called note you land on from its approach note adds a mark. In stepped mode it only counts if you find the called note on the first try.' },
     { id: 'bebop', cap: 'Example, the first round in C△7 (it leads into the second, which starts on the 3):', demo: 'C2:1 E2:3 G2:5 B2:7 | C3:1 B2:7 A2:6 A♭2:♭6 | G2:5 F2:4 E2:3 D2:2 | C2:1 D2:±2 F2:↑ D♯2:↓ | E2:3', label: 'Bebop scale', tones: 4, first: null, noRepeat: 0, line: true,
       play: 'Four rounds of four bars. The first round starts on the 1, the second on the 3, the third on the 5 and the fourth on the 7 (on a major chord the fourth starts on the 6). Bar 1 is the arpeggio going up from the round’s starting note: 1 3 5 7, then 3 5 7 1, 5 7 1 3 and 7 1 3 5. Bars 2 and 3 are the chord’s bebop scale coming down from that same note an octave up, eight notes, one to a beat: it ends one step above the note the round started on. Bar 4 starts on that very note. Its beat 2 is a whole step (two semitones) above or below the note the next round starts on, and beats 3 and 4 enclose that note: one of them is just above it (a half step or a whole step), the other a half step below it, in either order. Then you land on it and the next round begins. The last bar leads back to the 1. The bebop scale is the chord’s scale with one extra passing note, which makes it eight notes long, so that starting on a chord tone puts a chord tone on every beat 1 and beat 3: on a dominant, minor or half-diminished chord the extra note is the major 7 between the 1 and the ♭7; on a major chord it is the ♭6 between the 6 and the 5, and the chord tones are 1 3 5 6, which is why the fourth round starts on the 6 there. A bar scores when all four of its notes are right.' },
     { id: 'cells', demo: 'C3:1 B2:7 B♭2:♭7 A2:6 | G2:5 A2:any F2:ct G♭2:→ | F2:1', label: 'Masters\u2019 cells', tones: 4, first: null, noRepeat: 0, walk: true, max: 16, pass: 14,
@@ -444,7 +444,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '29 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '29 Dec e'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -2738,21 +2738,69 @@
   function buildBars() {
     const box = $('bars');
     hearStop(); // (a written line being played belongs to the bars drawn before)
-    box.textContent = ''; slots = []; barEls = []; labels = []; whys = [];
+    slotEyes.disconnect(); box.textContent = ''; slots = []; barEls = []; labels = []; staves = []; whys = [];
     if (cur.quiz && cur.next) { Object.assign(cur, cur.next); cur.next = null; } // the custom quiz: the next deal goes on the page
     cur.wNew = false; if (written()) cur.wSeen = dealKey();
     newCalls(); callM = exercise().called && opt().oct ? callPitches() : []; seen = exercise().called || exercise().names ? 1 : 0; // Called tones starts with two notes showing: the first, and the one its approach note leads to
     for (let b = 0; b < BARS; b++) {
       const bar = el('div', 'bar' + (dsOn() ? ' dsb' + (halfAt(b) ? ' two' : '') : '')); // (Double Stops: a taller bar, each pair a stack)
-      for (let i = 0; i < 4; i++) { const s = el('div', 'slot'); slots.push(s); bar.append(s); }
-      const wrap = el('div', 'barwrap' + (cur.tune && b >= 8 && !((b >> 2) & 1) ? ' sect' : '')), label = el('div', 'barname'); // a tune: a gap before each eight bars
+      const stave = el('div', 'stave'); staves.push(stave); bar.append(stave);
+      for (let i = 0; i < 4; i++) { const s = el('div', 'slot'); slots.push(s); bar.append(s); slotEyes.observe(s, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); }
+      const wrap = el('div', 'barwrap' + (b & 3 ? '' : ' first') + (cur.tune && b >= 8 && !((b >> 2) & 1) ? ' sect' : '')), label = el('div', 'barname'); // a tune: a gap before each eight bars
       wrap.append(label, bar);
       bar.onclick = () => { if (!run && whys[b]) { say(whys[b].text, whys[b].cls); barEls.forEach((x) => x.classList.toggle('asked', x === bar)); } };
       barEls.push(bar); labels.push(label); box.append(wrap);
     }
     slots.forEach((_, i) => show(i));
+    slotEyes.takeRecords(); staveTop = sweepTop(); drawStaves();
     labelBars();
   }
+
+  /* ---------------- the score ---------------- */
+
+  // What is on the page is written into the slots, four a bar, as text (see show): they are kept, out of sight, and each
+  // bar is drawn from its own as a stave (score.js) whenever one of them changes. Nothing else needs to know of the score.
+  let staves = [], staveW = 0, staveTop = HIGH; // the bars' drawings; the width they were drawn for; the top note there is room for
+  const slotEyes = new MutationObserver((l) => new Set(l.map((x) => slots.indexOf(x.target.closest('.slot')) >> 2)).forEach((b) => { if (b >= 0) drawBar(b); }));
+  function slotView(i) { // one slot, for the score: its note and what is under it
+    const s = slots[i], v = { cls: s.className.replace(/\b(slot|now)\b/g, '').trim(), now: s.classList.contains('now'), notes: [], low: [] }, mark = (t, c) => (v.low.length ? (v.low[0].text += ' ' + t) : v.low.push({ text: t, cls: c })); // (a mark beside the number, or in its place)
+    const nm = [...s.children].find((e) => e.localName === 'span' && (!e.className || e.className === 'wr')), sm = s.querySelector('small:not(.ghost)'), oct = sm && (sm.dataset.o || sm.textContent);
+    if (nm && sm) v.notes.push({ name: nm.textContent, oct, cls: nm.className });
+    else if (nm) v.miss = true; // (–: nothing was heard)
+    s.querySelectorAll('.deg, .fix').forEach((e) => v.low.push({ text: e.textContent, cls: e.className }));
+    s.querySelectorAll('.apk, .again, .turn').forEach((e) => mark(e.textContent, e.className));
+    if (sm && sm.textContent !== oct) mark(sm.textContent, 'deg'); // (In tune: the cents)
+    s.querySelectorAll('.ghost').forEach((e) => {
+      const m = /^([A-G]\D*)(\d)$/.exec(e.textContent);
+      if (e.matches('.restg')) v.rest = true;
+      else if (e.matches('.blank')) v.low.push({ blank: true });
+      else if (e.firstElementChild) v.low.push({ svg: e.firstElementChild.innerHTML, cls: 'gh' });
+      else if (m) v.notes.push({ name: m[1], oct: m[2], ghost: true }); // a note to start from, or the exact note asked for
+      else v.low.push({ text: e.textContent, cls: 'gh' + (e.matches('.cellg') ? ' cellg' : '') });
+    });
+    return v;
+  }
+  function drawBar(b) {
+    if (!staveW) return;
+    const ex = run ? run.ex : exercise(), V = [0, 1, 2, 3].map((x) => slotView(b * 4 + x)), clef = !(b & 3), ds = dsOn();
+    const pair = (lo, hi) => ({ now: lo.now || hi.now, rest: lo.rest, miss: lo.miss || hi.miss, half: true, notes: [lo, hi].flatMap((v) => v.notes.map((n) => ({ ...n, cls: v.cls + ' ' + (n.cls || '') }))), low: [hi, lo].flatMap((v) => (v.miss && (lo.notes.length || hi.notes.length) ? [{ text: '–', cls: 'no' }] : v.low)) }); // Double Stops: two slots are one stack, the low note first
+    const beats = (ds ? [pair(V[0], V[1]), pair(V[2], halfAt(b) ? V[3] : { ...V[3], notes: [], low: [] })] : V).map((v, j, l) => ({ ...v, at: (j + 0.5) / l.length }));
+    staves[b].innerHTML = window.RP.score.bar({ w: (staveW - window.RP.score.CLEF) / 4 + (clef ? window.RP.score.CLEF : 0), clef, end: b === BARS - 1, top: staveTop, rows: ds ? 2.25 : opt().aim || ex.names || ex.updown ? 1.65 : 1, beats }); // (the room under the stave, in rows of text)
+  }
+  function drawStaves() { staveW = $('bars').clientWidth; staves.forEach((_, b) => drawBar(b)); }
+  // On a short screen the bars scroll in their own box (see markNow): it is as high as whole lines of the score, so none shows cut off.
+  function fitLines() {
+    const box = $('bars'), rows = barEls.filter((_, b) => !(b & 3)).map((x) => x.parentElement);
+    box.style.maxHeight = '';
+    if (!rows.length || box.scrollHeight <= box.clientHeight) return;
+    const room = box.clientHeight, tall = (n) => Math.max(...rows.slice(n - 1).map((r, j) => r.offsetTop + r.offsetHeight - rows[j].offsetTop));
+    let n = 1;
+    while (n < rows.length && tall(n + 1) <= room) n++;
+    box.style.maxHeight = tall(n) + 'px';
+  }
+  const barsEyes = new ResizeObserver(() => requestAnimationFrame(() => { if ($('bars').clientWidth !== staveW) drawStaves(); const at = $('bars').scrollTop; fitLines(); $('bars').scrollTop = at; }));
+  [$('chord'), ...$('chord').children].forEach((x) => barsEyes.observe(x));
+
   function flash(bar) {
     bar.classList.remove('flash'); void bar.offsetWidth; bar.classList.add('flash');
     setTimeout(() => bar.classList.remove('flash'), 2000);
@@ -2800,7 +2848,7 @@
     const s = slots[i];
     s.textContent = ''; s.className = 'slot' + (cls ? ' ' + cls : '') + (i === nowSlot ? ' now' : '');
     if (name) s.append(el('span', '', name));
-    if (octave !== undefined) s.append(el('small', '', String(octave)));
+    if (octave !== undefined) { const o = el('small', '', String(octave)); o.dataset.o = octave; s.append(o); } // (In tune writes the cents over it: the score still needs the octave)
     if ((cls || name) && cur && cur.q && cur.q[i] && cur.q[i].turn) s.append(el('i', 'turn', cur.q[i].dir > 0 ? '\u2191' : '\u2193')); // the custom quiz: where the line turned, kept beside the octave once the note is played
     // Approach notes and its relatives: an empty slot says what goes there (the degree, or the half step on beat 4).
     const ex = run ? run.ex : exercise(), W = !cls && !name ? written() : null;
@@ -4962,7 +5010,7 @@
   $('build').textContent = 'Version ' + BUILD;
   // A new version: when the app comes back on screen with its files changed on the server, load them. An installed
   // app can sit open for days, and would otherwise keep running the version it was opened with.
-  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js'];
+  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'score.js'];
   const latest = () => Promise.all(FILES.map((f) => fetch(f, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : Promise.reject())))).then((t) => t.join('')).catch(() => null);
   let loaded = null;
   latest().then((t) => { loaded = t; });

@@ -183,7 +183,24 @@ main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 0
 #rt-opts .seg[data-pref="tempo"] { flex: 1; min-width: 0; }
 #rt-opts .seg[data-pref="tempo"] button { padding: 0 2px; white-space: nowrap; }
 
-#bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; }
+/* The bars: a score, four to a line, the first of each with room for the clef (27px: CLEF in score.js) */
+#bars { display: grid; grid-template-columns: calc((100% - 27px) / 4 + 27px) repeat(3, calc((100% - 27px) / 4)); gap: 2px 0; }
+#bars .bar { display: block; position: relative; height: auto; border: 0; border-radius: 0; background: none; }
+#bars .slot { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* (what each beat holds, as text: the score is drawn from it) */
+#bars .barname { height: 16px; line-height: 16px; }
+#bars .barwrap.first .barname { margin-left: 27px; }
+#bars .bar::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: 1px; height: 3px; border-radius: 2px; }
+#bars .bar.good::after { background: var(--good); } #bars .bar.bad::after { background: var(--bad); } #bars .bar.part::after { background: var(--warn); } #bars .bar.rept::after { background: #a673ea; }
+#bars .bar.bad { background: #d6454526; } #bars .bar.part { background: #e0962e1c; } #bars .bar.rept { background: #a673ea1f; }
+.sc { display: block; overflow: visible; color: var(--text); }
+.sc text { fill: currentColor; font-weight: 700; text-anchor: middle; } .sc path { fill: currentColor; }
+.sc .st { stroke: #4a5b73; } .sc .lg { stroke: #7d8ea6; } .sc .ln { stroke: currentColor; }
+.sc .clef { color: #8b98a8; } .sc rect.now { fill: var(--accent); opacity: .28; }
+.sc .ok { color: #6fdc92; } .sc .over { color: var(--dim); } .sc .free { color: var(--text); } .sc .wait { color: #b9c2cd; } .sc .some, .sc .hint, .sc .near, .sc .rep { color: var(--warn); }
+.sc .no { color: #ff6b6b; } .sc .no.grace { color: var(--dim); } .sc .same:not(.near) { color: #b98af5; } .sc .had { color: #93a1b3; } .sc .wr { color: #c6d0dc; }
+.sc .gh { color: #6d809b; } .sc .gh.cellg, .sc .fix, .sc .turn, .sc .again { color: #e0b23a; } .sc .deg { color: #9fb4d0; } .sc .no .deg { color: #ff9c9c; } .sc .apk { color: inherit; }
+#bars .sc .cur .gh:not(.cellg) { color: #c3d0e6; }
+.sc .blank { fill: none; stroke: #6d809b; stroke-width: 1.5; }
 /* The exercise page never scrolls as a whole: the buttons at the bottom stay put, and when the screen is short the bars scroll inside their own box. */
 #chord { overflow: hidden; }
 #chord > * { flex-shrink: 0; }
