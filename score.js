@@ -1,6 +1,7 @@
 // Draws one bar of a bass part as an SVG string: four beats of quarter notes, or two of stacked pairs. It knows nothing
 // of the exercises: see drawBar in app.js for what it is given. Written an octave above the sound, as bass parts are (the
 // small 8 under the clef). The symbols are Bravura's (SIL Open Font License), 100 units to a stave space.
+// SHARED FILE: change it in cellobass-tools-utils (score/score.js), never in an app, then run `node sync.js` there.
 (() => {
   const RP = (window.RP = window.RP || {});
   const GLYPH = {

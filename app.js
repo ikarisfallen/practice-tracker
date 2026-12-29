@@ -450,8 +450,8 @@
   // ones, each bar on its own chord.
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
-  const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '29 Dec g'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
+  const BUILD = '29 Dec h'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -4100,8 +4100,8 @@
     $('go').disabled = true;
     try {
       const stepped = prefs.mode !== 'rt' || !!cur.names; // Stepped, and the chord quiz, can be played on the keys, with nothing plugged in
-      if (!input && !SIM && !stepped) await connect();
-      if (!input && !SIM && !stepped) { say('Plug in your USB input, then tap Start.', 'bad'); return; }
+      if (!usb.now() && !SIM && !stepped) await connect();
+      if (!usb.now() && !SIM && !stepped) { say('Plug in your USB input, then tap Start.', 'bad'); return; }
       kbdLast = null;
       const c = getCtx();
       await c.resume();
@@ -4177,7 +4177,7 @@
     const r = run;
     getCtx().resume().catch(() => {});
     stayOn();
-    if ((!input && $('input-label').textContent !== 'Connect USB') || (input && input.stream.getAudioTracks()[0].readyState === 'ended')) { closeInput(); connect(); } // (another app took the input, or the cable was pulled)
+    if ((!usb.now() && $('input-label').textContent !== 'Connect USB') || usb.ended()) { usb.close(); connect(); } // (another app took the input, or the cable was pulled)
     setTimeout(() => { r.from = getCtx().currentTime; r.away = false; }, 300); // (sound from while it was away can still be on its way in)
   }
   function comeBack() { // on opening: a Stepped run the phone closed
@@ -4596,22 +4596,9 @@
     osc.start(when); osc.stop(when + 0.06);
   }
 
-  const loops = {};
-  const loopBeats = (buf, tempo) => Math.max(4, 4 * Math.round(buf.duration * +LOOPS[tempo].match(/(\d+)bpm/)[1] / 240));
-  function drumLoop(tempo) {
-    const url = 'drums/' + LOOPS[tempo] + '.mp3';
-    if (!loops[url]) loops[url] = fetch(url).then((r) => { if (!r.ok) throw new Error('no drum loop'); return r.arrayBuffer(); })
-      .then((b) => getCtx().decodeAudioData(b)).catch((e) => { delete loops[url]; throw e; });
-    return loops[url];
-  }
-  // The loops are not all as long (8, 16 or 32 beats): the number of beats comes from the tempo in the file's name,
-  // and the loop's own tempo from its length over that many beats, so it stays with the beat however often it repeats.
-  function drums(out, buf, tempo, when, until, beat) { // (beat: how far into the tune it starts, so that the loop's bars stay where they were)
-    const c = getCtx(), src = c.createBufferSource(), g = c.createGain();
-    src.buffer = buf; src.loop = true; src.playbackRate.value = tempo / (60 * loopBeats(buf, tempo) / buf.duration);
-    g.gain.value = prefs.drumVol / 100;
-    src.connect(g); g.connect(out);
-    src.start(when, ((beat || 0) % loopBeats(buf, tempo)) * buf.duration / loopBeats(buf, tempo)); if (until !== null) src.stop(until);
+  const drumLoop = (tempo) => window.RP.samples.drumLoop(getCtx, tempo);
+  function drums(out, buf, tempo, when, until, beat) { // (see samples.js)
+    const g = window.RP.samples.drums(getCtx, out, buf, tempo, prefs.drumVol / 100, when, until, beat);
     if (run) run.drumG = g; // (so that the slider in Settings can be heard as it moves)
   }
 
@@ -4620,21 +4607,7 @@
   // notes close together from the octave below middle C, in a random inversion), and the same rhythm: every chord is
   // struck where it starts, for a beat, and in four bars out of ten with one chord in them an extra short stab falls
   // on the "and" of beat 1, 2 or 3, one time in five swung late.
-  const PIANO_URL = 'https://tonejs.github.io/audio/salamander/';
-  const PIANO = { 48: 'C3', 51: 'Ds3', 54: 'Fs3', 57: 'A3', 60: 'C4', 63: 'Ds4', 66: 'Fs4', 69: 'A4', 72: 'C5', 75: 'Ds5', 78: 'Fs5', 81: 'A5' };
-  let pianoBufs = null;
-  function pianoLoad() {
-    if (!pianoBufs) pianoBufs = Promise.all(Object.keys(PIANO).map((m) => fetch(PIANO_URL + PIANO[m] + '.mp3').then((r) => { if (!r.ok) throw new Error('no piano'); return r.arrayBuffer(); }).then((b) => getCtx().decodeAudioData(b)).then((buf) => [+m, buf])))
-      .then((l) => { const o = {}; l.forEach((x) => { o[x[0]] = x[1]; }); return o; }).catch((e) => { pianoBufs = null; throw e; });
-    return pianoBufs;
-  }
-  function pianoNote(out, keys, midi, when, dur, vel) {
-    const c = getCtx(), near = Object.keys(keys).map(Number).reduce((a, b) => (Math.abs(b - midi) < Math.abs(a - midi) ? b : a)), src = c.createBufferSource(), g = c.createGain();
-    src.buffer = keys[near]; src.playbackRate.value = Math.pow(2, (midi - near) / 12);
-    g.gain.setValueAtTime(vel, when); g.gain.setValueAtTime(vel, when + dur); g.gain.exponentialRampToValueAtTime(0.0001, when + dur + 1.2); // held, then let go over 1.2 seconds
-    src.connect(g); g.connect(out);
-    src.start(when); src.stop(when + dur + 1.3);
-  }
+  const piano = window.RP.samples.piano(getCtx, { base: 'https://tonejs.github.io/audio/salamander/', from: 48, to: 81 }), pianoLoad = () => piano.ready(), pianoNote = piano.strike;
   function voicing(ch) {
     let notes = ch.type.iv.map((iv) => 48 + ch.root + iv);
     for (let k = Math.floor(Math.random() * 3); k > 0; k--) notes.push(notes.shift() + 12);
@@ -4651,94 +4624,26 @@
 
   /* ---------------- sound in: the USB input ---------------- */
 
-  let input = null, level = 0, connecting = false;
-  const CAPTURE = `class Capture extends AudioWorkletProcessor {
-    constructor() { super(); this.buf = new Float32Array(2048); this.n = 0; this.t = 0; }
-    process(inputs) {
-      const ch = inputs[0] && inputs[0][0];
-      if (ch) {
-        if (this.n === 0) this.t = currentFrame / sampleRate;
-        this.buf.set(ch, this.n); this.n += ch.length;
-        if (this.n >= this.buf.length) { this.port.postMessage({ t: this.t, data: this.buf }, [this.buf.buffer]); this.buf = new Float32Array(2048); this.n = 0; }
-      }
-      return true;
-    }
-  }
-  registerProcessor('capture', Capture);`;
-
-  function setInput(label) {
-    const bad = !input && label !== 'Connect USB';
-    $('input-label').textContent = label;
-    $('input').title = label;
-    $('input').classList.toggle('on', !!input);
-    $('input').classList.toggle('bad', bad);
-    if (bad) toast(label === 'Allow the mic' ? 'Practice Tracker needs permission to use the microphone input.' : label + '.'); // the icon alone does not say why
-  }
-
-  function closeInput() {
-    if (!input) return;
-    input.stream.getTracks().forEach((t) => { t.onended = null; t.stop(); });
-    input.node.port.onmessage = null;
-    input.src.disconnect(); input.node.disconnect();
-    input = null; level = 0;
-  }
-
-  async function openInput(id, label) {
-    const c = getCtx(), audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-    if (id) audio.deviceId = { exact: id };
-    const stream = await navigator.mediaDevices.getUserMedia({ audio });
-    if (!c.captureReady) c.captureReady = c.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], { type: 'application/javascript' })));
-    await c.captureReady;
-    const src = c.createMediaStreamSource(stream), sink = c.createGain();
-    const node = new AudioWorkletNode(c, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
-    const listener = window.RP.analysis.liveListener(c.sampleRate, 0.5, dropped, { get pairs() { return !!run && dsTog(); } });
-    node.port.onmessage = (ev) => {
-      const d = ev.data.data;
-      let peak = 0;
-      for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
-      level = Math.max(peak, level * 0.8);
-      if (run && run.rt) { const k = Math.floor(ev.data.t * 2); run.lvl[k] = Math.max(run.lvl[k] || 0, peak); } // the input's loudest moment in each half second (see inputNote)
-      listener.push(d, ev.data.t).forEach(heard);
-    };
-    sink.gain.value = 0; // the input is listened to, never played back
-    src.connect(node); node.connect(sink); sink.connect(c.destination);
-    input = { id, stream, src, node };
-    stream.getAudioTracks()[0].onended = () => { closeInput(); setInput('USB unplugged'); if (run && run.rt) stop(); }; // (Stepped waits for it to be plugged in again)
-    setInput(label);
-  }
-
-  // Find the USB input and open it. Nothing else is ever opened: with no USB input there is no input.
-  async function connect() {
-    if (connecting) return;
-    connecting = true;
-    try {
-      const md = navigator.mediaDevices;
-      if (!md || !md.getUserMedia) throw new Error('no audio input');
-      getCtx().resume();
-      const list = async () => (await md.enumerateDevices()).filter((d) => d.kind === 'audioinput');
-      let devs = await list();
-      if (!devs.some((d) => d.label)) { // names stay hidden until the mic permission is given
-        (await md.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop());
-        devs = await list();
-      }
-      const usb = devs.find((d) => /usb|mustang/i.test(d.label));
-      const dev = usb || (ANY_INPUT && devs.length ? { deviceId: '', label: 'Default input' } : null);
-      if (input && dev && input.id === dev.deviceId) return;
-      closeInput();
-      if (!dev) { setInput('No USB input'); return; }
-      await openInput(dev.deviceId, usb ? 'USB connected' : dev.label);
-    } catch (e) {
-      closeInput();
-      setInput(e && e.name === 'NotAllowedError' ? 'Allow the mic' : 'No USB input');
-    } finally { connecting = false; }
-  }
-
-  function meter() {
-    const db = level > 0 ? 20 * Math.log10(level) : -100; // -60 dB..0 dB across the bar
-    $('level').style.height = Math.max(0, Math.min(100, ((db + 60) / 60) * 100)) + '%';
-    $('level').style.background = level > 0.95 ? 'var(--bad)' : '';
-    requestAnimationFrame(meter);
-  }
+  // (How it is found and opened, and the level bar: usb.js)
+  const usb = window.RP.usb.input({
+    ctx: getCtx, any: ANY_INPUT,
+    show(label, on) {
+      const bad = !on && label !== 'Connect USB';
+      $('input-label').textContent = label;
+      $('input').title = label;
+      $('input').classList.toggle('on', on);
+      $('input').classList.toggle('bad', bad);
+      if (bad) toast(label === 'Allow the mic' ? 'Practice Tracker needs permission to use the microphone input.' : label + '.'); // the icon alone does not say why
+    },
+    listen(rate) {
+      const listener = window.RP.analysis.liveListener(rate, 0.5, dropped, { get pairs() { return !!run && dsTog(); } });
+      return (d, t, peak) => {
+        if (run && run.rt) { const k = Math.floor(t * 2); run.lvl[k] = Math.max(run.lvl[k] || 0, peak); } // the input's loudest moment in each half second (see inputNote)
+        listener.push(d, t).forEach(heard);
+      };
+    },
+    unplugged() { if (run && run.rt) stop(); }, // (Stepped waits for it to be plugged in again)
+  }), connect = usb.connect;
 
   /* ---------------- wiring ---------------- */
 
@@ -5015,7 +4920,7 @@
   $('build').textContent = 'Version ' + BUILD;
   // A new version: when the app comes back on screen with its files changed on the server, load them. An installed
   // app can sit open for days, and would otherwise keep running the version it was opened with.
-  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'score.js', 'songbook.js', 'chart.js'];
+  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'score.js', 'songbook.js', 'chart.js', 'usb.js', 'samples.js'];
   const latest = () => Promise.all(FILES.map((f) => fetch(f, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : Promise.reject())))).then((t) => t.join('')).catch(() => null);
   let loaded = null;
   latest().then((t) => { loaded = t; });
@@ -5027,7 +4932,7 @@
   document.addEventListener('pointerdown', () => { if (ctx && ctx.state === 'suspended') ctx.resume(); });
 
   if (navigator.mediaDevices) {
-    navigator.mediaDevices.addEventListener('devicechange', () => { if (input || $('input-label').textContent !== 'Connect USB') connect(); });
+    navigator.mediaDevices.addEventListener('devicechange', () => { if (usb.now() || $('input-label').textContent !== 'Connect USB') connect(); });
     // Already allowed on an earlier visit: connect straight away.
     if (navigator.permissions) navigator.permissions.query({ name: 'microphone' }).then((p) => { if (p.state === 'granted') connect(); }).catch(() => {});
   }
@@ -5038,5 +4943,5 @@
   sbMake();
   renderHome();
   comeBack();
-  meter();
+  usb.meter($('level'));
 })();

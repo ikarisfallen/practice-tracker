@@ -474,5 +474,5 @@
     };
   }
 
-  RP.analysis = { liveListener, pitchOver, pairSound };
+  RP.analysis = { liveListener, detectOnsets, pitchOver, pairSound };
 })(window.RP = window.RP || {});

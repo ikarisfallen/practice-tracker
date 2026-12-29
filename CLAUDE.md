@@ -27,7 +27,9 @@ reference.md` (git-ignored there); read it before answering walking-bass questio
   `../cellobass-tools-utils`, never here, then run `node sync.js` there (it also raises `BUILD` and `CACHE`).
 - `songbook.js` (Google Drive: sign in, list, read) and `chart.js` (a MusicXML chord chart into plain chords) - shared too
   (`songbook/drive.js` and `songbook/chart.js` there); see "The home page and the songbook".
-- `score.js` - draws one bar of the score as an SVG string (`window.RP.score.bar`), nothing else; see "The score" below.
+- `score.js` - draws one bar of the score as an SVG string (`window.RP.score.bar`), nothing else; see "The score" below. Shared too (`score/score.js`).
+- `usb.js` (finds and opens the USB input, hands on its sound, the level bar) and `samples.js` (the drum loops and the piano's
+  notes) - shared too (`sound/` there), as are the files in `drums/`. app.js says only what to do with them.
 - `styles.css` - dark theme, CSS variables in `:root` (`--bg`, `--good`, `--bad`, `--warn`, ...).
 - `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` - install and offline.
 - `tools/make-icons.py` - draws the three icons (`python tools/make-icons.py` from the repo root, needs Pillow).
@@ -75,7 +77,7 @@ Testing: there are no tests, no `package.json`, no linter. Check changes in a br
 `?sim`, Stepped with the keyboard). The app itself never records a take to a file; in the app, after a Real-Time
 run, tapping a red or orange bar shows why, including what the listener heard and threw away on a missing beat
 (`dropped()` / `run.drops`, `run.crowd`). The listener check (PLAN Phase 0) is in `tools/`: `listen-test.html` (served
-at `/tools/listen-test.html`, and opened by Check the listener in Settings since 29 Dec 2026) opens the input the way `openInput()` does (same AudioWorklet capture, processing
+at `/tools/listen-test.html`, and opened by Check the listener in Settings since 29 Dec 2026) opens the input the way `usb.js` does (same AudioWorklet capture, processing
 off, `liveListener(sr, 0.5, onDrop)`), plays a count-in, asks for a set of notes (`TESTS` in `listen-test.js`:
 open strings, the F string chromatic from F1, a low line, a ringing line, the upper register, cello A4-E5, free),
 lines up heard against asked by edit distance and marks each right / octave / wrong / missed / extra with cents.
@@ -88,7 +90,7 @@ Use real takes to tune `listen.js`, and re-run `--synth` after any change to it.
 Input level and repeated notes (21 Dec 2026, from the first takes on the player's electric bass through USB on a
 Pixel): with the gain too low a third of the notes were lost under the listener's fixed floor (0.004 in
 `liveListener`), with nothing to say why. `inputLevel()` / `inputNote()` / `IN_LOW` in app.js now measure each
-Real-Time run (`run.lvl`, filled in `openInput`) and warn at the end of a run or round, keep `s.lvl` / `s.clip` with
+Real-Time run (`run.lvl`, filled in `usb`'s `listen`) and warn at the end of a run or round, keep `s.lvl` / `s.clip` with
 the session, and put a warning line (`.rep-warn`) in its report. Repeated notes: the listener also takes the same
 note again when its high overtones jump (`hfJump`, `HF_NEW` in listen.js), and in Real-Time `sameAgain` in
 `heard()` lets any beat repeat the one before (it used to refuse it on beats 2 to 4, which showed as a missing note).
@@ -485,7 +487,7 @@ comping, `compBar`/`voicing`/`pianoNote`, scheduled ahead in `tick()`); each not
 kept (practice time still counts).
 `start()`, `endRun()`, `again()` (next Walking round), `finish()`, `stop()`, `sessionEnd()`.
 
-**The listener in app.js.** `connect()` / `openInput()`: `getUserMedia` with echo cancellation, noise suppression
+**The listener in app.js.** `connect()` (`usb.js`): `getUserMedia` with echo cancellation, noise suppression
 and auto gain off, an AudioWorklet (`CAPTURE`) posting 2048-sample blocks stamped with AudioContext time to
 `liveListener(sampleRate, 0.5, dropped)`, whose notes go to `heard()`. Latency: `latency` starts at
 `outputLatency + 0.02` and every Real-Time note nudges it 15% toward its offset from the beat (clamped 0-0.4 s),
