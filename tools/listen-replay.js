@@ -1,7 +1,8 @@
-// Plays a saved take back through Tracker's live listener, the way the app feeds it, and scores it.
+// SHARED FILE: change it in cellobass-tools-utils (listener/tools), never in an app, then run `node sync.js` there.
+// Plays a saved take back through the live listener, the way the apps feed it, and scores it.
 //   node tools/listen-replay.js <take.wav> [test] [bass|cello]   (test and instrument are read from the file name
 //                                                                  listen-test.html gives it, if not given)
-//   node tools/listen-replay.js --synth                           (synthetic plucked notes: checks the plumbing,
+//   node tools/listen-replay.js --synth [bass|cello]              (synthetic plucked notes: checks the plumbing,
 //                                                                  including a quiet fundamental; not a real instrument)
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -41,6 +42,7 @@ if (!arg) { console.log('usage: node tools/listen-replay.js <take.wav> [test] [b
 if (arg === '--synth') {
   let bad = 0;
   for (const inst of ['bass', 'cello']) for (const t of T.TESTS) {
+    if (process.argv[3] && process.argv[3] !== inst) continue;
     const exp = T.expected(t, inst); if (!exp) continue;
     for (const [tag, fund, ring, soft] of [['full', 1, false], ['quiet fundamental', 0.15, false], ['ringing', 1, true], ['soft repluck', 1, true, 0.25]]) {
       if (ring && t.id !== 'ring' && t.id !== 'repeat') continue;

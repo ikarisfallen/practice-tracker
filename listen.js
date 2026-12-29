@@ -1,5 +1,6 @@
 // Hears single bass notes as they are played: onset detection, then a pitch read that ignores strings left ringing.
-// Taken from walking-trainer's js/analysis.js, cut down to what the live listener needs.
+// SHARED FILE: change it in cellobass-tools-utils (listener/listen.js), never in an app, then run `node sync.js` there.
+// First taken from walking-trainer's js/analysis.js, cut down to what the live listener needs, and grown in Practice Tracker.
 (function (RP) {
   'use strict';
 
@@ -472,10 +473,6 @@
       },
     };
   }
-
-  // expected: [{ index, t, dur, beforeRest, root }] sorted by t;
-  // played: [{ t, end, midi|null }] sorted by t (end = release, may be null).
-  // Times are AudioContext seconds, already latency-corrected.
 
   RP.analysis = { liveListener, pitchOver, pairSound };
 })(window.RP = window.RP || {});

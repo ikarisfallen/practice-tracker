@@ -8,8 +8,8 @@ checks on the tune whether they changed anything. The player plays a 4-string ba
 
 Where it came from: built on 18-19 December 2026 (19 commits) from Walker (`../walker`, 8-17 December 2026, a
 chord-tone drill app), as the header of `app.js` says: "the listener, the bars and the exercises are Walker's".
-`listen.js` is byte-for-byte the same as `../walker/listen.js`, whose header says it was cut down from
-walking-trainer's `js/analysis.js`. `git log --format="%ad %s" --date=short` gives the history.
+`listen.js` came from Walker's, which was cut down from walking-trainer's `js/analysis.js`; since 29 December 2026 it is
+a shared file (see Files). `git log --format="%ad %s" --date=short` gives the history.
 
 **Read `PLAN.md` first** (21 December 2026, untracked, not built yet): levels, rule refinements, the masters' cells,
 more tunes, feedback timing. Its Phase 0 is to check the listener on both instruments and write this file. Do not
@@ -22,7 +22,9 @@ reference.md` (git-ignored there); read it before answering walking-bass questio
   `#progress`, `#today`, `#fb`, `#info`, `#backup`), the "How it works" text and the Settings panel. Loads
   `listen.js` then `app.js` with plain `<script>` tags (no `?v=` stamps).
 - `app.js` (~2400 lines) - everything else, one IIFE. Sections are marked `/* ------ name ------ */`.
-- `listen.js` - the pitch listener, exported as `window.RP.analysis = { liveListener, pitchOver }`.
+- `listen.js` - the pitch listener, exported as `window.RP.analysis = { liveListener, pitchOver, pairSound }`. Shared with
+  other apps, as are `tools/listen-test.js`, `tools/listen-replay.js` and `tools/pair-test.js`: change them in
+  `../cellobass-tools-utils`, never here, then run `node sync.js` there (it also raises `BUILD` and `CACHE`).
 - `styles.css` - dark theme, CSS variables in `:root` (`--bg`, `--good`, `--bad`, `--warn`, ...).
 - `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` - install and offline.
 - `tools/make-icons.py` - draws the three icons (`python tools/make-icons.py` from the repo root, needs Pillow).

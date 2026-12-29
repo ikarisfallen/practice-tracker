@@ -1,5 +1,6 @@
-/* Listener check (Phase 0 of PLAN.md): does Tracker's live listener (listen.js) hear the player's bass and cello right,
-   from the low F (F1, 43.7 Hz) up? Shared by tools/listen-test.html and tools/listen-replay.js (node).
+/* SHARED FILE: change it in cellobass-tools-utils (listener/tools), never in an app, then run `node sync.js` there.
+   Listener check: does the live listener (listen.js) hear the player's bass and cello right, from the low F
+   (F1, 43.7 Hz) up? Used by listen-replay.js and pair-test.js (node), and by Practice Tracker's tools/listen-test.html.
    Pitches are sounding pitches as MIDI numbers (F1 = 29). Heard notes are lined up with the asked notes by order, so
    timing does not matter: this checks the pitches only. */
 (function (G) {

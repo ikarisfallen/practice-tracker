@@ -1,7 +1,9 @@
+// SHARED FILE: change it in cellobass-tools-utils (listener/tools), never in an app, then run `node sync.js` there.
 // Two notes struck together (Double Stops): does the listener's second read of an attack say that both notes of a
 // pair are there, and that the second one is not there when only one note was played?
-//   node tools/pair-test.js [verbose] [7]        simulated strings, every pair the exercise asks for (about 17 minutes;
-//                                                a number: only the pairs that many semitones apart)
+//   node tools/pair-test.js [verbose] [7] [part=1/6]   simulated strings, every pair the exercise asks for (about 17
+//                                                minutes in one go; a number: only the pairs that many semitones
+//                                                apart; part: one share of the pairs, to run several side by side)
 //   node tools/pair-test.js <take.wav> ...       real takes of single notes: nothing may be heard as a pair
 // The simulated strings are the cellordie app's (its tools/test-stops.js): every note up to 25 cents out of tune,
 // the second string 35% to 100% as loud as the first and up to 25 ms late, harmonics missing where the string was
@@ -74,8 +76,12 @@ function ask(played, lo, hi, o) {
 const GAPS = [[7, '5th'], [6, '♭5'], [5, '4th'], [16, '10th'], [15, '♭10'], [12, 'octave']];
 const tally = {}, add = (k, ok, what) => { const c = tally[k] = tally[k] || [0, 0, []]; c[1]++; if (ok) c[0]++; else c[2].push(what); };
 const only = process.argv.slice(2).find((a) => /^\d+$/.test(a)); // (a number: only the pairs that many semitones apart)
+const [part, parts] = (/^part=(\d+)\/(\d+)$/.exec(process.argv.slice(2).find((a) => a.startsWith('part=')) || '') || [0, 1, 1]).slice(1).map(Number);
+let nth = 0;
 for (const [g, gname] of GAPS) for (let lo = 29; lo + g <= 64; lo++) {
   if (only && +only !== g) continue;
+  if (nth++ % parts !== part - 1) continue;
+  seed = 7 + 1000 * g + lo; // (each pair its own random numbers, so the result is the same however the work is shared out)
   const hi = lo + g, nm = T.name(lo) + '+' + gname;
   for (let rep = 0; rep < 2; rep++) {
     const order = rep ? [hi, lo] : [lo, hi]; // (which string is the louder one)
