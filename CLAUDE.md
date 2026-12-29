@@ -141,8 +141,10 @@ Each cell keeps its own best score (`pkey` adds the cell's id). The home page li
 tune sessions, and cells relaxing the level checks.
 
 Top to bottom (22 Dec 2026, the player's own design). Exercise `sweep`: one note a beat, each the next chord tone up
-(or down) from the note played before, of the chord on that beat, from F1 (`LOW`) to the top note (`prefs.sweepTop`,
-E4 to begin with: G3, C4, D4 or E4 on the page) and back. Exact pitch, octave and all (`placeSweep`, `sweepNext`); a
+(or down) from the note played before, of the chord on that beat, from F1 (`LOW`) to the top note (`prefs.top`,
+in Settings: G3, C4, D4 or E4. G3 since 29 Dec 2026, the player's rule: never above it; `prefs.topG3` marks that it was
+set once over the old E4) and back. Every pitch the app asks for stays under it (`sweepTop()`), called pitches and Double
+Stops' 10ths too; `HIGH` is only what the app takes when heard. Exact pitch, octave and all (`placeSweep`, `sweepNext`); a
 slip is followed by judging the next note from the last note played, right or wrong (the player's rule). Nothing is
 written in the slots: finding the note is the exercise (`sweepPath()`, the line played right, only gives the first
 note and the notes after a missed beat at the start). Misses by chord are kept run by run in `tracker-sweep`

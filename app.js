@@ -148,7 +148,7 @@
   // Where a cell fits on a tune: the bar numbers (1 on) where it could start.
   const cellSpots = (c, key) => { const tc = tuneChords(key), L = tc.prog.length, out = []; for (let b = 0; b < L; b++) { const whole = Array.from({ length: c.len }, (_, j) => !tc.half[(b + j) % L]).every(Boolean); if (whole && c.fits(tc.prog[b], tc.prog[(b + 1) % L])) out.push(b + 1); } return out; };
   // Top to bottom (22 Dec 2026, the player's design): one note a beat, the next chord tone up (or down) from the note
-  // before, of the chord on that beat, turning at the top (prefs.top, set in Settings, E4 to begin with) and at F1 (LOW).
+  // before, of the chord on that beat, turning at the top (prefs.top, set in Settings, G3 to begin with) and at F1 (LOW).
   const sweepTop = () => +prefs.top || HIGH;
   function sweepNext(prev, dir, ch) { // [midi, dir]: the next chord tone from prev, turning at an end
     const t = []; for (let m = LOW; m <= sweepTop(); m++) if (ch.pcs.includes(m % 12)) t.push(m);
@@ -281,7 +281,7 @@
     for (let m = LOW; m <= sweepTop(); m++) if (m % 12 === chordAt(to).pcs[aimK(to)]) all.push(m);
     if (!aimOn(s)) return { ok: () => false, next: [], why: () => 'is a rest' };
     if (s === 1) return { next: [], ok: () => true, key: (m) => m !== (run.bars[b].notes[0] || {}).midi, why: () => '' }; // (beat 3 decides: see aimMid)
-    if (s === 2) return { next: all, ok: (m) => all.some((p) => aimSides(p, chordOn(i)).includes(m)), key: (m) => all.some((p) => p > LOW && p < HIGH && aimSides(p, chordOn(i)).includes(m)), /* (key: the octaves a tap may take: with a half step to be had on both sides of the note it leads to) */ why: () => 'had to be ' + [...new Set(all.flatMap((p) => aimSides(p, chordOn(i))).map((m) => chordOn(i).scale[m % 12]))].join(' or ') + ', the notes of ' + chordOn(i).name + ' on or nearest to ' + aimTone(to) };
+    if (s === 2) return { next: all, ok: (m) => all.some((p) => aimSides(p, chordOn(i)).includes(m)), key: (m) => all.some((p) => p > LOW && p < sweepTop() && aimSides(p, chordOn(i)).includes(m)), /* (key: the octaves a tap may take: with a half step to be had on both sides of the note it leads to) */ why: () => 'had to be ' + [...new Set(all.flatMap((p) => aimSides(p, chordOn(i))).map((m) => chordOn(i).scale[m % 12]))].join(' or ') + ', the notes of ' + chordOn(i).name + ' on or nearest to ' + aimTone(to) };
     const n = s === 3 ? run.bars[b].notes[2] : b ? run.bars[b - 1].notes[3] : null, led = !!n && n.state === 'ok';
     const next = !led ? all : s === 3 ? narrow((p) => aimSides(p, chordOn(i - 1)).includes(n.midi)) : narrow((p) => Math.abs(p - n.midi) === 1);
     if (s === 3) return { next, ok: (m) => next.some((p) => Math.abs(m - p) === 1), why: () => 'had to be a half step above or below ' + aimTone(to) + (led ? ', beside the ' + sweepName(i - 1, n.midi) + ' you played on beat 3' : '') };
@@ -444,14 +444,14 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const LOOPS = { 60: 'ballad-4-4-60bpm', 80: 'ballad-4-4-80bpm', 100: 'medium-4-4-100bpm', 120: 'medium-4-4-120bpm', 140: 'medium-4-4-140bpm', 160: 'up-4-4-180bpm' };
-  const BUILD = '29 Dec c'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '29 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or off */ } };
   const progress = load('tracker-progress', {}); // { 'called:p25-maj-10': { s: 16, 80: 12 } } = best score per stage, for an exercise on a chord or progression
   const prefs = Object.assign({ mode: 'rt', backing: 'click', tempo: '80', target: '60', drumVol: 40, pianoVol: 50 }, load('tracker-prefs', {})); // (the volumes: 0 to 100)
-  if (!prefs.top) prefs.top = String(prefs.sweepTop || 64); // (the top note was once a number set on the page)
+  if (!prefs.topG3) { prefs.top = '55'; prefs.topG3 = 1; save('tracker-prefs', prefs); } // the top note is G3 (29 Dec 2026, the player's rule: never above it). Set once, over the E4 it was before; Settings can still raise it
   // Music has a drum loop for some tempos only (LOOPS); the metronome has more. With Music on, a tempo it has no loop for gives way to the nearest one that it has (the lower of two as near).
   const musicTempo = () => { if (prefs.backing === 'drums' && !LOOPS[prefs.tempo]) { prefs.tempo = String(Object.keys(LOOPS).map(Number).sort((a, b) => Math.abs(a - prefs.tempo) - Math.abs(b - prefs.tempo) || a - b)[0]); save('tracker-prefs', prefs); } };
   // The exercise is set by the page: Walking on a tune, and on a chord or progression whatever the exercise that led there asks for.
@@ -574,7 +574,7 @@
       wheels: 'The row of buttons makes the exercise easier. Beat 3 ct turns the chord tone on beat 3 on or off: with it off, beats 2 and 3 are rests, you only play the half step into the next number, and a note on a rest costs nothing. 1, 3, 5 and 7 are the chord tones beat 1 is picked from: start with the 1, then try the 3 alone, then mix them. Turning beat 3 on or off keeps the numbers, so you can play one set without it, then with it. Same again: after a run under 90% you get the same numbers back until you pass them; turned on after such a run, it brings back the ones you just missed. All of this is practice, at any tempo, and is not counted. To pass a tempo, play it with beat 3 and 1, 3, 5 and 7 all on, on new numbers. Starting from the target and adding the approach behind it is Hal Galper\u2019s idea (Forward Motion); using it for walking bass is this app\u2019s.',
       why: 'The teachers put chord tones on 1 and 3 and the notes that connect on 2 and 4: Pinheiro read ten walking methods and found them all agreeing on it. In the FiloBass transcriptions a half step is the commonest way into a new chord, 47.7% of the time, a little more often from above than from below. Coming from both sides is an enclosure: Khan documents it in Israel Crosby\u2019s lines, mostly a whole step above and then a half step below. The random numbers and a half step every time are the drill, not a habit of the masters.' },
     { id: 'ds', name: 'Double Stops', who: 'Scott LaFaro', degs: 'Two notes at once on every chord: the root with its 5th, then the root with its 10th, turn about', pat: [[]], ds: true,
-      play: 'Every chord has one pair of notes, drawn as a stack: the low note at the bottom, the high one above it. Play both strings at once on the chord\u2019s first beat and let them ring; a chord that has a whole bar rings through it. The low note is written by its number and the high one with a +: +5 is the 5th above the low note, +10 the 3rd an octave higher. The low note can be in any octave; the high one has to be that distance above it. The app listens for both notes about half a second after you strike them, so the stack fills in a moment late. If only one is heard, it says which. The two pairs take turns from chord to chord, and the next run starts with the other one, so every chord gets both. A note heard on a rest is grey and costs nothing. The menus pick the pairs (5ths and 10ths, 5ths alone, 10ths alone, or octaves and 4ths) and how they are played: both at once, or one after the other (the low note on the first beat, the high one on the next, over the low one still ringing). An octave struck at once cannot be told from its low note alone, so there only the low note is checked. With the screen keys, tap the low note.',
+      play: 'Every chord has one pair of notes, drawn as a stack: the low note at the bottom, the high one above it. Play both strings at once on the chord\u2019s first beat and let them ring; a chord that has a whole bar rings through it. The low note is written by its number and the high one with a +: +5 is the 5th above the low note, +10 the 3rd an octave higher. The low note can be in any octave; the high one has to be that distance above it. The app listens for both notes about half a second after you strike them, so the stack fills in a moment late. If only one is heard, it says which. The two pairs take turns from chord to chord, and the next run starts with the other one, so every chord gets both; a 10th that would go over your top note (set in Settings) is a 5th instead. A note heard on a rest is grey and costs nothing. The menus pick the pairs (5ths and 10ths, 5ths alone, 10ths alone, or octaves and 4ths) and how they are played: both at once, or one after the other (the low note on the first beat, the high one on the next, over the low one still ringing). An octave struck at once cannot be told from its low note alone, so there only the low note is checked. With the screen keys, tap the low note.',
       why: 'In the transcriptions of LaFaro\u2019s 1961 trio playing in the player\u2019s library, the double stops are 5ths (36%), octaves (23%), 4ths (22%) and 10ths (10%); plain 3rds are under 2%, and what sounds like thirds on My Foolish Heart is 10ths. He used them in ballads, ostinatos and fills, not while walking. The app hears one note at a time, so the pair is played one note after the other with the first left ringing: that way of practising is the app\u2019s own, not his.',
       src: 'This project\u2019s own count of 1,969 double stops in 23 LaFaro transcriptions (interval sizes; major against minor was not read). Ray Brown calls tenths his main source of colour. In fifths tuning a 5th is the next string at the same place and a 10th two strings over, one or two half steps up: that is worked out here, not taken from a source.' },
     { id: 'cs', hide: true, name: 'Up the chord, down the scale', line: 'Three bars, over and over: up by chord tones, then any chord tone, near or a jump away, then down with chord tones on 1 and 3, any note between them on 2, and a half step into the next bar on 4. F1 to G3.', updown: true },
@@ -2349,7 +2349,10 @@
     const bar = i >> 2, s = i & 3;
     if (s >= 2 && !halfAt(bar)) return null; // a rest: the pair rings on
     let n = s >> 1; for (let x = 0; x < bar; x++) n += halfAt(x) ? 2 : 1; // how many chords came before this one
-    const ch = chordOn(i), [lo, hi, tenth] = DS[dsSet()][(n + (cur.dsFlip || 0)) & 1], gap = ((ch.pcs[hi] - ch.pcs[lo] + 12) % 12 || 12) + (tenth ? 12 : 0);
+    const ch = chordOn(i), gapOf = ([a, z, t]) => ((ch.pcs[z] - ch.pcs[a] + 12) % 12 || 12) + (t ? 12 : 0);
+    let pair = DS[dsSet()][(n + (cur.dsFlip || 0)) & 1];
+    if (pair[2] && LOW + ((ch.pcs[pair[0]] - LOW % 12 + 12) % 12) + gapOf(pair) > sweepTop()) pair = DS[5][0]; // (a 10th over the top note even from its lowest root, as on E7 with the top at G3: the 5th)
+    const [lo, hi, tenth] = pair, gap = gapOf(pair);
     if (!(s & 1)) return { pc: ch.pcs[lo], l: ch.type.deg[lo] };
     return { pc: ch.pcs[hi], gap, l: '+' + (tenth ? ch.type.deg[hi].replace('3', '10') : gap === 12 ? '8' : ch.type.deg[hi]) };
   }
@@ -2676,12 +2679,12 @@
   let callM = [];
   function callPitches() {
     const r = myRange(), mid = r.hi >= r.lo ? (r.lo + r.hi) >> 1 : 43, out = [];
-    const lo = Math.max(LOW, Math.min(r.hi >= r.lo ? r.lo : 999, mid - 9)), hi = Math.min(HIGH, Math.max(r.hi, mid + 9));
+    const lo = Math.max(LOW, Math.min(r.hi >= r.lo ? r.lo : 999, mid - 9)), hi = Math.min(sweepTop(), Math.max(r.hi, mid + 9));
     const pick = (l) => l[Math.floor(Math.random() * l.length)];
     for (let b = 0; b < BARS; b++) {
       const pc = chordAt(b).pcs[calls[b]], all = [], prev = out[b - 1];
       for (let m = lo; m <= hi; m++) if (m % 12 === pc) all.push(m);
-      if (!all.length) for (let m = LOW; m <= HIGH; m++) if (m % 12 === pc) all.push(m);
+      if (!all.length) for (let m = LOW; m <= sweepTop(); m++) if (m % 12 === pc) all.push(m);
       const far = (a, z) => all.filter((m) => Math.abs(m - prev) >= a && Math.abs(m - prev) <= z);
       out.push(prev === undefined ? pick(all) : pick(far(5, 16).length ? far(5, 16) : far(3, 99).length ? far(3, 99) : all));
     }
