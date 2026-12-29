@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v96'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v97'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -62,7 +62,7 @@ Testing: there are no tests, no `package.json`, no linter. Check changes in a br
 `?sim`, Stepped with the keyboard). The app itself never records a take to a file; in the app, after a Real-Time
 run, tapping a red or orange bar shows why, including what the listener heard and threw away on a missing beat
 (`dropped()` / `run.drops`, `run.crowd`). The listener check (PLAN Phase 0) is in `tools/`: `listen-test.html` (served
-at `/tools/listen-test.html`) opens the input the way `openInput()` does (same AudioWorklet capture, processing
+at `/tools/listen-test.html`, and opened by Check the listener in Settings since 29 Dec 2026) opens the input the way `openInput()` does (same AudioWorklet capture, processing
 off, `liveListener(sr, 0.5, onDrop)`), plays a count-in, asks for a set of notes (`TESTS` in `listen-test.js`:
 open strings, the F string chromatic from F1, a low line, a ringing line, the upper register, cello A4-E5, free),
 lines up heard against asked by edit distance and marks each right / octave / wrong / missed / extra with cents.

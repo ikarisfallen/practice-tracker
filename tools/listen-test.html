@@ -7,15 +7,18 @@
 <style>
   :root { color-scheme: dark; --ok: #4cc274; --oct: #f0c93a; --bad: #ef5350; --dim: #8a97a8; --bg: #0f151d; --card: #17202b; }
   body { font: 15px/1.45 system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 16px; background: var(--bg); color: #e8eef5; }
-  h1 { font-size: 1.3em; margin: 0 0 4px; }
+  h1 { font-size: 1.3em; margin: 14px 0 4px; }
   p.lead, .hint { color: var(--dim); }
   .hint { font-size: .92em; }
   fieldset { border: 1px solid #2a3646; border-radius: 10px; margin: 0 0 12px; padding: 10px 12px; background: var(--card); }
   legend { font-weight: 600; padding: 0 4px; }
-  label { margin-right: 14px; white-space: nowrap; }
+  fieldset { min-width: 0; }
+  label { margin-right: 14px; max-width: 100%; }
+  select { max-width: 100%; }
   select, input[type=number] { font: inherit; background: #0f151d; color: inherit; border: 1px solid #2a3646; border-radius: 6px; padding: 2px 4px; }
   input[type=number] { width: 4.5em; }
   .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .row[hidden] { display: none; }
   button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #2a3646; background: #1f2a38; color: inherit; cursor: pointer; }
   button.go { background: #2e6fd8; border-color: #2e6fd8; color: #fff; }
   button:disabled { opacity: .45; cursor: default; }
@@ -33,6 +36,7 @@
 </style>
 </head>
 <body>
+<button id="back">‹ Practice Tracker</button>
 <h1>Listener check</h1>
 <p class="lead">Checks Tracker's own listener on your bass and cello: the same input, the same capture and the same live
 listener as the app. Play the notes shown after the four clicks, one a beat. Each heard note is then marked right,
@@ -234,6 +238,11 @@ so the listener can be tuned on your real instrument. The app itself takes notes
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(text(window.lastTake)); $('afterMsg').textContent = 'Copied. Paste it into the chat.'; }
     catch (e) { $('afterMsg').textContent = 'Could not copy: ' + e.message; }
+  };
+  // Back to the app: the way it came when it was opened from Settings there, or by its address when this page was opened by itself.
+  $('back').onclick = () => {
+    let app = false; try { const u = new URL(document.referrer); app = u.origin === location.origin && !u.pathname.includes('/tools/'); } catch (e) { /* opened by itself */ }
+    if (app && history.length > 1) history.back(); else location.href = '../';
   };
   $('save').onclick = () => {
     const r = window.lastTake, a = document.createElement('a'), d = new Date();
