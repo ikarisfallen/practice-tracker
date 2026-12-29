@@ -234,13 +234,27 @@
       const v = Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - cw * s1 * s2)) / (norm / 2); memo.set(key, v); return v;
     };
     const WT = [1, 0.8, 0.6, 0.45, 0.3, 0.2];
-    const now = (f) => amp(post, f, 'p'), rose = (f) => Math.max(0, amp(post, f, 'p') - amp(pre, f, 'q')); // sounding now; added by this attack
+    // A finger often stops the ringing string just before it is plucked again. What rang before is then mostly gone, and
+    // taking all of it away from the new note takes the note's own low end with it (an open C on a cello, plucked twice,
+    // was read as its third harmonic, G3: 29 Dec 2026). So when the level dips well under what it was, from just before
+    // the attack to just after, only as much of the ring is taken away as was left at the bottom of the dip.
+    let left = 1;
+    if (pre) {
+      const lev = (from, len) => { const a = Math.max(0, Math.round(from * sr)), b = Math.min(x.length, a + Math.round(len * sr)); let e = 0; for (let i = a; i < b; i++) e += x[i] * x[i]; return b > a ? Math.sqrt(e / (b - a)) : 0; };
+      const was = lev(t - 0.012 - span, span); let low = was;
+      for (let u = -0.035; u <= 0.08; u += 0.005) low = Math.min(low, lev(t + u, 0.025));
+      if (low < 0.6 * was) left = low / was;
+    }
+    const now = (f) => amp(post, f, 'p'), rose = (f) => Math.max(0, amp(post, f, 'p') - left * amp(pre, f, 'q')); // sounding now; added by this attack
     const score = (f, part) => {
       const v = WT.map((_, h) => part(f * (h + 1))), s = v.reduce((acc, x2, h) => acc + WT[h] * x2, 0);
       if (s <= 0) return 0;
       // A real note sounds at its own fundamental. A phantom (two ringing notes repeating together) does not.
+      // How little is still a real one: 0.25 of its strongest overtone until 29 Dec 2026, which suited the electric bass
+      // (0.4 and up), but a cello through a clip-on piezo pickup has 0.12 to 0.25 on its F and C strings, and those notes
+      // were read a twelfth too high (F1 as C3, C2 as G3).
       const p1 = now(f), pTop = Math.max(now(2 * f), now(3 * f), now(4 * f));
-      let k = p1 >= 0.25 * pTop ? 1 : 0.05;
+      let k = p1 >= 0.08 * pTop ? 1 : 0.05;
       // Energy added half-way between this candidate's harmonics means the note is really an octave lower.
       if (part(1.5 * f) >= 0.3 * Math.max(part(f), part(2 * f))) k *= 0.3;
       return s * k;

@@ -50,7 +50,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v97'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v98'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -475,7 +475,12 @@ under a ringing note count only if a new pitch came in (`rise >= 0.55`); `onDrop
 `pitchOver(x, sr, t, end)` reads 0.155 s from 25 ms after the attack (as the live listener calls it), decimated to
 about 12 kHz. Candidates: every semitone MIDI 28-76 (E1 to E5), plus YIN dips between 1000 Hz and 38 Hz, plus
 their octaves under 700 Hz; each scored by harmonics that rose with the attack. A candidate whose fundamental is
-under a quarter of its 2nd-4th harmonics is cut to 5%, which can push a weak-fundamental low note up an octave.
+under 0.08 of its 2nd-4th harmonics is cut to 5%. It was 0.25 until 29 Dec 2026: on the player's cello (SoundClip, a clip-on
+piezo) the fundamental of the F and C strings is 0.12 to 0.25 of the strongest overtone (the bass: 0.4 and up), so they were read
+a twelfth too high. The same day: when the level dips just before the attack (a finger stopping the ringing string), only what was
+left of the ring is taken away from the new note (`left`). Found from the take `listen-test-cello-open-60bpm-2026-12-291328.wav` (7 of
+10 right before, 10 after; the five bass takes the same as before). Checked too on real notes of both instruments mixed over a ringing
+one: cello 72% right before, 94% after, bass 98.5% and 99%; what is left is mostly a new note under a ring that shares its overtones.
 
 Range: F1 (43.7 Hz, MIDI 29) is the lowest note on both instruments; the reader goes to about 38 Hz, but a 0.155 s
 window holds under 7 cycles of F1, so check low F, F♯ and G on a real take. The top is set by `HIGH = 64` (E4) in
