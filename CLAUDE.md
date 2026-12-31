@@ -1,4 +1,6 @@
-# Practice Tracker
+# Changes
+
+The app is called Changes since 31 Dec 2026 (the player's choice: it is one tool of several, and it grades playing over a tune's changes). It was Practice Tracker: the repo, its address, the localStorage keys (`tracker-...`) and the `app` field of a backup keep that name, so nothing saved is lost.
 
 A static, installable web app (PWA, no build step) for its owner, a bassist, to learn to walk bass lines on tunes. The player
 plays a tune four times round with a USB input; the app hears every note, measures the session, and gives a few
@@ -65,7 +67,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v98'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v104'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,

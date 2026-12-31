@@ -1,4 +1,4 @@
-// Practice Tracker: play a tune, and the app picks exercises from how you played it, then follows them from session
+// Changes (called Practice Tracker until 31 Dec 2026; the repo, the storage keys and the backups keep the old name): play a tune, and the app picks exercises from how you played it, then follows them from session
 // to session. Built from Walker: the listener, the bars and the exercises are Walker's.
 (() => {
   'use strict';
@@ -451,7 +451,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '29 Dec h'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '31 Dec a'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1219,7 +1219,7 @@
     if (m) return label + ' on ' + keyLabel(+m[3], m[2] === 'min') + ' ' + pname(+m[1], m[2] === 'min');
     return label + ' on ' + (type ? rootName(+a, type) + type.label : rest);
   }
-  const LOGO = '<img class="logo" src="icon-192.png" alt="Practice Tracker">';
+  const LOGO = '<img class="logo" src="icon-192.png" alt="Changes">';
   let toastT = 0;
   function toast(text) {
     $('toast').textContent = text; $('toast').hidden = false;
@@ -4633,7 +4633,7 @@
       $('input').title = label;
       $('input').classList.toggle('on', on);
       $('input').classList.toggle('bad', bad);
-      if (bad) toast(label === 'Allow the mic' ? 'Practice Tracker needs permission to use the microphone input.' : label + '.'); // the icon alone does not say why
+      if (bad) toast(label === 'Allow the mic' ? 'Changes needs permission to use the microphone input.' : label + '.'); // the icon alone does not say why
     },
     listen(rate) {
       const listener = window.RP.analysis.liveListener(rate, 0.5, dropped, { get pairs() { return !!run && dsTog(); } });
@@ -4791,7 +4791,7 @@
     const data = {};
     KEPT.forEach((k) => { const v = localStorage.getItem(k); if (v !== null) data[k] = v; });
     const now = new Date(), day = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    return new File([JSON.stringify({ app: 'practice-tracker', version: 1, saved: now.toISOString(), data })], 'tracker-backup-' + day + '.txt', { type: 'text/plain' });
+    return new File([JSON.stringify({ app: 'practice-tracker', version: 1, saved: now.toISOString(), data })], 'changes-backup-' + day + '.txt', { type: 'text/plain' });
   }
   function backupDone(how) {
     save('tracker-backup', new Date().toISOString());
@@ -4821,7 +4821,7 @@
   $('backup-share').onclick = async () => {
     const file = backupFile();
     if (!navigator.canShare || !navigator.canShare({ files: [file] })) return download(file);
-    try { await navigator.share({ files: [file], title: 'Practice Tracker backup' }); backupDone('Shared ' + file.name + '.'); }
+    try { await navigator.share({ files: [file], title: 'Changes backup' }); backupDone('Shared ' + file.name + '.'); }
     catch (e) { if (!e || e.name !== 'AbortError') download(file); }
   };
   $('backup-save').onclick = () => download(backupFile());
@@ -4831,7 +4831,7 @@
     if (!file) return;
     let got = null;
     try { got = JSON.parse(await file.text()); } catch (e) { /* not a backup */ }
-    if (!got || got.app !== 'practice-tracker' || !got.data || typeof got.data !== 'object') return backupSay('That file is not a Practice Tracker backup.', true);
+    if (!got || got.app !== 'practice-tracker' || !got.data || typeof got.data !== 'object') return backupSay('That file is not a Changes backup.', true);
     const when = got.saved ? new Date(got.saved).toLocaleString() : 'an unknown date';
     if (!window.confirm('Replace everything on this device with the backup from ' + when + '? This cannot be undone.')) return;
     KEPT.forEach((k) => { if (typeof got.data[k] === 'string') localStorage.setItem(k, got.data[k]); else localStorage.removeItem(k); });

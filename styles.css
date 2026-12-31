@@ -429,7 +429,7 @@ header:has(> h1.prog) #back { margin-right: auto; }
 .rep-won { color: #8fd0a4; }
 .rep-card { padding: 6px 6px 4px; }
 
-/* Practice Tracker: the home page is the tunes, each with its exercises. */
+/* Changes: the home page is the tunes, each with its exercises. */
 #home { overflow: hidden; }
 #tunes { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px; }
 .tune { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #141a22; }

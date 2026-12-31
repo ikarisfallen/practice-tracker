@@ -1,6 +1,6 @@
 {
-  "name": "Practice Tracker",
-  "short_name": "Tracker",
+  "name": "Changes",
+  "short_name": "Changes",
   "description": "Play a tune, get exercises from how you played it, and see whether they worked.",
   "start_url": "./index.html",
   "scope": "./",
