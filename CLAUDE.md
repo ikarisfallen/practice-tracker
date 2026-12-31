@@ -69,7 +69,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v106'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v107'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
@@ -191,9 +191,11 @@ wish; nothing before), so the pass mark, `fMark`, goes in halves. Freshness: pas
 amber, older grey. The daily test, drills, levels and cells are on hold; their code and data stay.
 
 Shown now (24 Dec 2026, the player's wish to keep to a few things): `EXL` is `EXALL` without the entries marked `hide`.
-Shown: two a bar, every beat, Top to bottom, zigzag, Top to bottom, walking, Approach notes, and Double Stops. Up the chord, down the scale and the masters'
+Shown: Any chord tones (since 31 Dec 2026), two a bar, every beat, Top to bottom, zigzag, Top to bottom, walking, Approach notes, and Double Stops. Up the chord, down the scale and the masters'
 patterns are hidden; their code and results stay, `exDef` still finds them (history, old records), and taking `hide` off
 brings one back.
+
+Any chord tones (31 Dec 2026, the player's design; `EXALL` id `act`, `opt.any`, on the `sweep` exercise, first in the list and marked `side`, so it locked nothing): any chord tone of the chord on the beat, in any order and octave, scored for variety. `placeAny` gives a chord tone `pts` from `ANY_PTS` by how many times it has already come on this chord in this bar: 1, then a half, then a quarter (four different ones 4 points, 1 5 1 5 is 3, one note four times 2; a bar with two chords counts each chord by itself, so two different tones of each is full marks); a wrong note earns nothing. `fRight` adds up `pts`, out of four a bar, and 90% passes as elsewhere. A repeat is purple (`same`, the bar `rept`), and a tap on the bar says what each repeat earned. No start note, no Written, Fix mistakes or Play (`canWrite` is false), nothing goes to `tallyTones`; it is in the quiz and passage menus. In Stepped the same pitch straight again is not taken (it could be ringing): another octave is. The weights are the app's own guess. Checked in headless Chrome with `?sim` at 412x860 on Freight Trane: a planned run in Real-Time gave the 43 of 48 worked out by hand, and Stepped took an octave as a repeat and refused a wrong note.
 
 Top to bottom, zigzag (`tbz`, `opt.zig`, on the `sweep` exercise; 28 Dec 2026, the player's design: up and down "in that stepped way", the next note
 between the last two or the note before last again): two chord tones on and one back. Beats 2 and 4 leap past a chord tone the way the line is
