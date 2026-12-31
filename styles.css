@@ -702,3 +702,10 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 #sb-line button { align-self: flex-start; min-height: 44px; padding: 0 16px; font-weight: 600; border-color: var(--accent); background: #1b2740; }
 #sb-line input { height: 44px; padding: 0 12px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 #tunes:has(> .song) { gap: 0; }
+/* Progress: a passage of a song. The song, its bars to tap (four to a line), the exercise, and Play / Save */
+.ps-pan { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ps-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ps-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 50px; margin: 0; padding: 5px 6px; border-radius: 8px; text-align: left; overflow: hidden; }
+.ps-bar i { font-style: normal; font-size: 10px; line-height: 1; color: var(--dim); }
+.ps-bar b { font-size: 13px; line-height: 1.15; white-space: pre-wrap; }
+.ps-bar.on { border-color: var(--accent); background: #1b2740; } .ps-bar.on i { color: #b9c8e6; }

@@ -451,7 +451,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '31 Dec a'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '31 Dec b'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1730,6 +1730,79 @@
       x.onclick = () => { cqSets().splice(j, 1); save('tracker-prefs', prefs); const y = box.scrollTop; renderProgress(); box.scrollTop = y; };
       row.append(b, x); box.append(row);
     });
+    partSection(box);
+  }
+  // Passages (31 Dec 2026, the player's design: the tricky bars of a song as an exercise of their own). A song is
+  // chosen, its bars are tapped (they have to be next to each other: a tap beside the ones chosen adds a bar, a tap on
+  // the first or last takes it off, a tap anywhere else starts again there), and any exercise of the list is played on
+  // just those bars, round and round. prefs.cqParts keeps the saved ones, newest first: { key (the tune), from, n }.
+  // It runs as a custom quiz whose chords are not dealt but taken from the song as they stand (cur.quiz.part).
+  const cqParts = () => prefs.cqParts || (prefs.cqParts = []), partSame = (a, b) => a.key === b.key && a.from === b.from && a.n === b.n;
+  const partBars = (p) => 'bar' + (p.n > 1 ? 's ' + (p.from + 1) + '\u2013' + (p.from + p.n) : ' ' + (p.from + 1));
+  const partChords = (p) => { const tc = tuneChords(p.key), out = []; for (let b = p.from; b < p.from + p.n; b++) { out.push(tc.prog[b].name); if (tc.half && tc.half[b]) out.push(tc.half[b].name); } return out.filter((x, i) => !i || x !== out[i - 1]); };
+  let psOn = false, psKey = null, psFrom = -1, psN = 0; // the builder is open; the song; the bars chosen
+  function partSection(box) {
+    const redraw = () => { const y = box.scrollTop; renderProgress(); box.scrollTop = y; };
+    box.append(el('h3', 'day-head', 'Passages from a song'));
+    cqParts().filter((p) => tuneOf(p.key)).forEach((p) => {
+      const o = tuneOf(p.key), row = el('div', 'cq-set'), b = el('button', 'rrow' + (psOn && psKey === p.key && psFrom === p.from && psN === p.n ? ' picked' : '')), x = el('button', 'cq-del', '\u00d7');
+      b.append(el('b', '', tuneName(o) + ' \u00b7 ' + partBars(p)), el('span', 'rsub', partChords(p).join('  ')));
+      b.onclick = () => { psOn = true; psKey = p.key; psFrom = p.from; psN = p.n; redraw(); };
+      x.setAttribute('aria-label', 'Remove ' + tuneName(o) + ', ' + partBars(p));
+      x.onclick = () => { prefs.cqParts = cqParts().filter((q) => q !== p); save('tracker-prefs', prefs); redraw(); };
+      row.append(b, x); box.append(row);
+    });
+    const t = el('button', 'lv-warm cq-tog' + (psOn ? ' on' : ''), 'New passage');
+    t.setAttribute('aria-pressed', psOn);
+    t.onclick = () => { psOn = !psOn; psFrom = -1; psN = 0; redraw(); };
+    box.append(t);
+    if (!psOn) { if (!cqParts().length) box.append(el('p', 'pick-note', 'For the tricky bars of a song: tap New passage, choose the song, tap the bars, and play any exercise on just those bars.')); return; }
+    const pins = prefs.pins || [], songs = focusTunes().concat(sbTunes).filter((o) => !beatsNo(o)).sort((a, b) => pins.includes(b.key) - pins.includes(a.key) || plain(tuneName(a)).localeCompare(plain(tuneName(b))));
+    if (!songs.some((o) => o.key === psKey)) { psKey = (songs.find((o) => o.key === homeTune) || songs[0]).key; psFrom = -1; psN = 0; }
+    const pan = el('div', 'ps-pan'), song = el('select', 'cq-ex'), grid = el('div', 'ps-grid'), ex = el('select', 'cq-ex'), row = el('div', 'cq-sets'), make = el('button', 'cq-make'), keep = el('button', 'cq-keep');
+    song.setAttribute('aria-label', 'Song'); ex.setAttribute('aria-label', 'Exercise');
+    songs.forEach((o) => { const op = el('option', '', tuneName(o) + ' \u00b7 ' + keyShort(o)); op.value = o.key; song.append(op); });
+    song.value = psKey;
+    song.onchange = () => { psKey = song.value; psFrom = -1; psN = 0; redraw(); };
+    cqList().forEach((E) => { const op = el('option', '', E.name); op.value = E.id; ex.append(op); });
+    ex.value = cqEx().id;
+    ex.onchange = () => { prefs.cqEx = ex.value; save('tracker-prefs', prefs); };
+    const tc = tuneChords(psKey), len = tc.prog.length, now = { key: psKey, from: psFrom, n: psN };
+    tc.prog.forEach((ch, b) => {
+      const on = psN && b >= psFrom && b < psFrom + psN, c = el('button', 'ps-bar' + (on ? ' on' : ''));
+      c.append(el('i', '', String(b + 1)), el('b', '', ch.name + (tc.half && tc.half[b] ? '  ' + tc.half[b].name : '')));
+      c.setAttribute('aria-pressed', !!on);
+      c.onclick = () => {
+        if (!psN) { psFrom = b; psN = 1; }
+        else if (b === psFrom - 1) { psFrom = b; psN++; }
+        else if (b === psFrom + psN) psN++;
+        else if (b === psFrom && psN > 1) { psFrom++; psN--; }
+        else if (b === psFrom + psN - 1) psN--;
+        else { psFrom = b; psN = 1; }
+        if (!psN) psFrom = -1;
+        redraw();
+      };
+      grid.append(c);
+    });
+    const at = cqParts().findIndex((p) => partSame(p, now));
+    make.textContent = psN ? 'Play ' + partBars(now) : 'Tap the bars you want'; make.disabled = !psN;
+    make.onclick = () => openPart(now);
+    keep.textContent = at >= 0 ? 'Remove' : 'Save'; keep.disabled = at < 0 && !psN;
+    keep.onclick = () => { if (at >= 0) cqParts().splice(at, 1); else { cqParts().unshift(now); cqParts().splice(CQ_SETS); } save('tracker-prefs', prefs); redraw(); };
+    row.append(make, keep);
+    pan.append(song, el('p', 'pick-note', len + ' bars. Tap the bars you want: they have to be next to each other.'), grid, ex, row); box.append(pan);
+  }
+  // The exercise chosen, on those bars of the song as they stand, played round until it is eight bars or more.
+  function openPart(p) {
+    const E = cqEx(), o = tuneOf(p.key), tc = tuneChords(p.key), back = pstack.slice(), key = 'cq-' + E.id, reps = Math.max(1, Math.ceil(8 / p.n)), set = [];
+    for (let b = p.from; b < p.from + p.n; b++) [tc.prog[b], tc.half && tc.half[b]].forEach((ch) => { if (ch && !set.includes(ch.key)) set.push(ch.key); });
+    BARS = p.n * reps;
+    setStage(toneRec(key).at || 's');
+    $('progress').hidden = true;
+    history.pushState({ chord: 1 }, '');
+    cur = Object.assign({ half: null, tune: null, key, name: tuneName(o) + ', ' + partBars(p), tex: { key: null, id: E.id }, quiz: { set, back, moves: null, vary: false, part: { key: p.key, from: p.from, n: p.n, reps } } }, exKind(E));
+    Object.assign(cur, quizDeal());
+    page(tuneName(o) + ' \u00b7 ' + partBars(p), true);
   }
   let cqOn = false, cqKeys = []; // the checkboxes are showing; the chords ticked (none each time the builder is opened; kept on the way back from a quiz)
   let cqLen = 'l'; // how long a progression is (28 Dec 2026, the player's ask): 'l' a chord a bar (ii V over two bars, ii V I I over four), 's' two beats a chord (ii V in one bar; ii V in one bar and I in the next). See cqShort
@@ -1876,7 +1949,7 @@
   // One deal of it: the chords in a new order, and the exercise's own start note or numbers on them. After a run it waits
   // in cur.next until the bars are drawn again (buildBars), so that the run just played stays as it was on the page.
   function quizDeal() {
-    const was = cur.prog, wasH = cur.half, E = exDef(cur.tex.id), Q = cur.quiz, order = Q.moves ? quizOrder(Q.moves, BARS / 4, (a, b) => a === b) : null, d = { prog: order ? order.flatMap((m) => m.bars) : quizChords(Q.set.map(chordByKey)), half: order && order[0].short ? order.flatMap((m) => m.half) : null, start: null };
+    const was = cur.prog, wasH = cur.half, E = exDef(cur.tex.id), Q = cur.quiz, order = Q.moves ? quizOrder(Q.moves, BARS / 4, (a, b) => a === b) : null, P = Q.part, ptc = P && tuneChords(P.key), take = (l) => Array.from({ length: P.n * P.reps }, (_, b) => l[P.from + b % P.n]), d = P ? { prog: take(ptc.prog), half: ptc.half && take(ptc.half).some(Boolean) ? take(ptc.half) : null, start: null } : { prog: order ? order.flatMap((m) => m.bars) : quizChords(Q.set.map(chordByKey)), half: order && order[0].short ? order.flatMap((m) => m.half) : null, start: null }; // (a passage: the song's bars as they stand, round and round)
     cur.prog = d.prog; cur.half = d.half;
     if (E.aim) Object.assign(d, { aim: dealAim(), aimRep: false, aimMiss: null }); else if (!E.pat) for (let n = 0; n < 50 && (!d.start || (cur.start && d.start.midi === cur.start.midi && d.start.dir === cur.start.dir)); n++) d.start = zigStart(); // (never the last one again: on one progression that would be the same line)
     cur.prog = was; cur.half = wasH;
@@ -1972,7 +2045,7 @@
   }
   function notesPage(box) {
     const T = notesTotals(), keys = Object.keys(T.C).filter(chordByKey);
-    if (keys.length || cqSets().length) quizSection(box); // (where Chords to learn was until 28 Dec 2026: namesSection is still there, and the quiz on a chord's 3, 5 and 7 opens from the chord's own page)
+    quizSection(box); // (always: a passage of a song needs no notes played yet) // (where Chords to learn was until 28 Dec 2026: namesSection is still there, and the quiz on a chord's 3, 5 and 7 opens from the chord's own page)
     if (!keys.length) { box.append(el('p', 'pick-note', 'Nothing yet. Play any exercise with your instrument, and the notes you play on each chord, and how well in tune each one was, will show here. It counts from this version on: earlier runs were not kept note by note. Notes tapped on the keyboard are not counted.')); return; }
     if (T.weeks > 4) box.append(spanSeg());
     const tot = sumN(Object.values(T.C).map(sumN)), sum = el('div', 'pline');
@@ -2115,7 +2188,7 @@
     const missing = members.length - list.length;
     if (missing) box.append(el('p', 'pick-note', missing + ' more ' + (missing > 1 ? 'have' : 'has') + ' not come up in a tune yet.'));
   }
-  function openProgress() { cqOn = false; cqKeys = []; cqOrder = 'r'; cqLen = 'l'; pstack = []; $('progress').hidden = false; pushView({ kind: 'grid' }); }
+  function openProgress() { cqOn = false; psOn = false; cqKeys = []; cqOrder = 'r'; cqLen = 'l'; pstack = []; $('progress').hidden = false; pushView({ kind: 'grid' }); }
 
   /* ---------------- chord screen ---------------- */
 
@@ -2141,6 +2214,7 @@
         return;
       }
       if (seenLine()) { p.append(el('b', '', 'Practice. '), 'You have seen this line written, so this run does not count. Tap New line for one that does.'); return; }
+      if (cur.quiz && cur.quiz.part) { const P = cur.quiz.part; p.append(el('b', '', E.name + '. '), cur.name + (P.reps > 1 ? ', ' + P.reps + ' times round' : '') + ': ' + partChords(P).join(' ') + '. ' + F_PCT + ' of the notes passes and moves you up a tempo.'); return; }
       if (cur.quiz) { p.append(el('b', '', E.name + '. '), (cur.quiz.moves ? movesName(cur.quiz.moves) + ', ' + movesLen(cur.quiz.moves) + ': ' + moveChords(cur.quiz.moves) : cur.quiz.set.map((key) => chordByKey(key).name).join(', ')) + (cur.quiz.vary ? ', in a new order each run. ' : '. ') + F_PCT + ' of the notes passes and moves you up a tempo.'); return; }
       p.append(E.who ? el('b', '', E.who + '. ') : '', (E.degs ? E.degs + '. ' : E.aim ? 'Beat 1 the number, beat 2 any note between beats 1 and 3, beat 3 the nearest chord tone above or below the next beat 1, or the same note if both chords have it (half a point), beat 4 a half step above or below it. ' : E.updown ? 'Start on the note written, then each new climb (↑) on any chord tone between ' + CL_RANGE + '. ' : '') + (done.length ? 'Passed: ' + done.map((x) => (x === 's' ? 'Stepped' : x)).join(', ') + '.' : 'Not passed yet.') + ' ' + F_PCT + ' of the notes passes.');
       return;
@@ -4874,7 +4948,8 @@
       box.append(el('h3', '', 'What to play'));
       if (cur.tune) box.append(el('p', '', 'This is one chorus of ' + cur.name + ': ' + BARS + ' bars, the chords written above them.' + (cur.half.some(Boolean) ? ' A bar with two chords changes on beat 3: beats 1 and 2 are notes of the first chord, beats 3 and 4 notes of the second.' : '') + ' Every beat uses the chord it is on. Nothing is passed or failed on a tune: every note is kept, and the report after each session is how you tell whether you are getting better at it.'));
       else if (cur.prog && !cur.tex && !cur.names && !cur.fp) box.append(el('p', '', 'On a progression every bar is on its own chord, written above the bar: ' + cur.prog.map((c) => c.name).join(', ') + ', four times over. What follows is the exercise as it is on one chord; here each bar uses the notes of its own chord.' + (e.join && !e.called ? ' The starting notes move round one step each line (1 3 5 7, then 3 5 7 1, and so on), so every chord gets every starting note.' : '')));
-      if (cur.quiz) box.append(el('p', '', 'A custom quiz: ' + exDef(cur.tex.id).name + (cur.quiz.moves ? ' on ' + movesName(cur.quiz.moves) + ', ' + movesLen(cur.quiz.moves) + ', made from the chords you ticked' : ' on the chords you ticked, one a bar') + (cur.quiz.vary ? ', in a new order each run' : '') + '.'));
+      if (cur.quiz && cur.quiz.part) box.append(el('p', '', 'A passage: ' + exDef(cur.tex.id).name + ' on ' + cur.name + ', the bars you chose, played round' + '.'));
+      else if (cur.quiz) box.append(el('p', '', 'A custom quiz: ' + exDef(cur.tex.id).name + (cur.quiz.moves ? ' on ' + movesName(cur.quiz.moves) + ', ' + movesLen(cur.quiz.moves) + ', made from the chords you ticked' : ' on the chords you ticked, one a bar') + (cur.quiz.vary ? ', in a new order each run' : '') + '.'));
       const X = cur.tex && exDef(cur.tex.id);
       box.append(el('p', '', (X && X.play) || (cur.q && customPlay()) || e.play));
       if (oneKind(e)) box.append(el('p', '', 'Here beat 4 has to be ' + (opt().ap === 'd' ? 'the fifth above the note that starts the next bar (marked V). The fifth is kept in the scale: where a perfect fifth would be a note outside it, the flat fifth is the one to play (into the D of B♭7 from Fm7 it is A♭, not A)' : 'a ' + AP[opt().ap] + ' above or below the note that starts the next bar (marked ' + AP_MARK[opt().ap] + ')') + ': the other approaches are not taken. The grid has one square for each of the four notes, and every landing adds a mark: four on each.'));
