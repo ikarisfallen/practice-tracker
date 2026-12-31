@@ -451,7 +451,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '31 Dec b'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '31 Dec c'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -2544,7 +2544,7 @@
     if (shut && prefs.mode === 'rt' && shut(prefs.tempo)) { const o = EXSTAGES.filter((v) => v !== 's' && !shut(v)); if (o.length) prefs.tempo = o[o.length - 1]; else prefs.mode = 'step'; }
     document.querySelectorAll('.seg').forEach((seg) => {
       const pref = seg.dataset.pref;
-      seg.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', prefs[pref] === b.dataset.v); b.disabled = !!run || (pref === 'tempo' && prefs.backing === 'drums' && !LOOPS[b.dataset.v]) || !!(shut && ((pref === 'tempo' && shut(b.dataset.v)) || (pref === 'mode' && b.dataset.v === 'rt' && shut('60')))); }); // (a tempo Music has no drum loop for is greyed out)
+      seg.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', prefs[pref] === b.dataset.v); b.disabled = (!!run && !(run.paused && pref === 'tempo')) || (pref === 'tempo' && prefs.backing === 'drums' && !LOOPS[b.dataset.v]) || !!(shut && ((pref === 'tempo' && shut(b.dataset.v)) || (pref === 'mode' && b.dataset.v === 'rt' && shut('60')))); }); // (a tempo Music has no drum loop for is greyed out)
     });
     $('mode-row').hidden = !!(cur && cur.fp); // (Free play is with the track: Real-Time only)
     $('rt-opts').hidden = prefs.mode !== 'rt';
@@ -2552,6 +2552,7 @@
     if (cur && prefs.mode === 'rt' && prefs.backing === 'drums') pianoLoad().catch(() => {}); // Music: fetch the piano before Start is tapped
     $('go').textContent = run ? 'Stop' : 'Start';
     $('go').classList.toggle('stop', !!run);
+    $('pause').hidden = !run || !run.rt || goesRound(run); $('pause').textContent = run && run.paused ? 'Resume' : 'Pause'; $('pause').classList.toggle('on', !!(run && run.paused));
     $('restart').hidden = !run || !!run.fix; $('carry').hidden = !(run && run.fix); // (Carry on takes its place while a mistake is being put right)
     $('fix').hidden = !canFix(); $('fix').disabled = !!run; $('fix').classList.toggle('on', fixOn()); $('fix').setAttribute('aria-pressed', fixOn());
     $('report-btn').hidden = !!run || !cur || !cur.tune || !sessionsOf(cur.key).length; // the tune's last report
@@ -4040,6 +4041,7 @@
   function heard(note) {
     if (!run) return;
     if (run.away || (!note.kb && note.t < (run.from || 0))) return; // (Stepped, with the app in the background: see leave)
+    if (run.paused) return; // (see pause)
     if (note.t < (run.hold || 0)) return; // (Fix mistakes has just gone back: see fixTo)
     const tog = dsTog(); // Double Stops, both at once: only an attack's second read is judged (the screen keys and ?sim have no second read)
     if (note.final && !tog) return;
@@ -4213,13 +4215,13 @@
     for (let i = 0; i < 4; i++) click(r.bus, t0 + i * r.spb, i === 0);
     if (r.loop) drums(r.bus, r.loop, +r.stage, first, r.start + bars * 4 * r.spb, from * 4);
     if (r.loop && r.keys) r.comp = { from: r.start, bar: from, bars, keys: r.keys }; // the piano's chords are laid down as it goes: see tick
-    else if (goesRound(r) || r.fixing) r.metro = { from: r.start, n: r.base, end: bars * 4 }; // so are these clicks
+    else if (goesRound(r) || r.fixing || from) r.metro = { from: r.start, n: r.base, end: bars * 4 }; // so are these clicks
     else for (let i = 0; i < BARS * 4; i++) click(r.bus, first + i * r.spb, i % 4 === 0);
   }
 
   // Real time only: move the cursor with the beat and close each bar once its last note has had time to arrive.
   function tick() {
-    if (!run || !run.rt) return;
+    if (!run || !run.rt || run.paused) return;
     const c = getCtx(), beat = Math.floor((c.currentTime - (c.outputLatency || 0) - run.start) / run.spb);
     const base = run.base || 0, F = run.fix;
     if (beat < base) { const n = beat - base + 5; if (!F) say(String(Math.max(1, n)), 'big'); else if (n > 0) { say(String(n), 'big'); $('status').append(el('small', '', F.say)); } } // (Fix mistakes: why it stopped is read first, and stays beside the count)
@@ -4229,6 +4231,45 @@
     if (run.comp) while (run.comp.bar < run.comp.bars && run.comp.from + run.comp.bar * 4 * run.spb < c.currentTime + 1.2) { compBar(run.comp.bar); run.comp.bar++; }
     while (run && run.judged < BARS && c.currentTime - latency > run.start + (run.judged + 1) * 4 * run.spb + 0.4) judge(run.judged);
     if (run) requestAnimationFrame(tick);
+  }
+
+  // Pause (31 Dec 2026, the player's ask: to change the tempo in the middle of an exercise without losing what was
+  // played). Real-Time only, and not where a run goes round (Walking on a tune, Free play: those are kept at one tempo).
+  // The sound stops, the bar under way is emptied (its right notes still count on the Progress page) and the bars before
+  // it stay as they were judged. While it is paused the tempo buttons work. Resume gives four clicks at the tempo chosen
+  // and goes on from the start of that bar. A run whose tempo changed is counted at its slowest tempo (see finish).
+  // In Fix mistakes it goes back to the start of the passage being put right.
+  function pause() {
+    const r = run;
+    if (!r || !r.rt || r.paused || goesRound(r)) return;
+    const c = getCtx(), beat = Math.floor((c.currentTime - latency - r.start) / r.spb), at = beat < (r.base || 0) ? (r.base || 0) >> 2 : beat >> 2;
+    while (run === r && r.judged < Math.min(at, BARS)) judge(r.judged); // (a bar that had ended is judged first; the last one ends the run)
+    if (run !== r) return;
+    const F = r.fix, bar = F ? F.from : Math.min(at, BARS - 1), was = fixWipe(bar, F ? F.to + 1 : bar);
+    if (F) was.length = F.to + 1;
+    keepNotes({ bars: was });
+    if (r.bus) r.bus.disconnect();
+    r.comp = r.metro = null; r.paused = { bar };
+    markNow(bar * 4); score(r.good);
+    say('Paused at bar ' + (bar + 1) + '. Change the tempo if you like, then tap Resume: four clicks, and on from this bar.');
+    renderPrefs();
+  }
+  async function resume() {
+    const r = run, P = r && r.paused;
+    if (!P || P.busy) return;
+    P.busy = true;
+    const st = prefs.tempo;
+    if (st !== r.stage) {
+      let loop = null;
+      if (r.loop) { try { loop = await drumLoop(+st); } catch (e) { /* falls back to the metronome */ } }
+      if (run !== r || r.paused !== P) return; // (stopped meanwhile)
+      r.slow = String(Math.min(+(r.slow || r.stage), +st)); r.mixed = true;
+      r.loop = loop; r.stage = st; r.spb = 60 / +st;
+    }
+    r.paused = null; r.judged = P.bar; r.last = null; r.lastExact = undefined; r.said = false;
+    playFrom(P.bar, 0.3);
+    fixMark(); fixHints(); renderPrefs();
+    requestAnimationFrame(tick);
   }
 
   const stayOn = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (run) run.wake = w; else w.release(); }).catch(() => {}); }; // (the browser lets go of it whenever the app is hidden)
@@ -4496,9 +4537,11 @@
     $('report-list').scrollTop = 0;
   }
   function finish() {
-    const r = endRun(), m = record(r);
+    const r = endRun(), mixed = r.mixed && !r.fixing ? ' The tempo changed on the way: this run is taken as ' + r.slow + ', its slowest.' : '';
+    if (r.mixed) r.stage = r.slow; // (the tempo was changed on the way, see pause: every note was played at this tempo or faster)
+    const m = record(r);
     const low = inputNote(r);
-    say(m[0] + (whys.some(Boolean) ? (opt().aim ? ' Tap a red, orange or purple bar to see why.' : ' Tap a red or orange bar to see why.') : '') + low, low ? 'bad' : m[1]);
+    say(m[0] + mixed + (whys.some(Boolean) ? (opt().aim ? ' Tap a red, orange or purple bar to see why.' : ' Tap a red or orange bar to see why.') : '') + low, low ? 'bad' : m[1]);
     renderPrefs();
   }
   // A run (or one round of Walking) is over. On a tune nothing is passed or failed: its sessions are compared in the
@@ -4829,6 +4872,7 @@
   $('written').onclick = () => { if (run || !canWrite()) return; cur.wOn = !cur.wOn; reDeal(); };
   $('fix').onclick = () => { if (run || !canFix()) return; prefs.fix = !prefs.fix; save('tracker-prefs', prefs); whyHere(); say(''); renderPrefs(); };
   $('carry').onclick = fixSkip;
+  $('pause').onclick = () => (run && run.paused ? resume() : pause());
   $('hear').onclick = hearLine;
   $('new-line').onclick = () => { if (run || !canWrite()) return; if (!cur.wNew) newLine(); reDeal(); }; // (one already dealt, after a pass, is shown first)
   document.querySelectorAll('#grid-view button').forEach((b) => {

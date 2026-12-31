@@ -54,6 +54,8 @@ Leaving the app (`leave`, `back`, `comeBack`, 25 Dec 2026): Real-Time stops; Ste
 counts) and goes on. An exercise of the list (`cur.tex`) is also written to `tracker-paused`, with its slots as they are
 drawn, and opens again as it was if the phone closed the app less than 12 hours ago. New state on `run` must survive JSON.
 
+Pause (31 Dec 2026, the player's ask: to change the tempo in the middle of an exercise without losing what was played). `#pause`, between Stop and Restart, in Real-Time runs that do not go round (not Walking on a tune, not Free play). `pause()` judges any bar that had ended, empties the bar under way (its right notes still go to the Progress page), cuts the sound and sets `run.paused` = `{ bar }`; `tick` and `heard` do nothing meanwhile, and the tempo buttons work (`renderPrefs`). The button then reads Resume: `resume()` takes the tempo chosen (a new drum loop in Music), then `playFrom(bar, 0.3)`: four clicks and on from the start of that bar. In Fix mistakes it goes back to the start of the passage being put right. A run whose tempo changed (`run.mixed`) is recorded at its slowest tempo (`run.slow`, set as `r.stage` in `finish`), and the result says so. Leaving the app still stops a Real-Time run, paused or not. Checked in headless Chrome with `?sim` at 412x860: 160 to 120 on the metronome (32 of 32), and 160 to 100 with Music and Fix mistakes.
+
 The score (29 Dec 2026, the player's ask: a score in place of the boxes). The model is still the slots, four a bar: `show()` and
 the rest write each beat's note, octave, number, hint and state into them as before, but they are out of sight. `slotEyes` (a
 MutationObserver) sees any change and `drawBar(b)` draws that bar again from its slots (`slotView`), so an exercise never
@@ -67,7 +69,7 @@ Stepped mode also works with no instrument: the note keyboard under the bars (`#
 Deploy: public repo `ikarisfallen/practice-tracker`, GitHub Pages from the root of `main`:
 https://ikarisfallen.github.io/practice-tracker/. Pushing to `main` deploys. Anything committed is public (keep personal details out of
 the files). On every commit so far `CACHE` in `sw.js` was raised by one (now
-`'tracker-v105'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
+`'tracker-v106'`) and `BUILD` in `app.js` (shown in Settings as "Version 19 Dec") set to the day; keep doing both.
 The `sw.js` comment says CACHE only must change when `ASSETS` changes, but its own files are fetched network-first,
 so bumping every time is just the safe habit. A new file must be added to `ASSETS` in `sw.js`, and if the app
 should reload for it, to `FILES` in `app.js` (an open app re-fetches `index.html`, `styles.css`, `app.js`,
