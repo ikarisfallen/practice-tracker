@@ -451,7 +451,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '1 Jan a'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '1 Jan b'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1983,7 +1983,7 @@
     if (!same) { cur.next = quizDeal(); cur.wNew = W; }
     whyHere();
     const head = r.fixing ? fixSum(r) : R.ok + ' of ' + N + (opt().any ? ' points (' : ' notes (') + Math.round(R.ok / N * 100) + '%)' + (pass ? ' \u2713' : '') + '.' + more;
-    const what = cur.quiz.vary ? (cur.quiz.moves ? 'the progressions in a new order' : 'the chords in a new order') : E.aim ? 'new numbers' : E.any ? 'the same chords' : 'a new line';
+    const what = cur.quiz.vary ? (cur.quiz.moves ? 'the progressions in a new order' : 'the chords in a new order') : E.aim ? 'new numbers' : E.any || E.ds ? 'the same chords' : 'a new line';
     return [head + (R.tn === null ? '' : ' In tune: ' + R.tn + '%.') + ' Next run' + up + ': ' + (same ? 'the same again.' : what + (cur.next.start && !W ? ', ' + startLine(cur.next.start, cur.next.prog[0]) : '') + '.'), pass ? '' : 'bad'];
   }
   // The run's cards, one a bar: { ch, k }. One chord: every other bar, each of its tones twice, and two other chords
@@ -3836,11 +3836,11 @@
   // way to them, by beat, { midi, dir }: shown from the first time back), was (what was wrong the first time), say (the
   // line under the bars), snap (the bars as they were, for Carry on) }.
   const FIX_N = 3, FIX_MANY = 4;
-  const canFix = () => !!(cur && cur.tex && exercise().sweep), fixOn = () => canFix() && !!prefs.fix;
+  const canFix = () => !!(cur && cur.tex && (exercise().sweep || dsOn())), fixOn = () => canFix() && !!prefs.fix;
   const isRest = (i) => (written() ? written()[i] === null : !!((opt().half && (i & 1)) || (opt().aim && !aimOn(i & 3)) || dsRest(i)));
   const fixBars = (F) => (F.from === F.to ? 'bar ' + (F.to + 1) : 'bars ' + (F.from + 1) + ' and ' + (F.to + 1));
-  const heardAs = (i, n) => 'Bar ' + ((i >> 2) + 1) + ', beat ' + ((i & 3) + 1) + ': ' + (!n ? 'nothing heard' : n.rest ? 'a note on a rest' : n.far ? 'right note, wrong octave' : sweepName(i, n.midi) + ' heard') + '.';
-  const whyBeat = (i, n) => 'beat ' + ((i & 3) + 1) + ' ' + (n.why || (written() ? 'was written ' : 'had to be ') + sweepName(i, n.want));
+  const heardAs = (i, n) => 'Bar ' + ((i >> 2) + 1) + ', beat ' + (((dsTog() ? i & ~1 : i) & 3) + 1) + ': ' + (!n ? 'nothing heard' : n.rest ? 'a note on a rest' : n.why && dsOn() ? n.why : n.far ? (dsOn() ? 'the right note, but not that distance above the low one' : 'right note, wrong octave') : sweepName(i, n.midi) + ' heard') + '.'; // (Double Stops, both at once: what was missing of the pair)
+  const whyBeat = (i, n) => 'beat ' + ((i & 3) + 1) + ' ' + (n.why || (n.want && n.want.l ? 'had to be the ' + n.want.l.replace('+', '') + ' (' + chordOn(i).scale[n.want.pc] + ')' : (written() ? 'was written ' : 'had to be ') + sweepName(i, n.want))); // (want.l: Double Stops)
   function firstTry(r) { // the run as it was the first time each beat was played
     if (!r.fixing) return r;
     const seen = Object.keys(r.first).map(Number);
@@ -3940,11 +3940,12 @@
     const L = fixLine(), had = F.had || {}, tell = F.drill && F.n < FIX_N - 1;
     for (let i = F.from * 4; i < F.to * 4 + 4; i++) {
       if (r.bars[i >> 2].notes[i & 3]) continue;
-      const cls = F.spots.includes(i) ? (tell ? 'hint' : '') : had[i] && had[i].midi === L[i] && !written() && !(i === 0 && cur.start) ? 'had' : ''; // (the first note of the page is written there already, with its arrow)
+      const spot = F.spots.includes(i) || (dsTog() && F.spots.includes(i ^ 1) && !had[i]); // (Double Stops, both at once: the pair is one thing to play, so both its notes are shown)
+      const cls = spot ? (tell ? 'hint' : '') : had[i] && had[i].midi === L[i] && !written() && !(i === 0 && cur.start) ? 'had' : ''; // (the first note of the page is written there already, with its arrow)
       if (!cls || L[i] === undefined || L[i] === null) { if (/\b(had|hint)\b/.test(slots[i].className)) show(i); continue; }
       const ch = chordOn(i), pc = L[i] % 12, nm = ch.scale[pc];
       show(i, cls, nm, Math.floor(L[i] / 12) - 1 + (nm[0] === 'C' && pc === 11 ? 1 : 0));
-      slots[i].append(el('span', 'deg', wrDeg(i, ch.pcs.indexOf(pc), pc, ch)));
+      slots[i].append(el('span', 'deg', dsOn() ? dsWant(i).l.replace('+', '') : wrDeg(i, ch.pcs.indexOf(pc), pc, ch)));
     }
   }
   function fixLine() { // { beat: pitch } for the beats of the passage still to be played
@@ -3960,7 +3961,12 @@
         let prev = null; for (let j = i - 1; j >= 0 && !prev; j--) { const n = r.bars[j >> 2].notes[j & 3]; if (n && !n.rest) prev = n; }
         const ref = prev ? prev.midi : 43, H = had[i];
         let m, dir = 1;
-        if (H && (i === F.from * 4 || (s === 1 && opt().aim ? aimFits(N[0].midi, H.midi, N[2].midi) : opt().aim ? aimWant(i).ok(H.midi) && !(s === 2 && N[1] && !aimFits(N[0].midi, N[1].midi, H.midi)) : opt().any ? true : opt().fill ? fillWant(i).ok(H.midi) : opt().zig ? prev && zigFor(i, r.bars).oks.includes(H.midi) : prev && sweepNext(prev.midi, prev.dir, ch)[0] === H.midi))) { m = H.midi; dir = H.dir; } // (the first beat of the passage: nothing before it has changed)
+        if (dsOn()) { // Double Stops: the low note where it was played before, or the lowest that leaves room for the high one; the high one that distance above it
+          const w = dsWant(i);
+          if (s & 1) { const lo = N[s - 1] ? N[s - 1].midi : null, l = all.filter((x) => x % 12 === w.pc); m = lo !== null && lo + w.gap <= HIGH ? lo + w.gap : l[l.length - 1]; }
+          else { const gap = dsWant(i + 1).gap, l = all.filter((x) => x % 12 === w.pc); m = H && H.midi % 12 === w.pc ? H.midi : some(l.filter((x) => x + gap <= top), l)[0]; }
+        }
+        else if (H && (i === F.from * 4 || (s === 1 && opt().aim ? aimFits(N[0].midi, H.midi, N[2].midi) : opt().aim ? aimWant(i).ok(H.midi) && !(s === 2 && N[1] && !aimFits(N[0].midi, N[1].midi, H.midi)) : opt().any ? true : opt().fill ? fillWant(i).ok(H.midi) : opt().zig ? prev && zigFor(i, r.bars).oks.includes(H.midi) : prev && sweepNext(prev.midi, prev.dir, ch)[0] === H.midi))) { m = H.midi; dir = H.dir; } // (the first beat of the passage: nothing before it has changed)
         else if (s === 1 && (opt().aim || opt().fill)) {
           const a = N[0].midi, c = N[2].midi, btw = all.filter((x) => x > Math.min(a, c) && x < Math.max(a, c)), by = all.filter((x) => x !== a && x !== c && Math.abs(x - c) < 4), inn = (l) => l.filter((x) => ch.inside[x % 12]);
           m = nearest(some(inn(btw), btw, inn(by), by), (a + c) / 2);
