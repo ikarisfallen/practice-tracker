@@ -451,7 +451,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '31 Dec d'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '1 Jan a'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -1743,6 +1743,7 @@
   const cqParts = () => prefs.cqParts || (prefs.cqParts = []), partSame = (a, b) => a.key === b.key && a.from === b.from && a.n === b.n;
   const partBars = (p) => 'bar' + (p.n > 1 ? 's ' + (p.from + 1) + '\u2013' + (p.from + p.n) : ' ' + (p.from + 1));
   const partChords = (p) => { const tc = tuneChords(p.key), out = []; for (let b = p.from; b < p.from + p.n; b++) { out.push(tc.prog[b].name); if (tc.half && tc.half[b]) out.push(tc.half[b].name); } return out.filter((x, i) => !i || x !== out[i - 1]); };
+  const PS_REPS = [1, 2, 3, 4, 6, 8, 0], psReps = () => (PS_REPS.includes(prefs.psReps) ? prefs.psReps : 4); // how many times round a passage is played (the player's choice, kept; four to begin with; 0: until Stop, see everAgain)
   let psOn = false, psKey = null, psFrom = -1, psN = 0; // the builder is open; the song; the bars chosen
   function partSection(box) {
     const redraw = () => { const y = box.scrollTop; renderProgress(); box.scrollTop = y; };
@@ -1762,7 +1763,7 @@
     if (!psOn) { if (!cqParts().length) box.append(el('p', 'pick-note', 'For the tricky bars of a song: tap New passage, choose the song, tap the bars, and play any exercise on just those bars.')); return; }
     const pins = prefs.pins || [], songs = focusTunes().concat(sbTunes).filter((o) => !beatsNo(o)).sort((a, b) => pins.includes(b.key) - pins.includes(a.key) || plain(tuneName(a)).localeCompare(plain(tuneName(b))));
     if (!songs.some((o) => o.key === psKey)) { psKey = (songs.find((o) => o.key === homeTune) || songs[0]).key; psFrom = -1; psN = 0; }
-    const pan = el('div', 'ps-pan'), song = el('select', 'cq-ex'), grid = el('div', 'ps-grid'), ex = el('select', 'cq-ex'), row = el('div', 'cq-sets'), make = el('button', 'cq-make'), keep = el('button', 'cq-keep');
+    const pan = el('div', 'ps-pan'), song = el('select', 'cq-ex'), grid = el('div', 'ps-grid'), ex = el('select', 'cq-ex'), times = el('select', 'cq-ex ps-times'), exRow = el('div', 'ps-row'), row = el('div', 'cq-sets'), make = el('button', 'cq-make'), keep = el('button', 'cq-keep');
     song.setAttribute('aria-label', 'Song'); ex.setAttribute('aria-label', 'Exercise');
     songs.forEach((o) => { const op = el('option', '', tuneName(o) + ' \u00b7 ' + keyShort(o)); op.value = o.key; song.append(op); });
     song.value = psKey;
@@ -1770,6 +1771,11 @@
     cqList().forEach((E) => { const op = el('option', '', E.name); op.value = E.id; ex.append(op); });
     ex.value = cqEx().id;
     ex.onchange = () => { prefs.cqEx = ex.value; save('tracker-prefs', prefs); };
+    times.setAttribute('aria-label', 'Times round');
+    PS_REPS.forEach((n) => { const op = el('option', '', !n ? 'Until I stop' : n === 1 ? 'Once' : n + ' times'); op.value = n; times.append(op); });
+    times.value = psReps();
+    times.onchange = () => { prefs.psReps = +times.value; save('tracker-prefs', prefs); };
+    exRow.append(ex, times);
     const tc = tuneChords(psKey), len = tc.prog.length, now = { key: psKey, from: psFrom, n: psN };
     tc.prog.forEach((ch, b) => {
       const on = psN && b >= psFrom && b < psFrom + psN, c = el('button', 'ps-bar' + (on ? ' on' : ''));
@@ -1793,17 +1799,17 @@
     keep.textContent = at >= 0 ? 'Remove' : 'Save'; keep.disabled = at < 0 && !psN;
     keep.onclick = () => { if (at >= 0) cqParts().splice(at, 1); else { cqParts().unshift(now); cqParts().splice(CQ_SETS); } save('tracker-prefs', prefs); redraw(); };
     row.append(make, keep);
-    pan.append(song, el('p', 'pick-note', len + ' bars. Tap the bars you want: they have to be next to each other.'), grid, ex, row); box.append(pan);
+    pan.append(song, el('p', 'pick-note', len + ' bars. Tap the bars you want: they have to be next to each other.'), grid, exRow, row); box.append(pan);
   }
-  // The exercise chosen, on those bars of the song as they stand, played round until it is eight bars or more.
+  // The exercise chosen, on those bars of the song as they stand, as many times round as the Times menu says.
   function openPart(p) {
-    const E = cqEx(), o = tuneOf(p.key), tc = tuneChords(p.key), back = pstack.slice(), key = 'cq-' + E.id, reps = Math.max(1, Math.ceil(8 / p.n)), set = [];
+    const E = cqEx(), o = tuneOf(p.key), tc = tuneChords(p.key), back = pstack.slice(), key = 'cq-' + E.id, ever = !psReps(), reps = ever ? Math.max(1, Math.ceil(4 / p.n)) : psReps(), set = []; // (until Stop: a set is the passage once, or as often as fills four bars)
     for (let b = p.from; b < p.from + p.n; b++) [tc.prog[b], tc.half && tc.half[b]].forEach((ch) => { if (ch && !set.includes(ch.key)) set.push(ch.key); });
     BARS = p.n * reps;
     setStage(toneRec(key).at || 's');
     $('progress').hidden = true;
     history.pushState({ chord: 1 }, '');
-    cur = Object.assign({ half: null, tune: null, key, name: tuneName(o) + ', ' + partBars(p), tex: { key: null, id: E.id }, quiz: { set, back, moves: null, vary: false, part: { key: p.key, from: p.from, n: p.n, reps } } }, exKind(E));
+    cur = Object.assign({ half: null, tune: null, key, name: tuneName(o) + ', ' + partBars(p), tex: { key: null, id: E.id }, quiz: { set, back, moves: null, vary: false, part: { key: p.key, from: p.from, n: p.n, reps, ever } } }, exKind(E));
     Object.assign(cur, quizDeal());
     page(tuneName(o) + ' \u00b7 ' + partBars(p), true);
   }
@@ -2217,7 +2223,7 @@
         return;
       }
       if (seenLine()) { p.append(el('b', '', 'Practice. '), 'You have seen this line written, so this run does not count. Tap New line for one that does.'); return; }
-      if (cur.quiz && cur.quiz.part) { const P = cur.quiz.part; p.append(el('b', '', E.name + '. '), cur.name + (P.reps > 1 ? ', ' + P.reps + ' times round' : '') + ': ' + partChords(P).join(' ') + '. ' + F_PCT + ' of the notes passes and moves you up a tempo.'); return; }
+      if (cur.quiz && cur.quiz.part) { const P = cur.quiz.part; p.append(el('b', '', E.name + '. '), cur.name + (P.ever ? ', round and round until you tap Stop' : P.reps > 1 ? ', ' + P.reps + ' times round' : '') + ': ' + partChords(P).join(' ') + '. ' + (P.ever ? 'Each set of ' + BARS + (BARS > 1 ? ' bars' : ' bar') + ' is scored by itself, and Stop shows the last full one. Practice: nothing is passed.' : F_PCT + ' of the notes passes and moves you up a tempo.')); return; }
       if (cur.quiz) { p.append(el('b', '', E.name + '. '), (cur.quiz.moves ? movesName(cur.quiz.moves) + ', ' + movesLen(cur.quiz.moves) + ': ' + moveChords(cur.quiz.moves) : cur.quiz.set.map((key) => chordByKey(key).name).join(', ')) + (cur.quiz.vary ? ', in a new order each run. ' : '. ') + F_PCT + ' of the notes passes and moves you up a tempo.'); return; }
       p.append(E.who ? el('b', '', E.who + '. ') : '', (E.degs ? E.degs + '. ' : E.aim ? 'Beat 1 the number, beat 2 any note between beats 1 and 3, beat 3 the nearest chord tone above or below the next beat 1, or the same note if both chords have it (half a point), beat 4 a half step above or below it. ' : E.updown ? 'Start on the note written, then each new climb (↑) on any chord tone between ' + CL_RANGE + '. ' : '') + (done.length ? 'Passed: ' + done.map((x) => (x === 's' ? 'Stepped' : x)).join(', ') + '.' : 'Not passed yet.') + ' ' + F_PCT + ' of the notes passes.');
       return;
@@ -2555,7 +2561,7 @@
     if (cur && prefs.mode === 'rt' && prefs.backing === 'drums') pianoLoad().catch(() => {}); // Music: fetch the piano before Start is tapped
     $('go').textContent = run ? 'Stop' : 'Start';
     $('go').classList.toggle('stop', !!run);
-    $('pause').hidden = !run || !run.rt || goesRound(run); $('pause').textContent = run && run.paused ? 'Resume' : 'Pause'; $('pause').classList.toggle('on', !!(run && run.paused));
+    $('pause').hidden = !run || !run.rt || oneTempo(run); $('pause').textContent = run && run.paused ? 'Resume' : 'Pause'; $('pause').classList.toggle('on', !!(run && run.paused));
     $('restart').hidden = !run || !!run.fix; $('carry').hidden = !(run && run.fix); // (Carry on takes its place while a mistake is being put right)
     $('fix').hidden = !canFix(); $('fix').disabled = !!run; $('fix').classList.toggle('on', fixOn()); $('fix').setAttribute('aria-pressed', fixOn());
     $('report-btn').hidden = !!run || !cur || !cur.tune || !sessionsOf(cur.key).length; // the tune's last report
@@ -3135,7 +3141,7 @@
     const b = i >> 2, s = i & 3, bar = run.bars[b], pc = midi % 12, ch = chordOn(i), k = ch.pcs.indexOf(pc), name = ch.scale[pc];
     let times = 0;
     for (let j = i - 1; j >= b * 4 && chordOn(j).key === ch.key; j--) { const n = bar.notes[j & 3]; if (n && n.state === 'ok' && n.pc === pc) times++; }
-    bar.notes[s] = { pc, midi, k, state: k >= 0 ? 'ok' : 'no', pts: k >= 0 ? ANY_PTS[times] : 0, same: k >= 0 && times > 0 };
+    bar.notes[s] = { pc, midi, k, state: k >= 0 ? 'ok' : 'no', pts: k >= 0 ? ANY_PTS[times] : 0, same: k >= 0 && times > 0, why: k >= 0 ? '' : 'is not a chord tone of ' + ch.name };
     show(i, k >= 0 ? (times ? 'ok same' : 'ok') : 'no', name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
     if (k >= 0) slots[i].append(el('span', 'deg', ch.degs[k]));
   }
@@ -3830,7 +3836,7 @@
   // way to them, by beat, { midi, dir }: shown from the first time back), was (what was wrong the first time), say (the
   // line under the bars), snap (the bars as they were, for Carry on) }.
   const FIX_N = 3, FIX_MANY = 4;
-  const canFix = () => canWrite(), fixOn = () => canFix() && !!prefs.fix;
+  const canFix = () => !!(cur && cur.tex && exercise().sweep), fixOn = () => canFix() && !!prefs.fix;
   const isRest = (i) => (written() ? written()[i] === null : !!((opt().half && (i & 1)) || (opt().aim && !aimOn(i & 3)) || dsRest(i)));
   const fixBars = (F) => (F.from === F.to ? 'bar ' + (F.to + 1) : 'bars ' + (F.from + 1) + ' and ' + (F.to + 1));
   const heardAs = (i, n) => 'Bar ' + ((i >> 2) + 1) + ', beat ' + ((i & 3) + 1) + ': ' + (!n ? 'nothing heard' : n.rest ? 'a note on a rest' : n.far ? 'right note, wrong octave' : sweepName(i, n.midi) + ' heard') + '.';
@@ -3954,7 +3960,7 @@
         let prev = null; for (let j = i - 1; j >= 0 && !prev; j--) { const n = r.bars[j >> 2].notes[j & 3]; if (n && !n.rest) prev = n; }
         const ref = prev ? prev.midi : 43, H = had[i];
         let m, dir = 1;
-        if (H && (i === F.from * 4 || (s === 1 && opt().aim ? aimFits(N[0].midi, H.midi, N[2].midi) : opt().aim ? aimWant(i).ok(H.midi) && !(s === 2 && N[1] && !aimFits(N[0].midi, N[1].midi, H.midi)) : opt().fill ? fillWant(i).ok(H.midi) : opt().zig ? prev && zigFor(i, r.bars).oks.includes(H.midi) : prev && sweepNext(prev.midi, prev.dir, ch)[0] === H.midi))) { m = H.midi; dir = H.dir; } // (the first beat of the passage: nothing before it has changed)
+        if (H && (i === F.from * 4 || (s === 1 && opt().aim ? aimFits(N[0].midi, H.midi, N[2].midi) : opt().aim ? aimWant(i).ok(H.midi) && !(s === 2 && N[1] && !aimFits(N[0].midi, N[1].midi, H.midi)) : opt().any ? true : opt().fill ? fillWant(i).ok(H.midi) : opt().zig ? prev && zigFor(i, r.bars).oks.includes(H.midi) : prev && sweepNext(prev.midi, prev.dir, ch)[0] === H.midi))) { m = H.midi; dir = H.dir; } // (the first beat of the passage: nothing before it has changed)
         else if (s === 1 && (opt().aim || opt().fill)) {
           const a = N[0].midi, c = N[2].midi, btw = all.filter((x) => x > Math.min(a, c) && x < Math.max(a, c)), by = all.filter((x) => x !== a && x !== c && Math.abs(x - c) < 4), inn = (l) => l.filter((x) => ch.inside[x % 12]);
           m = nearest(some(inn(btw), btw, inn(by), by), (a + c) / 2);
@@ -3966,6 +3972,10 @@
           const w = fillWant(i);
           if (s === 3) { const l = all.filter(w.ok); m = nearest(some(l.filter((p) => p !== ref), l), ref); } else [m, dir] = w.next[0];
         } else if (opt().zig) { const z = zigFor(i, r.bars); m = z.want; dir = z.dir; }
+        else if (opt().any) { // Any chord tones: a chord tone this chord has not had yet in the bar, the nearest to the note before
+          const used = []; for (let j = i - 1; j >= b * 4 && chordOn(j).key === ch.key; j--) if (N[j & 3]) used.push(N[j & 3].midi % 12);
+          const l = all.filter((x) => ch.pcs.includes(x % 12)); m = nearest(some(l.filter((x) => !used.includes(x % 12)), l), ref);
+        }
         else if (prev) [m, dir] = sweepNext(prev.midi, prev.dir, ch); else ({ midi: m, dir } = sweepPath()[i]);
         out[i] = m; N[s] = { midi: m, pc: m % 12, dir, state: 'ok' };
       }
@@ -4209,7 +4219,7 @@
       }
       buildBars();
       if (cur.deal) cur.deal.used = true;
-      run = { rt, fixing: fixOn(), first: {}, stops: 0, act: Date.now(), ex: exercise(), stage: rt ? prefs.tempo : 's', pos: 0, good: 0, judged: 0, round: 1, stats: {}, ev: [], total: 0, sBars: 0, sGood: 0, sWhy: {}, cN: 0, cSum: 0, cIn: 0, cLean: 0, drops: [], crowd: [], lvl: {}, bars: Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null })) };
+      run = { rt, ever: !!(cur.quiz && cur.quiz.part && cur.quiz.part.ever), fixing: fixOn(), first: {}, stops: 0, act: Date.now(), ex: exercise(), stage: rt ? prefs.tempo : 's', pos: 0, good: 0, judged: 0, round: 1, stats: {}, ev: [], total: 0, sBars: 0, sGood: 0, sWhy: {}, cN: 0, cSum: 0, cIn: 0, cLean: 0, drops: [], crowd: [], lvl: {}, bars: Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null })) };
       if (run.ex.fp) { run.reps = freeReps(); run.fp = { pts: 0, n: 0, rp: 0, rn: 0, rounds: [], ch: {}, beat: [[0, 0], [0, 0], [0, 0], [0, 0]], mids: [], runs: [], b: {}, d: {}, l: {}, sh: {}, bars: [], last: null }; }
       if (marks(run.ex)) tally(); else score(0);
       if (rt) {
@@ -4232,7 +4242,7 @@
     r.bus = c.createGain(); r.bus.connect(c.destination);
     r.base = from * 4; r.start = first - r.base * r.spb; r.comp = r.metro = null;
     for (let i = 0; i < 4; i++) click(r.bus, t0 + i * r.spb, i === 0);
-    if (r.loop) drums(r.bus, r.loop, +r.stage, first, r.start + bars * 4 * r.spb, from * 4);
+    if (r.loop) drums(r.bus, r.loop, +r.stage, first, r.ever ? null : r.start + bars * 4 * r.spb, from * 4);
     if (r.loop && r.keys) r.comp = { from: r.start, bar: from, bars, keys: r.keys }; // the piano's chords are laid down as it goes: see tick
     else if (goesRound(r) || r.fixing || from) r.metro = { from: r.start, n: r.base, end: bars * 4 }; // so are these clicks
     else for (let i = 0; i < BARS * 4; i++) click(r.bus, first + i * r.spb, i % 4 === 0);
@@ -4260,7 +4270,7 @@
   // In Fix mistakes it goes back to the start of the passage being put right.
   function pause() {
     const r = run;
-    if (!r || !r.rt || r.paused || goesRound(r)) return;
+    if (!r || !r.rt || r.paused || oneTempo(r)) return;
     const c = getCtx(), beat = Math.floor((c.currentTime - latency - r.start) / r.spb), at = beat < (r.base || 0) ? (r.base || 0) >> 2 : beat >> 2;
     while (run === r && r.judged < Math.min(at, BARS)) judge(r.judged); // (a bar that had ended is judged first; the last one ends the run)
     if (run !== r) return;
@@ -4369,7 +4379,7 @@
   // Walking: one time round is done. It is scored and recorded like any finished run, then the bars are cleared and
   // it goes round again, until Stop.
   const ROUNDS = 4; // Walking is four times round: long enough to say something, and the same length every session
-  const goesRound = (r) => !!(r.ex.walk || r.ex.fp), roundsOf = (r) => (r.ex.fp ? r.reps : ROUNDS); // (Free play: as many times as the player chose)
+  const goesRound = (r) => !!(r.ex.walk || r.ex.fp || r.ever), roundsOf = (r) => (r.ever ? Infinity : r.ex.fp ? r.reps : ROUNDS), oneTempo = (r) => !!(r.ex.walk || r.ex.fp); // (oneTempo: no Pause, as the run is kept at its tempo) // (Free play: as many times as the player chose)
   function again() {
     const r = run, m = record(r);
     if (m[2]) { endRun(); say('Stopped. ' + m[0], 'bad'); renderPrefs(); return; }
@@ -4555,7 +4565,25 @@
     $('report').hidden = false;
     $('report-list').scrollTop = 0;
   }
+  // A passage played until Stop (31 Dec 2026, the player's design): a set, which is the page, is over. It is scored by
+  // itself and the page is cleared for the next one, with the same start note or numbers, as Walking goes round (see
+  // again). Stop shows the last full set (see stop). Practice: nothing is recorded.
+  function everAgain() {
+    const r = run, N = fN(), R = fRight(r), ok = fOK(R.ok, N);
+    r.lastSet = 'set ' + r.round + ': ' + R.ok + ' of ' + N + (opt().any ? ' points (' : ' notes (') + Math.round(R.ok / N * 100) + '%)' + (ok ? ' \u2713' : '');
+    keepNotes(r);
+    r.round++; r.good = 0; r.judged = 0; r.pos = 0; r.base = 0; r.drops = []; r.crowd = []; r.carry = null; r.first = {}; if (r.slip) r.slip = {};
+    r.bars = Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null }));
+    if (r.rt) r.start += BARS * 4 * r.spb;
+    markNow(-1);
+    buildBars();
+    score(0);
+    say('Set ' + r.round + '. Last ' + r.lastSet + '.', ok ? '' : 'bad');
+    renderPrefs();
+    if (!r.rt) markNow(0);
+  }
   function finish() {
+    if (run && run.ever) { everAgain(); return; }
     const r = endRun(), mixed = r.mixed && !r.fixing ? ' The tempo changed on the way: this run is taken as ' + r.slow + ', its slowest.' : '';
     if (r.mixed) r.stage = r.slow; // (the tempo was changed on the way, see pause: every note was played at this tempo or faster)
     const m = record(r);
@@ -4714,7 +4742,7 @@
     return [r.good + ' of ' + maxOf(r.ex) + (marks(r.ex) ? ' marks' : r.ex.pitch ? ' in tune' : ' bars') + (ok ? '. Passed ✓' : '. ' + Math.ceil(pass) + ' to pass.') + sweepNote + more, ok ? '' : 'bad', slow]; // (slow: the tempo came down, so a Walking run stops rather than go round again at the old one)
   }
 
-  function stop(report) { const r = endRun(); if (r && r.ex.fp) { renderPrefs(); freeEnd(r, !!report); return; } if (r) { if (r.ex.walk) sessionEnd(r, !!report); const low = r.rt ? inputNote(r) : ''; say('Stopped.' + (whys.some(Boolean) ? (opt().aim || opt().any ? ' Tap a red, orange or purple bar to see why.' : ' Tap a red or orange bar to see why.') : '') + low, low ? 'bad' : ''); renderPrefs(); } }
+  function stop(report) { const r = endRun(); if (r && r.ex.fp) { renderPrefs(); freeEnd(r, !!report); return; } if (r) { if (r.ex.walk) sessionEnd(r, !!report); const low = r.rt ? inputNote(r) : ''; say('Stopped.' + (r.ever ? (r.lastSet ? ' Last full ' + r.lastSet + '.' : ' The first set was not finished, so there is no score.') : '') + (whys.some(Boolean) ? (opt().aim || opt().any ? ' Tap a red, orange or purple bar to see why.' : ' Tap a red or orange bar to see why.') : '') + low, low ? 'bad' : ''); renderPrefs(); } }
 
   /* ---------------- sound out: metronome, drums and piano ---------------- */
 
