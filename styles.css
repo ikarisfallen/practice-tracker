@@ -196,6 +196,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 0
 .sc .no { color: #ff6b6b; } .sc .no.grace { color: var(--dim); } .sc .same:not(.near) { color: #b98af5; } .sc .had { color: #93a1b3; } .sc .wr { color: #c6d0dc; }
 .sc .gh { color: #6d809b; } .sc .gh.cellg, .sc .fix, .sc .turn, .sc .again { color: #e0b23a; } .sc .deg { color: #9fb4d0; } .sc .deg.to, .sc .no .deg.to { color: #6d809b; } .sc .no .deg { color: #ff9c9c; } .sc .apk { color: inherit; }
 #bars .sc .cur .gh:not(.cellg) { color: #c3d0e6; }
+.sc text.dir { font-size: 14px; } .sc .dir, .sc .no .deg.dir, #bars .sc .cur .gh.dir:not(.cellg) { color: #8fb4ff; } /* which way the line goes from here: a triangle, bigger and brighter than the numbers */
 .sc .blank { fill: none; stroke: #6d809b; stroke-width: 1.5; }
 /* The exercise page never scrolls as a whole: the buttons at the bottom stay put, and when the screen is short the bars scroll inside their own box. */
 #chord { overflow: hidden; }
