@@ -296,6 +296,7 @@
   // triangle could point where there was no note left). The way into the bar after next is settled before the next note is
   // played, from every note that could be right there, so a triangle on the page never changes and always has a note to go to.
   const LM_FAR = 7, LM_TOP = 55, LM_MOST = 5; // (a fifth: 63% of the masters' moves from one beat 1 to the next are a fourth or less, 81% a fifth or less: this project's own count of 7,214 bars)
+  let lmLast = null, lmUsed = null; // the first note and the id of the deal last played with its notes hidden
   const lmTones = (b) => { const l = []; for (let m = LOW; m <= LM_TOP; m++) if (chordAt(b % BARS).pcs.includes(m % 12)) l.push(m); return l; };
   const lmGo = (b, from, d) => lmTones(b).filter((q) => from.some((m) => (q - m) * d > 0 && Math.abs(q - m) <= LM_FAR)); // beat 1 of bar b, going the way d from any of these notes
   const lmRoom = (b, l, d) => l.every((m) => lmGo(b, [m], d).length), lmTwo = (b, l, d) => lmRoom(b, l, d) && lmRoom(b + 1, lmGo(b, l, d), d); // is there a note that way from all of them? And two bars running?
@@ -319,16 +320,15 @@
       if (way === t) n++; else { t = way; n = 1; len = A[x + 1].n; }
     }
   }
-  // The triangle under a beat 1: this note is above (▲) or below (▼) the one before it. It is under the bar being played and
-  // the next one, and stays under the notes played.
+  // The arrow on a beat 1: this note is above or below the one before it. It is on the bar being played and
+  // the next one, until the note is played (then only its number is shown, the player's ask, 2 Jan 2027).
   function lmArrow(b) {
     const s = slots[b * 4]; if (b < 1 || !s) return;
     const blank = ![...s.children].some((e) => !e.matches('.ghost')), here = run ? Math.max(0, nowSlot) >> 2 : 0;
     s.querySelectorAll('.dir, .tn').forEach((e) => e.remove());
-    if (written() || (blank && b !== here && b !== here + 1)) return;
+    if (written() || !blank || (b !== here && b !== here + 1)) return;
     const had = (run && run.fix && run.fix.had) || {}, a = lmAt(b, (x) => { const m = lmPlayed(x); return m === undefined && had[x * 4] ? had[x * 4].midi : m; }).t > 0 ? UP : DOWN; // (in Fix mistakes, a note written in counts as played)
-    if (blank) s.append(el('span', 'ghost tn dir', a), el('small', 'ghost tn', '\u00a0')); // (the space keeps the row for the number)
-    else s.insertBefore(el('span', 'deg dir', a), s.querySelector('.deg'));
+    s.append(el('span', 'ghost tn dir', a));
   }
   function fiveWant(i) { // aimWant for these five
     const s = i & 3, b = i >> 2, M = aimM(), at = (x, j) => { const n = x >= 0 ? run.bars[x].notes[j] : null; return n && n.state === 'ok' ? n : null; };
@@ -340,7 +340,7 @@
         const k = ch.pcs.indexOf(m % 12), nm = k >= 0 ? sweepName(i, m) + ' is the ' + ch.degs[k] + ' of ' + ch.name + ', but ' : '';
         if (k < 0) return 'had to be a chord tone of ' + ch.name + ' (' + ch.names.join(', ') + ')' + (w.free ? '' : ', a fifth or less ' + (w.t > 0 ? 'above' : 'below') + ' the ' + from + ' before it');
         if (m > LM_TOP || w.free) return 'is above G3: stay between F1 and G3';
-        if ((m - p.midi) * w.t < 0) return 'is going the wrong way: ' + nm + (w.t > 0 ? UP + ' means above' : DOWN + ' means below') + ' the ' + from + ' before it';
+        if ((m - p.midi) * w.t < 0) return 'is going the wrong way: ' + nm + (w.t > 0 ? 'the arrow up means above' : 'the arrow down means below') + ' the ' + from + ' before it';
         return m === p.midi ? 'is the same note again: play a different one' : 'is too far: ' + nm + 'it has to be a fifth or less from the ' + from + ' before it';
       } };
     }
@@ -366,8 +366,8 @@
   const evenly = (l) => mixed(Array.from({ length: BARS }, (_, x) => l[x % l.length]));
   function fiveDeal(ks) { // one deal for them (ks: the numbers for beat 1, where there are any)
     const M = aimM();
-    if (M === 'lm') { // the first note, never the one before; the way it sets off, with room for two bars; and how long each climb or descent is
-      const was = cur.aim && cur.aim[0] && cur.aim[0].first, l = lmTones(0).filter((m) => m !== was), first = l[Math.floor(Math.random() * l.length)], ways = [1, -1].filter((d) => lmTwo(1, [first], d));
+    if (M === 'lm') { // the first note, never the one the last run began on, in any octave; the way it sets off, with room for two bars; and how long each climb or descent is
+      const l = lmTones(0).filter((m) => lmLast === null || m % 12 !== lmLast % 12), first = l[Math.floor(Math.random() * l.length)], ways = [1, -1].filter((d) => lmTwo(1, [first], d));
       const t = ways.length ? ways[Math.floor(Math.random() * ways.length)] : first > (LOW + LM_TOP) / 2 ? -1 : 1, id = Math.random();
       return Array.from({ length: BARS }, (_, b) => ({ t, n: 2 + Math.floor(Math.random() * (LM_MOST - 1)), ...(b ? {} : { first, id }) })); // (the id tells one deal from another)
     }
@@ -616,7 +616,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '2 Jan d'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '2 Jan e'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -818,9 +818,9 @@
       play: 'Play a chord tone of the chord on every beat: any of its 1, 3, 5 and 7, in any order and any octave. The score is for variety. The first time a chord tone is played on a chord it earns a whole point, the second time half a point, and after that a quarter; a note that is not a chord tone earns nothing. So all four chord tones in a bar is 4 points, 1 5 1 5 is 3, and the same note four times is 2. In a bar with two chords each chord has two beats: two different chord tones of each is full marks. The count starts again on every new chord. A repeated chord tone is drawn purple. In Stepped the same pitch straight again is not taken, as it could be the note still ringing: play it in another octave.',
       why: 'Before any rule about order, the four notes of each chord have to be under the hand, and not only the root and the 5th. Chord tones are what the teachers put on the strong beats: Pinheiro read ten walking methods and found them all agreeing on it. Scoring by how many different chord tones a bar has is the player\u2019s own design, not a documented habit of the masters.' },
     // One exercise for each beat, easiest first (2 Jan 2027, the player's ask): see aimM. 1 and 3, Walking and Approach notes, which they took the place of, are hidden with their results kept.
-    { id: 'lm', demo: [[['E♭',2,'♭3'],null,null,null],[['A',2,'3'],null,null,null],[['F',2,'5']]], links: [[0,4,8]], cap: 'Up from E♭ to A, then the line turns and comes down to F. Each move is a fifth or less.', name: 'Landmarks', line: 'Play beat 1 only: any chord tone, a fifth or less from your last one, above it (▲) or below it (▼) as the triangle says, between F1 and G3.', ex: 'sweep', aim: true, m: 'lm', deal: 'a new first note', count: 'One note a bar is counted.',
-      play: 'Beat 1 of each bar is a chord tone, 1, 3, 5 or 7, and beats 2, 3 and 4 are rests. The first note is written in, a different one each time: play it in the octave written. From then on you choose, and the triangle under each beat 1 is about that note: ▲ means it is above the note before it, ▼ below. You see it for the bar you are on and the next one. Each note is a fifth or less from the last, so there are usually one to three right notes. The line turns every 2 to 5 bars and stays between F1 and G3: there is always a right note the way the triangle points. In Stepped a wrong note does not move you on. In Real-Time, after a slip, go on from the note you played. After a missed beat any chord tone is right.',
-      why: 'These are the notes the rest of the bar leads to. Evan DeBoo’s Walk Like Paul Chambers takes a chorus down to its beat 1s in the same way before walking through them. In this project’s count of 7,214 walking bars the next beat 1 is a fourth or less away in 63% and a fifth or less in 81%. Christian McBride asks for lines that go “up and down hill”. The masters’ beat 1s turn sooner than here, at the next bar about six times in ten. Turning every 2 to 5 bars is this app’s own, to take you through more of the range, and so are the triangles and the limit of a fifth.' },
+    { id: 'lm', demo: [[['E♭',2,'♭3'],null,null,null],[['A',2,'3'],null,null,null],[['F',2,'5']]], links: [[0,4,8]], cap: 'Up from E♭ to A, then the line turns and comes down to F. Each move is a fifth or less.', name: 'Landmarks', line: 'Play beat 1 only: any chord tone, a fifth or less from your last one, above it or below it as the arrow says, between F1 and G3.', ex: 'sweep', aim: true, m: 'lm', deal: 'a new first note', count: 'One note a bar is counted.',
+      play: 'Beat 1 of each bar is a chord tone, 1, 3, 5 or 7, and beats 2, 3 and 4 are rests. The first note is written in, a different one every time you press Start: play it in the octave written. (A line you have seen with Written comes once more with its notes hidden.) From then on you choose, and the arrow on each beat 1 is about that note: up means it is above the note before it, down means below. You see it on the staff, where the note will go, for the bar you are on and the next one. Once you have played the note, its number in the chord is under it. Each note is a fifth or less from the last, so there are usually one to three right notes. The line turns every 2 to 5 bars and stays between F1 and G3: there is always a right note the way the arrow points. In Stepped a wrong note does not move you on. In Real-Time, after a slip, go on from the note you played. After a missed beat any chord tone is right.',
+      why: 'These are the notes the rest of the bar leads to. Evan DeBoo’s Walk Like Paul Chambers takes a chorus down to its beat 1s in the same way before walking through them. In this project’s count of 7,214 walking bars the next beat 1 is a fourth or less away in 63% and a fifth or less in 81%. Christian McBride asks for lines that go “up and down hill”. The masters’ beat 1s turn sooner than here, at the next bar about six times in ten. Turning every 2 to 5 bars is this app’s own, to take you through more of the range, and so are the arrows and the limit of a fifth.' },
     { id: 'br', demo: [[['C',2,'1'],['D',2,'2'],['E♭',2,'♭3'],null],[['F',2,'1'],['C',3,'5'],['A',2,'3'],null],[['B♭',2,'1']]], links: [[1],[5]], cap: 'In blue, beat 2: a note between (D), or a chord tone from beyond beat 3 (C, the 5 of F7).', name: 'Bridge', line: 'Beats 1 and 3 are written. You choose beat 2: a note between them, or any chord tone.', ex: 'sweep', aim: true, m: 'br', deal: 'new notes', count: 'Beat 2 is the note counted, and missing a written note costs one.',
       play: 'Play the notes written on beats 1 and 3, in the octave written, and choose the note on beat 2 that joins them. It can be any note between the two, in the scale or not, or any chord tone, wherever it lies: past beat 3 and back (F C A on F7) is right too. It cannot be either of the two written notes. Beat 4 is a rest. Beat 2 is checked when beat 3 comes. The written notes rise and fall in short hills, and beat 3 is usually on the way to the next beat 1. In Stepped a wrong written note does not move you on. In Real-Time, after a slip, carry on with the page. A note heard on the rest is grey and costs nothing.',
       why: 'In this project’s count of 7,214 walking bars, beat 2 lies between beats 1 and 3 in 65%, and is between them or a chord tone in 93%. Most of the others go past beat 3 and come back. Beat 3 is already on the side of the next beat 1 in 81% of bars, so the written notes lean that way too. Playing these beats by themselves, with rests in place of the others, is this app’s own way of practising them.' },
@@ -1587,7 +1587,7 @@
   const BEAT_A = [[['C', 2, '1'], ['D', 2, '2'], ['E♭', 2, '♭3'], ['E', 2, '½']], [['F', 2, '1'], ['C', 3, '5'], ['A', 2, '3'], ['B', 2, '½']], [['B♭', 2, '1']]];
   const BEAT_INFO = [
     ['Beat 1', [
-      ['A chord tone', 'The 1, 3, 5 or 7 of the chord. In Landmarks you choose it, going up or down with the triangles. In Ways in, Run-up and Enclosing the app names it. In Free play it is any of them.', BEAT_A, [[0], [4], [8]]]]],
+      ['A chord tone', 'The 1, 3, 5 or 7 of the chord. In Landmarks the first one is written in and you choose the rest, above or below the last one as the arrow says. In Ways in, Run-up and Enclosing the app names it. In Free play it is any of them.', BEAT_A, [[0], [4], [8]]]]],
     ['Beat 2', [
       ['A note between beats 1 and 3', 'Any note, in the scale or not, that lies between them: here D, between C and E♭.', BEAT_A, [[1]]],
       ['Or any chord tone', 'From wherever it lies, beyond beat 3 too: here C, the 5 of F7, above the A on beat 3.', BEAT_A, [[5]]]]],
@@ -3123,12 +3123,21 @@
     });
     return v;
   }
+  // Landmarks: until its note is played, a bar's triangle is a big arrow on the stave itself, where the note will go (2 Jan 2027,
+  // the player's ask: under the stave it went unnoticed). Once the note is there, it is gone.
+  function lmBig(box) {
+    const t = box.querySelector('text.gh.dir'), ys = [...box.querySelectorAll('path.st')].slice(0, 5).map((e) => +e.getAttribute('d').split(/[ L]/)[1]); // (the five lines come first: see score.js)
+    if (!t || ys.length < 5 || ys.some(isNaN)) return;
+    const x = +t.getAttribute('x'), y = ys[2], d = t.textContent === UP ? 1 : -1, p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', `M${x} ${y - 11 * d}L${x + 9} ${y - d}H${x + 3}V${y + 11 * d}H${x - 3}V${y - d}H${x - 9}Z`); p.setAttribute('class', 'dir big'); t.replaceWith(p);
+  }
   function drawBar(b) {
     if (!staveW) return;
     const ex = run ? run.ex : exercise(), V = [0, 1, 2, 3].map((x) => slotView(b * 4 + x)), clef = !(b & 3), ds = dsOn();
     const pair = (lo, hi) => ({ now: lo.now || hi.now, rest: lo.rest, miss: lo.miss || hi.miss, half: true, notes: [lo, hi].flatMap((v) => v.notes.map((n) => ({ ...n, cls: v.cls + ' ' + (n.cls || '') }))), low: [hi, lo].flatMap((v) => (v.miss && (lo.notes.length || hi.notes.length) ? [{ text: '–', cls: 'no' }] : v.low)) }); // Double Stops: two slots are one stack, the low note first
     const beats = (ds ? [pair(V[0], V[1]), pair(V[2], halfAt(b) ? V[3] : { ...V[3], notes: [], low: [] })] : V).map((v, j, l) => ({ ...v, at: (j + 0.5) / l.length }));
-    staves[b].innerHTML = window.RP.score.bar({ w: (staveW - window.RP.score.CLEF) / 4 + (clef ? window.RP.score.CLEF : 0), clef, end: b === BARS - 1, top: staveTop, rows: ds ? 2.25 : aimM() === 'lm' ? 2.1 : opt().aim || ex.names || ex.updown ? 1.65 : 1, beats }); // (the room under the stave, in rows of text)
+    staves[b].innerHTML = window.RP.score.bar({ w: (staveW - window.RP.score.CLEF) / 4 + (clef ? window.RP.score.CLEF : 0), clef, end: b === BARS - 1, top: staveTop, rows: ds ? 2.25 : aimM() === 'lm' ? 1 : opt().aim || ex.names || ex.updown ? 1.65 : 1, beats }); // (the room under the stave, in rows of text)
+    if (aimM() === 'lm') lmBig(staves[b]);
   }
   function drawStaves() { staveW = $('bars').clientWidth; staves.forEach((_, b) => drawBar(b)); }
   // On a short screen the bars scroll in their own box (see markNow): it is as high as whole lines of the score, so none shows cut off.
@@ -3223,11 +3232,11 @@
     if (!cls && !name && ex.sweep && cur && (opt().half || opt().fill) && !written() && i && !(i & 1)) { const P = sweepPath(), nx = P[i + 2]; delete s.dataset.turn; if (nx && nx.dir !== P[i].dir) { s.dataset.turn = nx.dir > 0 ? '↑' : '↓'; if (run && nowSlot >= 0 && (nowSlot >> 2) === (i >> 2)) s.append(el('small', 'ghost tn', s.dataset.turn)); } } // (kept on the slot and drawn only once its bar is the one being played, the player's ask: see markNow)
     if (!cls && !name && ex.sweep && cur && opt().half && (i & 1)) { const g = el('span', 'ghost restg'); g.innerHTML = REST_SVG; s.append(g); } // two a bar: beats 2 and 4 are rests
     // (Walking had ct, a ring between two lines and ½ on its empty beats, and Approach notes the ring and ct, until 1 Jan 2027: the player and the app agreed that marks that are the same in every bar say nothing. What stays is what changes: the start note and its arrow, the number dealt, the number led to, and a rest.)
-    if (!cls && !name && ex.sweep && cur && aimM()) { // one exercise for each beat: what is asked of it, and nothing that is the same in every bar. An arrow is always the way the line moves from there
+    if (!cls && !name && ex.sweep && cur && aimM()) { // one exercise for each beat: what is asked of it, and nothing that is the same in every bar. A triangle is always the way the line moves from there (Landmarks has an arrow on the stave instead: lmArrow)
       const t = i & 3, b = i >> 2, M = aimM(), low = (x) => s.append(el('span', 'ghost' + (x === 'V' || x.includes(UP) || x.includes(DOWN) ? ' dir' : ''), x)), way = (w) => (w === 'u' ? UP : DOWN);
       delete s.dataset.turn;
       if (!aimOn(t)) { const g = el('span', 'ghost restg'); g.innerHTML = REST_SVG; s.append(g); }
-      else if (M === 'lm') { const m = cur.aim[0].first, ch = chordOn(0); if (!b && m) { const nm = ch.scale[m % 12]; s.append(el('span', 'wr', nm), el('small', 'wr', String(Math.floor(m / 12) - 1 + (nm[0] === 'C' && m % 12 === 11 ? 1 : 0))), el('span', 'deg', ch.degs[ch.pcs.indexOf(m % 12)])); } } // (the first note, written in. Its triangles: lmArrow, above)
+      else if (M === 'lm') { const m = cur.aim[0].first, ch = chordOn(0); if (!b && m) { const nm = ch.scale[m % 12]; s.append(el('span', 'wr', nm), el('small', 'wr', String(Math.floor(m / 12) - 1 + (nm[0] === 'C' && m % 12 === 11 ? 1 : 0))), el('span', 'deg', ch.degs[ch.pcs.indexOf(m % 12)])); } } // (the first note, written in. Its arrows: lmArrow, above)
       else if (M === 'br') { if (t !== 1) { const m = t ? cur.aim[b].three : cur.aim[b].one, ch = chordOn(i), nm = ch.scale[m % 12]; s.append(el('span', 'wr', nm), el('small', 'wr', String(Math.floor(m / 12) - 1 + (nm[0] === 'C' && m % 12 === 11 ? 1 : 0))), el('span', 'deg', ch.degs[ch.pcs.indexOf(m % 12)])); } }
       else if (!t) low(chordAt(b).degs[aimK(b)]);
       else if (t === 2) low(way(aimWay(b)));
@@ -4520,7 +4529,10 @@
         try { loop = await drumLoop(tempo); } catch (e) { /* falls back to the metronome */ }
         if (loop) keys = await Promise.race([pianoLoad().catch(() => null), new Promise((r) => setTimeout(() => r(null), 5000))]); // (a slow first download: drums alone this time)
       }
+      // Landmarks: every Start and Restart has a new first note (2 Jan 2027, the player's ask), also after a run that was stopped. A line written in is played as it stands, and once more with the notes hidden.
+      if (aimM() === 'lm' && !cur.next && !written() && cur.aim[0].id === lmUsed) { cur.aim = dealAim(); cur.aimRep = false; cur.aimMiss = null; }
       buildBars();
+      if (aimM() === 'lm') { lmUsed = written() ? null : cur.aim[0].id; lmLast = cur.aim[0].first; }
       if (cur.deal) cur.deal.used = true;
       $('status').hidden = false;
       run = { rt, ever: !!(cur.quiz && cur.quiz.part && cur.quiz.part.ever), fixing: fixOn(), first: {}, stops: 0, act: Date.now(), ex: exercise(), stage: rt ? prefs.tempo : 's', pos: 0, good: 0, judged: 0, round: 1, stats: {}, ev: [], total: 0, sBars: 0, sGood: 0, sWhy: {}, cN: 0, cSum: 0, cIn: 0, cLean: 0, drops: [], crowd: [], lvl: {}, bars: Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null })) };
@@ -5338,7 +5350,7 @@
       const box = $('info-ex'); box.textContent = ''; box.hidden = false; beatInfo(box); // (shown first, so that its width is known to the examples)
       box.append(el('h3', '', 'The song list'), el('p', '', 'Every song by name, with its key. The box at the top filters them by name. The pin on the right keeps a song at the top of the list; tap it again to let go.'),
         el('p', '', 'The first few are the app\u2019s own. The rest come from your songbook in Google Drive: the button at the end of the list opens it, and Update brings in what you changed there, such as chords edited in MuseScore. They are kept on this device, so they also open without a connection. The exercises are in 4/4 so far, with two chords a bar at most, on beats 1 and 3.'));
-      box.append(el('h3', '', 'Tunes and exercises'), el('p', '', 'Each tune has a list of exercises played through its whole chorus, one for each part of the bar, easiest first. Landmarks: choose beat 1. Bridge: choose beat 2, with beats 1 and 3 written. Ways in: beat 4 into the next beat 1, by the way the app names. Run-up: beats 3 and 4 into it from one side. Enclosing: beats 3 and 4 into it from both sides. Under the notes, a triangle up (▲) or down (▼) is always the way the line moves from there. Free play puts it all together. The goal is every exercise on a tune passed at ' + EXSTAGES[EXSTAGES.length - 1] + '.'),
+      box.append(el('h3', '', 'Tunes and exercises'), el('p', '', 'Each tune has a list of exercises played through its whole chorus, one for each part of the bar, easiest first. Landmarks: choose beat 1. Bridge: choose beat 2, with beats 1 and 3 written. Ways in: beat 4 into the next beat 1, by the way the app names. Run-up: beats 3 and 4 into it from one side. Enclosing: beats 3 and 4 into it from both sides. In Landmarks the arrow on the staff says whether the note that goes there is above or below the one before it. In Ways in, Run-up and Enclosing a small triangle under a beat, ▲ or ▼, is the way the line moves from that note to the next. Free play puts it all together. The goal is every exercise on a tune passed at ' + EXSTAGES[EXSTAGES.length - 1] + '.'),
         el('h3', '', 'Tempos'), el('p', '', 'Each exercise has seven tempos: Stepped, then 60, 80, 100, 120, 140 and 160. One run at ' + F_PCT + ' of the notes passes a tempo, and opens the next one. In Stepped a note counts only if it was right the first time. Stepped and 60 are always open on every exercise, so you can try something else when one is stuck; 80 and up on an exercise open when the one before it is passed at any tempo. Two runs in a row under ' + F_PCT + ' at a tempo: the app suggests the one below.'),
         el('h3', '', 'Fresh'), el('p', '', 'Each tempo shows its best score and when you last passed it. Green: passed in the last ' + FRESH + ' days. Amber: in the last ' + FADING + '. Grey: longer ago, so play it again to see whether it has stayed.'),
         el('h3', '', 'Chords you miss'), el('p', '', 'The Progress page lists the chords whose 3, 5 or 7 you have missed, and has a short quiz on any chord: one note a bar, asked by number, in random order, with other chords mixed in. Answer on your bass, or on the keys on the screen with nothing plugged in.'),
