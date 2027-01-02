@@ -241,12 +241,16 @@
     fillAt(i - 2).forEach(([m, d]) => { const x = sweepNext(m, d, ch); if (!out.some((y) => y[0] === x[0])) out.push(x); });
     return out;
   }
+  // Beat 4 into the next beat 1, the same in Walking as in Approach notes (the evening of 1 Jan 2027, the player's rule: one set
+  // of rules for every exercise): a half step either side ('h'), a whole step above ('w') or the fifth above, which is
+  // also the fourth below ('v'). Null: none of them.
+  const fillLead = (m, x) => (Math.abs(m - x) === 1 ? 'h' : m - x === 2 ? 'w' : m - x === 7 || x - m === 5 ? 'v' : null);
   function fillWant(i) {
     if (cur.q) return askWant(i); // (the custom quiz, walking)
     const s = i & 3, b = i >> 2;
     if (s === 1) return { ok: () => true, next: [] };
     const next = fillNext(s === 3 ? i + 1 : i), names = next.map((x) => sweepName(s === 3 ? i + 1 : i, x[0])).join(' or ');
-    if (s === 3) return { next, ok: (m) => next.some((x) => Math.abs(m - x[0]) === 1), why: () => 'had to be a half step above or below ' + names + ', where the next bar starts' };
+    if (s === 3) return { next, ok: (m) => next.some((x) => fillLead(m, x[0])), why: () => 'had to be a half step above or below ' + names + ', where the next bar starts, a whole step above it, or the fifth above it' };
     const fresh = s === 0 && b > 0 && [0, 2].some((x) => { const n = run.bars[b - 1].notes[x]; return !n || n.state === 'no'; }); // a new start after a slip
     return { next, ok: (m) => next.some((x) => x[0] === m) || (fresh && m <= sweepTop() && chordOn(i).pcs.includes(m % 12)), why: () => 'had to be ' + names + ', the next chord tone ' + (next[0][1] > 0 ? 'up' : 'down') };
   }
@@ -259,71 +263,75 @@
   // same, the numbers of a run that was not passed come again (cur.aimRep: this deal has been played before). A run
   // counts only with all of it on, on new numbers (aimFull): anything less is practice, at any tempo.
   const AP_K = ['1', '3', '5', '7'];
-  const apP = () => { const p = prefs.ap = prefs.ap || {}; if (!Array.isArray(p.ks) || !p.ks.length) p.ks = [0]; return p; };
+  // Beat 1 is dealt as often as the masters play each chord tone there (1 Jan 2027, the player's ask; it was a switch,
+  // Records, for an hour, and before that the four came equally often): beat 1 dealt as often as the masters play each chord
+  // tone there. Of the beat 1s that are chord tones in 5,809 bars of two books of transcriptions (this project's own
+  // count, in the reference): the 1 73%, the 3 9%, the 5 16%, the 7 2%. A run with all four numbers on counts.
+  const AP_REC = [71, 10, 17, 2]; // (with Red Mitchell's Four! added the same day: 7,164 bars)
+  const apP = () => { const p = prefs.ap = prefs.ap || {}; if (!Array.isArray(p.ks) || !p.ks.length) p.ks = [0]; p.no3 = false; return p; }; // (no3: beat 3 could be turned off, and beats 2 and 3 were then rests, until 1 Jan 2027, when the player took the switch out; the code for it is still there)
   const aimOn = (s) => s === 0 || s === 3 || !apP().no3; // is beat s + 1 asked for?
-  const aimWheels = () => !!apP().no3 || apP().ks.length < 4 || triOn(), aimFull = () => !aimWheels() && !cur.aimRep;
+  const aimWheels = () => apP().ks.length < 4 || triOn(), aimFull = () => !aimWheels() && !cur.aimRep;
   function dealAim() { // the numbers chosen, equally often; never the same note two bars running (with only two chosen, never three: or they would just take turns). The last bar leads back to the first
     const all = apP().ks, tri = all.filter((k) => k < 3), ks = !triOn() ? all : tri.length ? tri : [0], pc = (b, k) => chordAt(b).pcs[k], most = ks.length > 2 ? 1 : 2; // (Triads: no 7)
     const fits = (o) => o.every((k, b) => { let n = 1; while (n <= most && pc((b + n) % BARS, o[(b + n) % BARS]) === pc(b, k)) n++; return n <= most; });
     let out = [];
     for (let x = 0; x < 500; x++) {
-      const bag = mixed(Array.from({ length: BARS }, (_, b) => ks[b % ks.length])); out = [];
+      const byRec = () => { let x = Math.random() * ks.reduce((a, k) => a + AP_REC[k], 0); return ks.find((k) => (x -= AP_REC[k]) < 0) || ks[0]; };
+      const bag = Array.from({ length: BARS }, byRec); out = [];
       for (let b = 0; b < BARS; b++) {
         const can = most === 1 ? bag.filter((k) => !b || pc(b, k) !== pc(b - 1, out[b - 1])) : bag.filter((k) => b < 2 || pc(b, k) !== pc(b - 1, out[b - 1]) || pc(b, k) !== pc(b - 2, out[b - 2]));
         const from = can.length ? can : bag, k = from[Math.floor(Math.random() * from.length)]; out.push(k); bag.splice(bag.indexOf(k), 1);
       }
-      if (ks.length === 1 || fits(out)) return out;
+      return out; // (the 1 may well come on three bars running; the same note two bars running is still avoided where another is in the bag)
     }
     return out;
   }
   const aimK = (b) => Math.min(cur.aim[b % BARS], chordAt(b).pcs.length - 1), // (a 7 dealt before Triads was turned on: the 5)
      aimTone = (b) => 'the ' + chordAt(b).degs[aimK(b)] + ' of ' + chordAt(b).name + ', ' + chordAt(b).names[aimK(b)];
-  function aimSides(p, ch) { // what beat 3 may be: p itself when it is in ch too, and the nearest notes of ch above and below it
-    const out = ch.pcs.includes(p % 12) ? [p] : []; let u = p + 1, d = p - 1;
-    while (!ch.pcs.includes(u % 12)) u++; while (!ch.pcs.includes(d % 12)) d--;
-    if (u <= HIGH) out.push(u); if (d >= LOW) out.push(d);
-    return out;
-  }
-  // Over and under (prefs.ap.ou, 1 Jan 2027, the player's design): the two notes that lead in are on opposite sides of the
-  // note they lead to. Going up to it from this bar's beat 1, beat 3 is the chord tone above it and beat 4 the half step
-  // below; going down, beat 3 is the chord tone below and beat 4 the half step above. Never the note itself on beat 3.
-  // Which way is the player's choice each bar, by the octave: from a beat 1 that was missed or wrong, or onto its own
-  // pitch, either way is right. (Above then a half step below is Crosby's near-enclosure, Khan 2017, pp. 46-49; the
-  // mirror of it going down is the app's own.)
-  function aimOU(p, ch, one) {
-    const l = aimSides(p, ch).filter((m) => m !== p);
-    return one === null || one === p ? l : l.filter((m) => (p > one ? m > p : m < p));
-  }
+  // What beat 3 may be: any note of its chord, in any octave (1 Jan 2027, the player's ask: the nearest one above or
+  // below the note led to was too hard to find in time, and the masters play any chord tone there: 66% of 5,809 bars
+  // in two books of transcriptions, this project's own count, against 35% for the nearest one). The note led to
+  // itself, when the chord has it, is in the list too: it earns half (see placeAim).
+  function aimSides(p, ch) { const out = []; for (let m = LOW; m <= HIGH; m++) if (ch.pcs.includes(m % 12)) out.push(m); return out; }
   function aimWant(i) {
     const s = i & 3, b = i >> 2, to = s ? b + 1 : b, all = [], narrow = (f) => { const l = all.filter(f); return l.length ? l : all; };
-    const ou = !!apP().ou, n1 = run && run.bars[b] && run.bars[b].notes[0], one = n1 && n1.state === 'ok' ? n1.midi : null, sides = (p, ch) => (ou ? aimOU(p, ch, one) : aimSides(p, ch));
+    const sides = aimSides;
     for (let m = LOW; m <= sweepTop(); m++) if (m % 12 === chordAt(to).pcs[aimK(to)]) all.push(m);
     if (!aimOn(s)) return { ok: () => false, next: [], why: () => 'is a rest' };
     if (s === 1) return { next: [], ok: () => true, key: (m) => m !== (run.bars[b].notes[0] || {}).midi, why: () => '' }; // (beat 3 decides: see aimMid)
-    if (s === 2) return { next: all, ok: (m) => all.some((p) => sides(p, chordOn(i)).includes(m)), key: (m) => all.some((p) => p > LOW && p < sweepTop() && sides(p, chordOn(i)).includes(m) && m <= sweepTop()), /* (key: the octaves a tap may take: with a half step to be had on both sides of the note it leads to) */ why: () => (ou ? 'had to be the note of ' + chordOn(i).name + ' above ' + aimTone(to) + ' when you go up to it, or the one below it when you go down (' + [...new Set(all.flatMap((p) => sides(p, chordOn(i))).map((m) => chordOn(i).scale[m % 12]))].join(' or ') + ')' : 'had to be ' + [...new Set(all.flatMap((p) => aimSides(p, chordOn(i))).map((m) => chordOn(i).scale[m % 12]))].join(' or ') + ', the notes of ' + chordOn(i).name + ' on or nearest to ' + aimTone(to)) };
+    // Beat 3: any chord tone, or a note outside the chord a whole step from the note led to (the run in: beat 4 then has
+    // to be the half step between them). Beat 4: a half step from the note led to, or a whole step above it. Both
+    // widenings are 1 Jan 2027, the player's choice, from the count of the masters' bars: whole step then half step from
+    // one side is their commonest pair (12% of bars), and a whole step above is 16% of their beat 4s. Each is marked W.
+    const stepIn = (m) => all.some((p) => Math.abs(m - p) === 2);
+    if (s === 2) return { next: all, ok: (m) => chordOn(i).pcs.includes(m % 12) || stepIn(m), key: (m) => m <= sweepTop() && (chordOn(i).pcs.includes(m % 12) || stepIn(m)), why: () => 'had to be a chord tone of ' + chordOn(i).name + ' (' + chordOn(i).names.join(', ') + '), or a whole step from ' + aimTone(to) + ' to run in' };
     const n = s === 3 ? run.bars[b].notes[2] : b ? run.bars[b - 1].notes[3] : null, led = !!n && n.state === 'ok';
-    const next = !led ? all : s === 3 ? narrow((p) => sides(p, chordOn(i - 1)).includes(n.midi)) : narrow((p) => Math.abs(p - n.midi) === 1);
-    if (s === 3 && ou && led) return { next, ok: (m) => next.some((p) => m === p - Math.sign(n.midi - p)), why: () => 'had to be a half step ' + (next.some((p) => n.midi > p) ? 'below ' : 'above ') + aimTone(to) + ', on the other side of it from the ' + sweepName(i - 1, n.midi) + ' you played on beat 3' };
-    if (s === 3) return { next, ok: (m) => next.some((p) => Math.abs(m - p) === 1), why: () => 'had to be a half step above or below ' + aimTone(to) + (led ? ', beside the ' + sweepName(i - 1, n.midi) + ' you played on beat 3' : '') };
-    return { next, ok: (m) => next.includes(m), why: () => 'had to be ' + aimTone(to) + (led ? ', a half step from the ' + sweepName(i - 1, n.midi) + ' you led in with' : '') };
+    const thru = s === 3 && led && !chordOn(i - 1).pcs.includes(n.midi % 12); // (beat 3 was a passing note)
+    const next = !led ? all : s === 3 ? (thru ? narrow((p) => Math.abs(p - n.midi) === 2) : all) : narrow((p) => Math.abs(p - n.midi) === 1 || n.midi - p === 2 || n.midi - p === 7 || p - n.midi === 5); // (after the fifth on beat 4, beat 1 is a fifth below it or a fourth above)
+    if (thru) return { next, ok: (m) => next.some((p) => m * 2 === p + n.midi), why: () => 'had to be the half step between the ' + sweepName(i - 1, n.midi) + ' you played on beat 3, which is not in the chord, and ' + aimTone(to) };
+    if (s === 3) return { next, ok: (m) => next.some((p) => Math.abs(m - p) === 1 || m - p === 2 || m - p === 7), why: () => 'had to be a half step above or below ' + aimTone(to) + ', a whole step above it, or the fifth above it' }; // (the fifth: the evening of 1 Jan 2027, the player's choice: a fourth or fifth is 15% of the masters' beat 4s, the most common way in that the exercise left out. Marked V.)
+    return { next, ok: (m) => next.includes(m), why: () => 'had to be ' + aimTone(to) + (led ? ', where the ' + sweepName(i - 1, n.midi) + ' you led in with was going' : '') };
   }
-  // Beat 2 has to lie between beats 1 and 3, so it waits for beat 3 and is judged then (drawn plain until it is), and
+  // Beat 2 is a chord tone, or lies between beats 1 and 3 (the chord tone since 1 Jan 2027, the player's choice, from this
+  // project's count of the masters' bars: between in 65%, a chord tone from outside in most of the rest), so it waits for beat 3 and is judged then (drawn plain until it is), and
   // again if beat 3 is taken back. Beats 1 and 3 on the same note or a half step apart leave nothing between: any note
   // will do. So it will when either of them was missed or wrong: that beat has cost its note already.
   const aimFits = (a, m, c) => Math.abs(a - c) < 2 || (m > Math.min(a, c) && m < Math.max(a, c));
   const aimOcts = (m) => [m, m - 12, m + 12, m - 24, m + 24].filter((x) => x >= LOW && x <= HIGH); // (a tap has no octave of its own: beat 2 takes the one that fits)
   function aimMid(b) {
-    if (written() || !aimOn(1)) return;
+    if (written() || (opt().fill ? !!cur.q : !aimOn(1))) return; // (Walking has the same beat 2 since 1 Jan 2027, the player's ask: before, any note was taken there)
     const [one, n, three] = run.bars[b].notes, i = b * 4 + 1, ch = chordOn(i), ends = [one, three];
     if (!n) return;
-    const known = ends.every((x) => x && x.state === 'ok'), fits = (m) => !known || aimFits(one.midi, m, three.midi);
+    const known = ends.every((x) => x && x.state === 'ok'), fits = (m) => !known || aimFits(one.midi, m, three.midi) || ch.pcs.includes(m % 12); // (or a chord tone, wherever it lies: see above)
+    if (n.raw === undefined) n.raw = n.midi;
     let m = n.raw; n.near = false;
     if (n.kb && !fits(m)) m = aimOcts(m).find(fits) || m;
     if (!fits(m) && n.exact !== undefined && Math.abs(n.exact - m) >= 1 - NEAR) { const alt = m + (n.exact > m ? 1 : -1); if (fits(alt)) { m = alt; n.near = true; } } // (out of tune, but nearly there: see take)
     n.midi = m; n.pc = m % 12; n.k = ch.pcs.indexOf(n.pc); n.state = !known ? 'free' : fits(m) ? 'ok' : 'no';
     if (n.exact !== undefined) n.cents = Math.round((n.exact - m) * 100);
-    n.why = n.state === 'no' ? 'had to be between ' + sweepName(b * 4, one.midi) + ' and ' + sweepName(b * 4 + 2, three.midi) + ', the notes you played on beats 1 and 3' : '';
-    aimShow(i, n.state);
+    n.why = n.state === 'no' ? 'had to be between ' + sweepName(b * 4, one.midi) + ' and ' + sweepName(b * 4 + 2, three.midi) + ', the notes you played on beats 1 and 3, or a chord tone of ' + ch.name : '';
+    if (opt().fill) { const name = ch.scale[n.pc]; show(i, n.state, name, Math.floor(m / 12) - 1 + (name[0] === 'C' && n.pc === 11 ? 1 : 0)); slots[i].append(el('span', 'deg', n.k >= 0 ? ch.degs[n.k] : CL_DEG[(n.pc - ch.root + 12) % 12])); }
+    else aimShow(i, n.state);
     if (n.near) slots[i].classList.add('near');
   }
   // Written (27 Dec 2026, the player's design): every beat of a Top to bottom exercise or Approach notes filled in with
@@ -337,7 +345,7 @@
   const seenLine = () => canWrite() && !cur.next && cur.wSeen === dealKey();
   function written() {
     if (!cur || !cur.wOn || !canWrite()) return null;
-    const key = dealKey() + sweepTop() + (opt().aim && apP().ou ? 'ou' : '') + (triOn() ? 'tri' : '');
+    const key = dealKey() + sweepTop() + (triOn() ? 'tri' : '');
     if (!cur.w || cur.w.key !== key) cur.w = { key, l: writeLine() };
     return opt().aim && apP().no3 ? cur.w.l.map((m, i) => (aimOn(i & 3) ? m : null)) : cur.w.l; // (beat 3 off: the same line without it)
   }
@@ -357,9 +365,19 @@
     if (opt().aim) {
       const ones = (b) => span(LOW, top).filter((m) => m % 12 === chordAt(b).pcs[aimK(b)]);
       let p = pick(ones(0));
-      for (let b = 0; b < BARS; b++) { // every way into the next beat 1: beat 3 beside it (never on it: that earns half), beat 4 a half step from it on either side. Within a sixth of this beat 1 when there is one, and a new note on beat 3
-        const ou = !!apP().ou, ways = ones(b + 1).flatMap((q) => (ou ? aimOU(q, chordOn(b * 4 + 2), p) : aimSides(q, chordOn(b * 4 + 2))).filter((m) => m !== q && m <= top).flatMap((m) => (ou ? [q - Math.sign(m - q)] : [q - 1, q + 1]).filter((h) => h !== m && h >= LOW && h <= top).map((h) => [q, m, h]))); // (over and under: see aimOU)
-        const near = ways.filter(([q, m]) => Math.abs(q - p) <= 9 && m !== p), far = Math.min(...ways.map(([q]) => Math.abs(q - p))), [q, m, h] = pick(near.length ? near : ways.filter(([q]) => Math.abs(q - p) === far)); // (none that near, at an end of the range: the nearest there is)
+      for (let b = 0; b < BARS; b++) { // every way into the next beat 1: beat 3 a chord tone near it (never that note: it earns half), beat 4 a half step from it on either side. Within a sixth of this beat 1 when there is one, and a new note on beat 3
+        // Three kinds of way in, about as often as on the records: a chord tone then a half step (most), a whole step
+        // then the half step from one side with the first note outside the chord, and a chord tone then a whole step
+        // above. The half step comes from below when the line is going up and from above when it is going down three
+        // times in four. Beat 3 stays within a fifth of the note it leads to.
+        const q1 = ones(b + 1), ch3 = chordOn(b * 4 + 2), inr = (x) => x >= LOW && x <= top, cts = (q) => aimSides(q, ch3).filter((m) => m % 12 !== q % 12 && Math.abs(m - q) <= 7 && m <= top);
+        const fam = [q1.flatMap((q) => cts(q).flatMap((m) => [q - 1, q + 1].filter((h) => h !== m && inr(h)).map((h) => [q, m, h]))),
+          q1.flatMap((q) => [2, -2].filter((d) => inr(q + d) && !ch3.pcs.includes((q + d) % 12)).map((d) => [q, q + d, q + d / 2])),
+          q1.flatMap((q) => (inr(q + 2) ? cts(q).filter((m) => m !== q + 2).map((m) => [q, m, q + 2]) : []))];
+        const close = (x) => x.filter(([q, m]) => Math.abs(q - p) <= 9 && m !== p), roll = Math.random();
+        let ways = roll < 0.15 && close(fam[2]).length ? fam[2] : roll < 0.3 && close(fam[1]).length ? fam[1] : fam[0];
+        const side = close(ways).filter(([q, , h]) => (q > p ? h < q : q < p ? h > q : true)); if (side.length && Math.random() < 0.75) ways = side;
+        const near = close(ways), far = Math.min(...ways.map(([q]) => Math.abs(q - p))), [q, m, h] = pick(near.length ? near : ways.filter(([q]) => Math.abs(q - p) === far)); // (none that near, at an end of the range: the nearest there is)
         l[b * 4] = p; l[b * 4 + 1] = mid(p, m, chordOn(b * 4)); l[b * 4 + 2] = m; l[b * 4 + 3] = h; p = q;
       }
       return l;
@@ -464,7 +482,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '1 Jan f'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '1 Jan g'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -670,13 +688,13 @@
     { id: 'tbz', hide: true, side: true, name: 'Top to bottom, zigzag', line: 'A chord tone on every beat, two on and one back: a leap past a chord tone, then the one between the last two notes, through the range and back.', ex: 'sweep', zig: true,
       play: 'Top to bottom, in a zigzag. Start on the note written in the first beat, going the way its arrow points. Beats 2 and 4 leap: past the next chord tone to the one after it, of the chord sounding on that beat. Beats 1 and 3 fill in: the chord tone that lies between the last two notes you played. On C7 going up from C: C G E B♭, then G C B♭ E, and so on, two on and one back; coming down it is the same the other way round. In a bar with two chords that share two notes, a ii–V or a V–I, the leap is two notes on in the six notes the two chords have between them: on Bm7 E7 those are B D E F♯ G♯ A, and from F♯ it goes F♯ A G♯ B, then A D B E, then D F♯ E G♯, every note still a tone of its own chord. When the chord changes on a beat that fills in, the new chord may have two notes between the last two: either is right, and so is the note before last again if the new chord has it too. The line turns where a whole leap no longer fits under your top note (set in Settings) or over F1. The note is exact, octave and all, and nothing is written in. In Real-Time, if you slip, the next note is judged from the notes you played, so carry on from there; or start again on beat 1 of the next bar, where any chord tone is right. In Stepped a wrong note does not move you on: find the right one.',
       why: 'The same chord tones as Top to bottom in a broken order, so that the hand cannot run up one shape: each note has to be found from the two before it. It is the usual way of practising a scale in thirds, done on the chord tones. The exercise is the player’s own design, not a documented habit of the masters.' },
-    { id: 'tbw', demo: [[['C', 2, '1'], ['D', 2, 0], ['E♭', 2, '♭3'], ['E', 2, '½']], [['F', 2, '1'], ['G', 2, 0], ['A', 2, '3'], ['B', 2, '½']], [['B♭', 2, '1']]], links: [[3, 4], [7, 8]], cap: 'In blue: beat 4 is a half step from the next beat 1, from below (E to F) or from above (B to B♭).', name: 'Walking', line: 'Chord tone, any note, chord tone, then a half step above or below the next beat 1. The chord tones on 1 and 3 go up and down through the range, as in 1 and 3.', ex: 'sweep', fill: true,
-      play: '1 and 3, with the rests filled in. Beats 1 and 3 are the same line: start on the note written in the first beat, going the way its arrow points, and each one after it is the next chord tone up (or down) of the chord sounding on that beat, through the whole range, turning at your top note (set in Settings) and at F1. Beat 2 is any note you like: the ring between two lines is a reminder that one between beats 1 and 3 joins them best, but any note is taken. Beat 4 (\u00bd) is a half step above or below the next bar\u2019s beat 1, which is the next chord tone on your way, of the next bar\u2019s chord: so on beat 3 you already have to know where you are going. In Stepped a wrong note does not move you on: find the right one. In Real-Time, after a slip, go back to the line, or carry on from the note you played, or start again on beat 1 of the next bar, where any chord tone is right and the line goes on from it. Beats 1, 3 and 4 are what is scored, three notes a bar; beat 2 cannot be wrong, but leaving it out costs a note. Once played, each note has its octave above it and its number in the chord under it (beat 4 has the \u00bd).',
+    { id: 'tbw', demo: [[['C', 2, '1'], ['D', 2, '2'], ['E♭', 2, '♭3'], ['E', 2, '½']], [['F', 2, '1'], ['C', 3, '5'], ['A', 2, '3'], ['B', 2, '½']], [['B♭', 2, '1']]], links: [[3, 4], [7, 8]], cap: 'Beat 2: a note between (the D), or a chord tone from anywhere (the C, the 5 of F7). In blue: beat 4 is a half step from the next beat 1, from below (E to F) or from above (B to B♭).', name: 'Walking', line: 'Beats 1 and 3 are chord tones, going up and down through the range as in 1 and 3. Beat 2 is any note between them, or any chord tone. Beat 4 leads into the next beat 1: a half step above or below it, a whole step above it (W) or the fifth above it (V).', ex: 'sweep', fill: true,
+      play: '1 and 3, with the rests filled in. Beats 1 and 3 are the same line: start on the note written in the first beat, going the way its arrow points, and each one after it is the next chord tone up (or down) of the chord sounding on that beat, through the whole range, turning at your top note (set in Settings) and at F1. Beat 2 is any note between the ones you play on beats 1 and 3, in the scale or not, or any chord tone, wherever it lies (F C A on F7: up to the 5 and back to the 3); when beats 1 and 3 are the same note or a half step apart, any note will do. It is checked when beat 3 comes. Beat 4 leads into the next bar\u2019s beat 1, which is the next chord tone on your way, of the next bar\u2019s chord: a half step above or below it (\u00bd), a whole step above it (W) or the fifth above it (V), as in Approach notes. So on beat 3 you already have to know where you are going. In Stepped a wrong note does not move you on: find the right one. In Real-Time, after a slip, go back to the line, or carry on from the note you played, or start again on beat 1 of the next bar, where any chord tone is right and the line goes on from it. Beats 1, 3 and 4 are what is scored, three notes a bar; beat 2 earns nothing, but a note that is neither between nor a chord tone, or none at all, costs a note. Once played, each note has its octave above it and its number in the chord under it (beat 4 has its \u00bd, W or V).',
       why: 'It is the plain frame of a walking bar. In counted transcriptions a chord tone falls on beat 3 about four times in five, and the last beat is a half or whole step from the next downbeat about two times in three. The masters do not climb through the whole range like this: that part is the drill.' },
-    { id: 'ap', demo: [[['G', 2, '5'], ['F', 2, 0], ['C', 2, '1'], ['D', 2, '½']], [['E♭', 2, '♭7'], ['G', 2, 0], ['C', 3, '5'], ['B', 2, '½']], [['B♭', 2, '1']]], links: [[2, 3, 4], [6, 7, 8]], cap: 'In blue: a chord tone, then a half step, into the next beat 1. From below into E♭, then from above into B♭: either side is right.', ou: { demo: [[['C', 2, '1'], ['F', 2, 0], ['B♭', 2, '♭7'], ['G♯', 2, '½']], [['A', 2, '3'], ['G', 2, 0], ['C', 2, '5'], ['E♭', 2, '½']], [['D', 2, '3']]], cap: 'In blue, with Over/under on: going up to A, the chord tone over it, then the half step under. Going down to D, the chord tone under it, then the half step over.' }, name: 'Approach notes', line: 'Beat 1 is a chord tone the app picks. Beat 2 is any note between beats 1 and 3. Then two notes lead into the next beat 1: the nearest chord tone above or below it (or the same note, if both chords have it, for half a point), and a half step above or below it.', ex: 'sweep', aim: true,
-      play: 'The number on beat 1 is the chord tone to play: 1, 3, 5 or 7, picked at random, new each run. Beat 2 is any note between the ones you play on beats 1 and 3, in the scale or not; when those two are the same note or a half step apart there is nothing between them, so any note will do. It is checked when beat 3 comes. Beats 3 and 4 lead into the next bar\u2019s beat 1, so look one bar ahead. Beat 3 is a chord tone of the chord you are on, the nearest one above or below that next note, or the same note when it is in both chords. That one turns purple and earns half a point: it connects the chords, but it gives the next note away. Beat 4 (\u00bd) is a half step above or below it. Say G7 goes to C\u25b37 and the next number is 3, an E: beat 3 is F or D, beat 4 is F or E\u266d. If the next number is 5, a G, which G7 has too, beat 3 can also be that G, for half a point. Coming from both sides (D then F, or F then E\u266d) surrounds the note. The octave is up to you, anywhere from F1 to your top note, but the three have to be together: beat 3 on or beside the note you are going to, beat 4 a half step from it, and then that very note on beat 1. The number under ct and under the \u00bd is the note you are going to: ct over a 3 is the chord tone nearest to the next chord\u2019s 3. The ring between two lines on beat 2 means a note between the ones on either side; the last bar leads back to bar 1. In Stepped a wrong note does not move you on. In Real-Time, after a slip, beat 1 of the next bar is right in any octave. Beats 1, 3 and 4 are what is scored, three notes a bar; beat 2 earns nothing, but a note that is not between, or none at all, costs a note.',
-      wheels: 'The row of buttons makes the exercise easier. Beat 3 ct turns the chord tone on beat 3 on or off: with it off, beats 2 and 3 are rests, you only play the half step into the next number, and a note on a rest costs nothing. 1, 3, 5 and 7 are the chord tones beat 1 is picked from: start with the 1, then try the 3 alone, then mix them. Turning beat 3 on or off keeps the numbers, so you can play one set without it, then with it. Same again: after a run under 90% you get the same numbers back until you pass them; turned on after such a run, it brings back the ones you just missed. All of this is practice, at any tempo, and is not counted. To pass a tempo, play it with beat 3 and 1, 3, 5 and 7 all on, on new numbers. Starting from the target and adding the approach behind it is Hal Galper\u2019s idea (Forward Motion); using it for walking bass is this app\u2019s.',
-      why: 'The teachers put chord tones on 1 and 3 and the notes that connect on 2 and 4: Pinheiro read ten walking methods and found them all agreeing on it. In the FiloBass transcriptions a half step is the commonest way into a new chord, 47.7% of the time, a little more often from above than from below. Coming from both sides is an enclosure: Khan documents it in Israel Crosby\u2019s lines, mostly a whole step above and then a half step below. The random numbers and a half step every time are the drill, not a habit of the masters.' },
+    { id: 'ap', demo: [[['C', 2, '1'], ['D', 2, '2'], ['B♭', 2, '♭7'], ['G♯', 2, '½']], [['A', 2, '3'], ['F', 2, '1'], ['C', 3, '5'], ['B', 2, '½']], [['B♭', 2, '1']]], links: [[2, 3, 4], [6, 7, 8]], cap: 'Beat 2: a note between (the D), or a chord tone from anywhere (the F, the 1 of F7). In blue: a chord tone, then a half step, into the next beat 1. Over and under into A (B♭ above it, then G♯ below), then both from above into B♭.', name: 'Approach notes', line: 'Beat 1 is a chord tone the app picks, the 1 most often, as on the records. Beat 2 is any note between beats 1 and 3, or any chord tone. Then two notes lead into the next beat 1: any chord tone above or below it (the same note, if both chords have it, earns half a point), and a half step above or below it. Three more ways in are taken: on beat 3 a whole step from the next beat 1 that beat 4 carries on by half step (W), and on beat 4 a whole step above (W) or the fifth above (V).', ex: 'sweep', aim: true,
+      play: 'The number on beat 1 is the chord tone to play: 1, 3, 5 or 7, picked at random, new each run. Beat 2 is any note between the ones you play on beats 1 and 3, in the scale or not, or any chord tone, wherever it lies (C G E on C7: up to the 5 and back to the 3). It is checked when beat 3 comes. Beats 3 and 4 lead into the next bar’s beat 1, so look one bar ahead. Beat 3 is any chord tone of the chord you are on, above or below that next note. If it is that very note, which both chords then have, it turns purple and earns half a point: it connects the chords, but it gives the next note away. Beat 4 (½) is a half step above or below the next note. Say G7 goes to C△7 and the next number is 3, an E: beat 3 is G, B, D or F, beat 4 is F or E♭. If the next number is 5, a G, beat 3 can also be that G, for half a point. Coming from both sides (D then F, or F then E♭) surrounds the note. Two more ways in are taken, because the masters use them, and each is marked W under the note. On beat 3, a note that is not in the chord, if it is a whole step from the next note and beat 4 is then the half step between them: F♯ then F into E, or D then E♭ into E. On beat 4, a whole step above the next note: F♯ into E. Beat 4 may also be the fifth above the next note, marked V: B into E, or the G of G7 into a C. Nothing else is taken: not a whole step below on beat 4, not any other leap into the next bar, not a note outside the chord on beat 3 that does not run in. Beat 1 is dealt as often as the masters play each chord tone there: the 1 about seven times in ten, then the 5, the 3 and now and then the 7. The octave is up to you, anywhere from F1 to your top note, but beat 4 and the next beat 1 belong together: a half step apart (or the whole step, or the fifth, that you played). A plain number under a note is that note’s own number in its chord; the number after the arrow under beat 4 (→3) is the note you are going to. Before it is played, beat 4 shows only the arrow and the number; once played it has ½ or W in front. Beats 2 and 3 have no mark before they are played: they are the same in every bar. The last bar leads back to bar 1. In Stepped a wrong note does not move you on. In Real-Time, after a slip, beat 1 of the next bar is right in any octave. Beats 1, 3 and 4 are what is scored, three notes a bar; beat 2 earns nothing, but a note that is neither between nor a chord tone, or none at all, costs a note.',
+      wheels: 'The row of buttons makes the exercise easier. 1, 3, 5 and 7 are the chord tones beat 1 is picked from: start with the 1, then try the 3 alone, then mix them. With all four on, the 1 comes about seven times in ten, then the 5, the 3 and now and then the 7, as the masters play beat 1. Same again: after a run under 90% you get the same numbers back until you pass them; turned on after such a run, it brings back the ones you just missed. With fewer than four numbers, or with Same again\u2019s repeat, it is practice, at any tempo, and is not counted. To pass a tempo, play it with 1, 3, 5 and 7 all on, on new numbers. Starting from the target and adding the approach behind it is Hal Galper\u2019s idea (Forward Motion); using it for walking bass is this app\u2019s.',
+      why: 'The teachers put chord tones on 1 and 3 and the notes that connect on 2 and 4: Pinheiro read ten walking methods and found them all agreeing on it. In the FiloBass transcriptions a half step is the commonest way into a new chord, 47.7% of the time, a little more often from above than from below. Coming from both sides is an enclosure: Khan documents it in Israel Crosby\u2019s lines, mostly a whole step above and then a half step below. Beat 1 is dealt as the masters play it: the 1 on most downbeats.' },
     { id: 'ds', hide: true, name: 'Double Stops', who: 'Scott LaFaro', degs: 'Two notes at once on every chord: the root with its 5th, then the root with its 10th, turn about', pat: [[]], ds: true,
       play: 'Every chord has one pair of notes, drawn as a stack: the low note at the bottom, the high one above it. Play both strings at once on the chord\u2019s first beat and let them ring; a chord that has a whole bar rings through it. The low note is written by its number and the high one with a +: +5 is the 5th above the low note, +10 the 3rd an octave higher. The low note can be in any octave; the high one has to be that distance above it. The app listens for both notes about half a second after you strike them, so the stack fills in a moment late. If only one is heard, it says which. The two pairs take turns from chord to chord, and the next run starts with the other one, so every chord gets both; a 10th that would go over your top note (set in Settings) is a 5th instead. A note heard on a rest is grey and costs nothing. The menus pick the pairs (5ths and 10ths, 5ths alone, 10ths alone, or octaves and 4ths) and how they are played: both at once, or one after the other (the low note on the first beat, the high one on the next, over the low one still ringing). An octave struck at once cannot be told from its low note alone, so there only the low note is checked. With the screen keys, tap the low note.',
       why: 'In the transcriptions of LaFaro\u2019s 1961 trio playing in the player\u2019s library, the double stops are 5ths (36%), octaves (23%), 4ths (22%) and 10ths (10%); plain 3rds are under 2%, and what sounds like thirds on My Foolish Heart is 10ths. He used them in ballads, ostinatos and fills, not while walking. The app hears one note at a time, so the pair is played one note after the other with the first left ringing: that way of practising is the app\u2019s own, not his.',
@@ -1389,7 +1407,7 @@
   // E.links: runs of beats (bar * 4 + beat) drawn in blue and joined by a line, to show what leads where; E.cap says it in words.
   const DEMO_CH = ['Cm7', 'F7', 'B♭△7'], DEMO_TAIL = 46, DEMO_TOP = 50;
   function demoOf(E, width) {
-    if (E.ou && apP().ou) E = { ...E, ...E.ou }; // (Approach notes with Over/under on has its own example)
+
     const tail = E.demo.length > 2 ? DEMO_TAIL : 0, hot = (E.links || []).flat();
     const S = window.RP.score, box = el('span', 'ex-demo'), w = Math.min(300 + tail, width), each = (w - S.CLEF - tail) / 2, mid = MID_SVG.replace(/^<svg[^>]*>|<\/svg>$/g, '');
     const names = el('span', 'ex-demo-ch'), bars = el('span', 'ex-demo-bars');
@@ -1410,6 +1428,35 @@
     if (E.cap) box.append(el('span', 'ex-demo-cap', E.cap));
     return box;
   }
+  // What each beat takes (1 Jan 2027, the player's ask): the first thing on the home page's (i) page. Each way a beat can be
+  // right has a line of its own on Cm7 | F7 into B♭△7, drawn as the cards' examples are (demoOf), with the note in
+  // question in blue. [title, what it says, bars, the beats in blue, who takes it]
+  const BEAT_A = [[['C', 2, '1'], ['D', 2, '2'], ['E♭', 2, '♭3'], ['E', 2, '½']], [['F', 2, '1'], ['C', 3, '5'], ['A', 2, '3'], ['B', 2, '½']], [['B♭', 2, '1']]];
+  const BEAT_INFO = [
+    ['Beat 1', [
+      ['A chord tone', 'The 1, 3, 5 or 7 of the chord. In 1 and 3 and in Walking it is the next one along the line, going up or down. In Approach notes it is the number the app deals. In Free play it is any of them.', BEAT_A, [[0], [4], [8]]]]],
+    ['Beat 2', [
+      ['A note between beats 1 and 3', 'Any note, in the scale or not, that lies between them: here D, between C and E♭.', BEAT_A, [[1]]],
+      ['Or any chord tone', 'From wherever it lies, beyond beat 3 too: here C, the 5 of F7, above the A on beat 3.', BEAT_A, [[5]]]]],
+    ['Beat 3', [
+      ['A chord tone', 'Any chord tone: here E♭, then A. In Walking it is the next chord tone along the line.', BEAT_A, [[2], [6]]],
+      ['The next beat 1 itself', 'When both chords have the note: here E♭, the ♭3 of Cm7 and the ♭7 of F7. In Approach notes it is purple and earns half a point, as it gives the next number away.', [[['C', 2, '1'], ['G', 2, '5'], ['E♭', 2, '♭3'], ['D', 2, '½']], [['E♭', 2, '♭7'], ['F', 2, '1'], ['A', 2, '3'], ['B', 2, '½']], [['B♭', 2, '1']]], [[2], [4]]],
+      ['A run in, marked W', 'Approach notes and Free play: a note outside the chord a whole step from the next beat 1, if beat 4 is then the half step between them: here B, B♭, A.', [[['C', 2, '1'], ['E♭', 2, '♭3'], ['B', 2, 'W'], ['B♭', 2, '½']], [['A', 2, '3'], ['F', 2, '1'], ['C', 3, '5'], ['B', 2, '½']], [['B♭', 2, '1']]], [[2, 3, 4]]]]],
+    ['Beat 4', [
+      ['A half step below the next beat 1', 'Here E into F.', BEAT_A, [[3, 4]]],
+      ['Or a half step above it', 'Here B into B♭.', BEAT_A, [[7, 8]]],
+      ['Or a whole step above it, marked W', 'Here G into F.', [[['C', 2, '1'], ['D', 2, '2'], ['E♭', 2, '♭3'], ['G', 2, 'W']], [['F', 2, '1'], ['C', 3, '5'], ['A', 2, '3'], ['B', 2, '½']], [['B♭', 2, '1']]], [[3, 4]]],
+      ['Or the fifth above it, marked V', 'Here C into F, then F into B♭.', [[['C', 2, '1'], ['E♭', 2, '♭3'], ['G', 2, '5'], ['C', 3, 'V']], [['F', 2, '1'], ['C', 3, '5'], ['A', 2, '3'], ['F', 2, 'V']], [['B♭', 2, '1']]], [[3, 4], [7, 8]]]]]];
+  function beatInfo(box) {
+    box.append(el('h3', '', 'What each beat takes'), el('p', '', 'Walking, Approach notes and Free play have the same rules for each beat, with two things of their own: 1 and 3 and Walking follow a line up and down on beats 1 and 3, and Approach notes is dealt its beat 1. 1 and 3 has rests on beats 2 and 4. Free play is scored on how close each note comes to these rules. Every example is on Cm7 | F7 going to B♭△7, with the note in question in blue and each note\u2019s number under it. Any octave will do, up to the top note in Settings.'));
+    const w = Math.min(346, (box.clientWidth || 346) - 8);
+    BEAT_INFO.forEach(([beat, ways]) => {
+      box.append(el('h3', 'beat-h', beat));
+      ways.forEach(([title, text, demo, links]) => { const p = el('p', 'beat-p'); p.append(el('b', '', title + '. '), text); box.append(p, demoOf({ demo, links }, w)); });
+    });
+    box.append(el('h3', 'beat-h', 'Not taken'), el('p', '', 'A note on beat 1 or 3 that is not in the chord (but for the run in), a beat 2 that is neither between nor a chord tone, a beat 4 that is none of the four ways in (a whole step below among them), and a silent beat. In Walking and Approach notes each costs that one note. Free play gives part of a point for coming close: on beats 1 and 3 the 6th or 9th earns three quarters and another note of the scale half, on beats 2 and 4 another note of the scale earns half, and a note outside the scale that fits no rule earns nothing. The same note as the beat before earns half of what it would.'),
+      el('p', '', 'Where the rules come from: this project\u2019s own count of 7,214 walking bars in three books of transcriptions. Beat 2 is between beats 1 and 3 or a chord tone in 93% of them, beat 3 a chord tone in two thirds, and beat 4 a half step from the next beat 1 in just over half, a whole step above it in 17% and a fourth or fifth away in 15%. The masters play more than this: these are the commonest ways, chosen so that what is practised is what is most often heard.'));
+  }
   function renderExHome() {
     const box = $('tunes');
     if (!prefs.pins) { prefs.pins = focusTunes().map((o) => o.key); save('tracker-prefs', prefs); }
@@ -1422,15 +1469,15 @@
     const key = homeTune;
     { // Free play, first (the player's wish): not an exercise to pass, so it has no tempos to tick off
       const row = el('section', 'exrow'), top = el('button', 'exhead'), l = freeList(key).filter((r) => typeof r.d === 'string'), x = l[l.length - 1];
-      top.append(el('b', '', 'Free play'), el('span', 'work-where', 'Play along with the track, any notes, as many times round as you like. Scored on how close you stay to the chords and scales.'), el('span', 'work-val', x ? 'Last score ' + x.score + ' · ' + agoLine(x.d) + ' · ' + l.length + (l.length === 1 ? ' run' : ' runs') : 'Not played yet'));
+      top.append(el('b', '', 'Free play'), el('span', 'work-where', 'Play along with the track, any notes, as many times round as you like. Scored on how close you come to the rules of Walking and Approach notes.'), el('span', 'work-val', x ? 'Last score ' + x.score + ' · ' + agoLine(x.d) + ' · ' + l.length + (l.length === 1 ? ' run' : ' runs') : 'Not played yet'));
       top.onclick = () => openFree(key);
       row.append(top); if (x) row.append(freeLastBtn(key, true)); box.append(row);
     }
     { const x = tuneOf(key).t.sb, said = x && sbChanged(x); if (said) box.append(el('p', 'tune-locked', said)); }
     EXL.forEach((E, i) => {
       const open = exOpen(key, i), row = el('section', 'exrow') /* (never greyed out: Stepped and 60 are always open) */, top = el('button', 'exhead'), t = topPassed(key, E.id), lp = lastPass(key, E.id), n = EXSTAGES.find((x) => !passedAt(key, E.id, x));
-      top.append(el('b', '', E.name + (E.who ? ' · ' + E.who : '')), el('span', 'work-where', E.degs ? E.degs : E.line));
-      if (E.demo) top.append(demoOf(E, box.clientWidth - 24));
+      // A card is the exercise's name and an example of it, two bars on Cm7 | F7, with no words (the evening of 1 Jan 2027, the player's design; the words it had, E.line, and the example's caption, E.cap, are at the top of the exercise's own (i) page). An exercise with no example keeps its words.
+      top.append(el('b', '', E.name + (E.who ? ' · ' + E.who : '')), E.demo ? demoOf({ demo: E.demo, links: E.links }, box.clientWidth - 24) : el('span', 'work-where', E.degs ? E.degs : E.line));
       top.append(el('span', 'work-val', !open ? 'Stepped and 60 are open. 80 and up open when ' + EXL[exGate(i)].name + ' is passed at any tempo' : !t ? 'Not passed yet' : 'Passed up to ' + (t === 's' ? 'Stepped' : t) + ' · last passed ' + agoLine(lp) + (n ? '' : ' · done')));
       top.onclick = goTex(key, E.id, open ? n || EXSTAGES[EXSTAGES.length - 1] : EX_FREE.find((x) => !passedAt(key, E.id, x)) || 's');
       const chips = el('div', 'chips');
@@ -2252,7 +2299,7 @@
     const p = $('why-here'), w = cur && cur.work, ws = !w && cur && cur.tune ? openWork(cur.key) : [];
     p.hidden = !w && !ws.length && !(cur && cur.tune);
     p.textContent = '';
-    if (cur && cur.fp) { p.hidden = false; const l = freeList(cur.fp.key), x = l[l.length - 1]; p.append('Play along, any notes. No pass or fail: the closer to the chords and scales, the higher the score.' + (x ? ' Last run: ' + x.score + '.' : '')); return; }
+    if (cur && cur.fp) { p.hidden = false; const l = freeList(cur.fp.key), x = l[l.length - 1]; p.append('Play along, any notes. No pass or fail: the closer to the rules of Walking and Approach notes, the higher the score.' + (x ? ' Last run: ' + x.score + '.' : '')); return; }
     if (cur && cur.tex) { // the exercise list: what this is, and where it stands
       const T = cur.tex, E = exDef(T.id), done = cur.quiz ? [] : EXSTAGES.filter((x) => passedAt(T.key, T.id, x));
       p.hidden = false;
@@ -2260,13 +2307,13 @@
       if (written()) { p.append(el('b', '', 'Written. '), 'Play the notes on the page, each in its own octave. Any tempo. It is practice: it does not pass one.'); return; }
       if (E.aim && aimWheels()) { // (the training wheels are on)
         const a = apP(), ks = a.ks.map((k) => AP_K[k]).join(', ');
-        p.append(el('b', '', 'Practice. '), 'Beat 1 the number (' + ks + ')' + (a.no3 ? ', beat 4 a half step above or below the next one.' : ', beat 2 any note between beats 1 and 3, ' + (a.ou ? 'beat 3 the chord tone over the next one when you go up to it, under it when you go down, beat 4 a half step on the other side.' : 'beat 3 the nearest chord tone above or below the next one (or the same note, half a point), beat 4 a half step above or below it.')) + ' Any tempo. To pass one, turn on beat 3 and 1, 3, 5 and 7' + (triOn() ? ', and Chord tones in place of Triads.' : '.'));
+        p.append(el('b', '', 'Practice. '), 'Beat 1 the number (' + ks + ')' + (a.no3 ? ', beat 4 a half step above or below the next one.' : ', beat 2 any note between beats 1 and 3 or any chord tone, ' + 'beat 3 any chord tone above or below the next one (the same note: half a point), beat 4 a half step above or below it. Also taken: a whole step on beat 3 that beat 4 carries on (W), and on beat 4 a whole step above (W) or the fifth above (V).') + ' Any tempo. To pass one, turn on 1, 3, 5 and 7' + (triOn() ? ', and Chord tones in place of Triads.' : '.'));
         return;
       }
       if (seenLine()) { p.append(el('b', '', 'Practice. '), 'You have seen this line written, so this run does not count. Tap New line for one that does.'); return; }
       if (cur.quiz && cur.quiz.part) { const P = cur.quiz.part; p.append(el('b', '', E.name + '. '), cur.name + (P.ever ? ', round and round until you tap Stop' : P.reps > 1 ? ', ' + P.reps + ' times round' : '') + ': ' + partChords(P).join(' ') + '. ' + (P.ever ? 'Each set of ' + BARS + (BARS > 1 ? ' bars' : ' bar') + ' is scored by itself, and Stop shows the last full one. Practice: nothing is passed.' : F_PCT + ' of the notes passes and moves you up a tempo.')); return; }
       if (cur.quiz) { p.append(el('b', '', E.name + '. '), (cur.quiz.moves ? movesName(cur.quiz.moves) + ', ' + movesLen(cur.quiz.moves) + ': ' + moveChords(cur.quiz.moves) : cur.quiz.set.map((key) => chordByKey(key).name).join(', ')) + (cur.quiz.vary ? ', in a new order each run. ' : '. ') + F_PCT + ' of the notes passes and moves you up a tempo.'); return; }
-      p.append(E.who ? el('b', '', E.who + '. ') : '', (E.degs ? E.degs + '. ' : E.aim && apP().ou ? 'Beat 1 the number, beat 2 any note between beats 1 and 3. Over and under: going up to the next beat 1, beat 3 is the chord tone over it and beat 4 the half step under it; going down, beat 3 is the chord tone under it and beat 4 the half step over. ' : E.aim ? 'Beat 1 the number, beat 2 any note between beats 1 and 3, beat 3 the nearest chord tone above or below the next beat 1, or the same note if both chords have it (half a point), beat 4 a half step above or below it. ' : E.updown ? 'Start on the note written, then each new climb (↑) on any chord tone between ' + CL_RANGE + '. ' : '') + (done.length ? 'Passed: ' + done.map((x) => (x === 's' ? 'Stepped' : x)).join(', ') + '.' : 'Not passed yet.') + ' ' + F_PCT + ' of the notes passes.');
+      p.append(E.who ? el('b', '', E.who + '. ') : '', (E.degs ? E.degs + '. ' : E.aim ? 'Beat 1 the number, beat 2 any note between beats 1 and 3 or any chord tone, beat 3 any chord tone above or below the next beat 1 (the same note, if both chords have it, earns half a point), beat 4 a half step above or below it. Also taken: a whole step on beat 3 that beat 4 carries on (W), and on beat 4 a whole step above (W) or the fifth above (V). ' : E.updown ? 'Start on the note written, then each new climb (↑) on any chord tone between ' + CL_RANGE + '. ' : '') + (done.length ? 'Passed: ' + done.map((x) => (x === 's' ? 'Stepped' : x)).join(', ') + '.' : 'Not passed yet.') + ' ' + F_PCT + ' of the notes passes.');
       return;
     }
     if (cur && cur.names && cur.names.set) { p.hidden = false; p.append(cur.names.set.map((key) => chordByKey(key).name).join(', ') + '. Play the nearest one up, through your range, then down: an arrow shows each turn. ' + F_PCT + ' passes.'); return; }
@@ -2320,7 +2367,7 @@
   // Approach notes the chord tones are the 1, 3 and 5 only, so there is less to find. Every chord the page asks for is
   // then its triad (triOf: the same chord with its first three notes), and the exercises follow without knowing. Practice
   // only: nothing is passed and every tempo is open. (Magnusson teaches triads first, with "no other tones allowed".)
-  const canTri = () => !!(cur && cur.tex && exercise().sweep && (opt().half || opt().fill || opt().aim)), triOn = () => canTri() && !!prefs.tri;
+  const canTri = () => false, /* (the Triads button was taken out the day it was made, at the player's ask: the exercises always use the whole chord. Its code stays; to bring it back: !!(cur && cur.tex && exercise().sweep && (opt().half || opt().fill || opt().aim))) */ triOn = () => canTri() && !!prefs.tri;
   const TRI = new WeakMap(), triOf = (ch) => { if (!ch || !ch.pcs || ch.pcs.length < 4) return ch; if (!TRI.has(ch)) TRI.set(ch, { ...ch, pcs: ch.pcs.slice(0, 3), degs: ch.degs.slice(0, 3), names: ch.names.slice(0, 3) }); return TRI.get(ch); };
   const halfAt = (b) => { const h = cur.half ? cur.half[b % cur.half.length] : null; return h && triOn() ? triOf(h) : h; }, chordOn = (i) => ((i & 3) >= 2 && halfAt(i >> 2)) || chordAt(i >> 2);
   const chordAt = (b) => (cur.prog ? (triOn() ? triOf(cur.prog[b % cur.prog.length]) : cur.prog[b % cur.prog.length]) : cur); // the chord bar b is on (a progression is four bars, round and round; a tune is its chorus)
@@ -2589,9 +2636,7 @@
     const box = $('ap-row'), P = apP(); box.hidden = !(cur && opt().aim); box.textContent = '';
     if (box.hidden) return;
     const redo = (deal) => { save('tracker-prefs', prefs); if (deal && cur.quiz) cur.next = quizDeal(); else if (deal) { cur.aim = dealAim(); cur.aimRep = false; cur.aimMiss = null; } whyHere(); buildBars(); say(''); $('score').hidden = true; renderPrefs(); };
-    const group = (label, l) => { const g = el('div', 'apg'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); l.forEach(([txt, on, name, fn]) => { const b = el('button', on ? 'on' : '', txt); b.setAttribute('aria-pressed', !!on); b.setAttribute('aria-label', name); b.title = name; b.disabled = !!run || (txt === '7' && triOn()); b.onclick = fn; g.append(b); }); box.append(g); };
-    group('Beat 3', [['Beat 3 ct', !P.no3, 'A chord tone on beat 3, and a note before it on beat 2 (off: both are rests)', () => { P.no3 = !P.no3; redo(); }]]); // (the numbers stay: one set can be played without beat 3, then with it)
-    group('Over and under', [['Over/under', !!P.ou, 'Over and under: going up to the next beat 1, beat 3 is the chord tone above it and beat 4 the half step below; going down, the other way round', () => { P.ou = !P.ou; redo(); }]]);
+    const group = (label, l) => { const g = el('div', 'apg' + (label === 'Chord tones for beat 1' ? ' nums' : '')); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); l.forEach(([txt, on, name, fn]) => { const b = el('button', on ? 'on' : '', txt); b.setAttribute('aria-pressed', !!on); b.setAttribute('aria-label', name); b.title = name; b.disabled = !!run || (txt === '7' && triOn()); b.onclick = fn; g.append(b); }); box.append(g); };
     group('Chord tones for beat 1', AP_K.map((t, k) => [t, P.ks.includes(k), 'Beat 1 may be the ' + t, () => { const l = P.ks.includes(k) ? P.ks.filter((x) => x !== k) : P.ks.concat(k).sort(); if (l.length) { P.ks = l; redo(true); } }])); // (one always stays on)
     group('Repeat', [['Same again', P.same, 'After a run under ' + F_PCT + ', the same numbers again', () => { P.same = !P.same; if (P.same && cur.aimMiss) { cur.aim = cur.aimMiss; cur.aimRep = true; cur.next = null; redo(); } else if (!P.same && cur.aimRep) redo(true); else { save('tracker-prefs', prefs); apRow(); } }]]);
   }
@@ -2956,6 +3001,7 @@
     if (slots[nowSlot]) slots[nowSlot].classList.remove('now');
     if (slots[i]) slots[i].classList.add('now');
     nowSlot = i;
+    if (run && slots[i]) for (let j = (i >> 2) * 4; j < (i >> 2) * 4 + 4; j++) { const t = slots[j]; if (t && t.dataset.turn && !t.querySelector('.tn') && ![...t.children].some((e) => !e.matches('.ghost'))) t.append(el('small', 'ghost tn', t.dataset.turn)); } // (the turn-round arrow of this bar, now that it has begun)
     // On a short screen the bars scroll inside their own box: keep the bar being played, and the one after it, in view.
     const box = $('bars');
     if (i >= 0 && box.scrollHeight > box.clientHeight) [Math.min((i >> 2) + 1, BARS - 1), i >> 2].forEach((b) => barEls[b] && barEls[b].parentElement.scrollIntoView({ block: 'nearest' }));
@@ -2992,7 +3038,8 @@
   // heading, the next bar's number, is only under beat 4 and always has an arrow (→3); it stays when the beat is played,
   // written or shown by Fix mistakes. (Before, it stood as a plain number under beats 3 and 4 and went when they were played.)
   const aimTo = (i) => (cur && opt().aim && (i & 3) === 3 ? [el('span', 'deg to', '\u2192' + chordAt((i >> 2) + 1).degs[aimK((i >> 2) + 1)])] : []);
-  const wrDeg = (i, k, pc, ch) => ((opt().fill || opt().aim) && (i & 3) === 3 ? HALF : k >= 0 ? ch.degs[k] : CL_DEG[(pc - ch.root + 12) % 12]); // (the number under a written note)
+  const wrW = (i, k) => { const W = written(), t = i & 3; return !!(cur && opt().aim && ((t === 2 && k < 0) || (t === 3 && W && W[i] - W[(i + 1) % W.length] === 2))); }; // (Approach notes: a whole step, on beat 3 running in or on beat 4 from above)
+  const wrDeg = (i, k, pc, ch) => (wrW(i, k) ? 'W' : (opt().fill || opt().aim) && (i & 3) === 3 ? HALF : k >= 0 ? ch.degs[k] : CL_DEG[(pc - ch.root + 12) % 12]); // (the number under a written note)
   function show(i, cls, name, octave) {
     const s = slots[i];
     s.textContent = ''; s.className = 'slot' + (cls ? ' ' + cls : '') + (i === nowSlot ? ' now' : '');
@@ -3010,11 +3057,14 @@
     if (!cls && !name && cur && ex.line && lineAt(i).label) s.append(el('span', 'ghost', lineAt(i).label)); // every note of the line is written in
     // (Top to bottom shows nothing but its start note: finding the rest is the exercise. What a note had to be is said after, on the bar.)
     if (!cls && !name && (ex.sweep || ex.updown) && cur && cur.start && i === 0) s.append(el('span', 'ghost', noteAs(chordOn(0), cur.start.midi)), el('small', 'ghost', cur.start.dir > 0 ? '↑' : '↓'));
+    // The turn-round (1 Jan 2027, the player's ask): in 1 and 3 and in Walking, an arrow on the note where the line turns, the last one before it goes the other way, as the start note has. It is the line played right from the start note: after a slip the line goes on from the note played, and may turn somewhere else.
+    if (!cls && !name && ex.sweep && cur && (opt().half || opt().fill) && !written() && i && !(i & 1)) { const P = sweepPath(), nx = P[i + 2]; delete s.dataset.turn; if (nx && nx.dir !== P[i].dir) { s.dataset.turn = nx.dir > 0 ? '↑' : '↓'; if (run && nowSlot >= 0 && (nowSlot >> 2) === (i >> 2)) s.append(el('small', 'ghost tn', s.dataset.turn)); } } // (kept on the slot and drawn only once its bar is the one being played, the player's ask: see markNow)
     if (!cls && !name && ex.sweep && cur && opt().half && (i & 1)) { const g = el('span', 'ghost restg'); g.innerHTML = REST_SVG; s.append(g); } // two a bar: beats 2 and 4 are rests
-    if (!cls && !name && ex.sweep && cur && opt().fill && i) { const g = el('span', 'ghost', (i & 3) === 3 ? HALF : 'ct'); if ((i & 3) === 1) { g.className = 'ghost midg'; g.innerHTML = MID_SVG; } s.append(g); } // walking: chord tone, a note between (any is taken), chord tone, the half step into the next bar
+    // (Walking had ct, a ring between two lines and ½ on its empty beats, and Approach notes the ring and ct, until 1 Jan 2027: the player and the app agreed that marks that are the same in every bar say nothing. What stays is what changes: the start note and its arrow, the number dealt, the number led to, and a rest.)
     if (!cls && !name && ex.sweep && cur && opt().aim) { // approach notes: the number asked, a note between, chord tone, half step (the last with the number it leads to under it, after an arrow, so the target is in sight)
-      const t = i & 3, g = el('span', 'ghost' + (!aimOn(t) ? ' restg' : t === 1 ? ' midg' : '')); if (!aimOn(t)) g.innerHTML = REST_SVG; else if (t === 1) g.innerHTML = MID_SVG; else g.textContent = t === 0 ? chordAt(i >> 2).degs[aimK(i >> 2)] : t === 2 ? 'ct' : HALF;
-      s.append(g); if (t === 3) s.append(el('small', 'ghost', '\u2192' + chordAt((i >> 2) + 1).degs[aimK((i >> 2) + 1)])); // (see aimTo)
+      const t = i & 3, g = el('span', 'ghost' + (!aimOn(t) ? ' restg' : t === 1 ? ' midg' : '')); if (!aimOn(t)) g.innerHTML = REST_SVG; else if (t === 1) g.innerHTML = MID_SVG; else g.textContent = t === 0 ? chordAt(i >> 2).degs[aimK(i >> 2)] : t === 2 ? 'ct' : '';
+      if (!aimOn(t) || t === 0) s.append(g); if (t === 3) // (beat 4 has only the arrow and the number it leads to until it is played: a half step, a whole step above and the fifth above are all taken, and the note then says which, with its ½, W or V)
+        s.append(el('small', 'ghost', '\u2192' + chordAt((i >> 2) + 1).degs[aimK((i >> 2) + 1)])); // (see aimTo)
     }
     if (!cls && !name && ex.updown && cur && !(i === 0 && cur.start)) { const a = { start: '↑', top: '↑', pass: '→', lead: '→' }[clPart(i)]; if (a) s.append(el('span', 'ghost', a)); if (clPart(i) === 'top') s.append(el('small', 'ghost', '↓')); } // where a climb starts, where it turns, and the half step into the next
     if (!cls && !name && ex.pat && cur && dsRest(i)) { const g = el('span', 'ghost restg'); g.innerHTML = REST_SVG; s.append(g); } // Double Stops: the beats left to ring
@@ -3230,12 +3280,14 @@
     const state = s === 1 ? 'free' : ok ? 'ok' : 'no';
     bar.notes[s] = { pc, midi, k, state, dir, want: s & 1 ? undefined : ok ? midi : w.next[0][0], why: ok ? '' : w.why() };
     show(i, state, name, Math.floor(midi / 12) - 1 + (name[0] === 'C' && pc === 11 ? 1 : 0));
-    slots[i].append(el('span', 'deg', s === 3 ? HALF : k >= 0 ? ch.degs[k] : CL_DEG[(pc - ch.root + 12) % 12])); // every beat has its number under it (beat 4 the ½: it belongs to the next bar), so the octave is above the letter on all of them
+    if (s === 2) aimMid(i >> 2); // (beat 2 is judged now: between beats 1 and 3, or a chord tone)
+    const lead = s === 3 && ok ? w.next.map((x) => fillLead(midi, x[0])).find(Boolean) : null; if (lead === 'w') bar.notes[s].ws = true; if (lead === 'v') bar.notes[s].fv = true;
+    slots[i].append(el('span', 'deg', s === 3 ? (lead === 'w' ? 'W' : lead === 'v' ? 'V' : HALF) : k >= 0 ? ch.degs[k] : CL_DEG[(pc - ch.root + 12) % 12])); // every beat has its number under it (beat 4 the ½: it belongs to the next bar), so the octave is above the letter on all of them
   }
   // Approach notes: see aimWant.
   function placeAim(i, midi) {
     const s = i & 3, bar = run.bars[i >> 2], pc = midi % 12, ch = chordOn(i), k = ch.pcs.indexOf(pc), w = aimWant(i), ok = w.ok(midi), name = ch.scale[pc], rest = !aimOn(s), state = s === 1 && !rest ? 'free' : ok ? 'ok' : rest && apP().no3 ? 'over' : 'no'; // (a note on a rest: with beat 3 off it costs nothing)
-    bar.notes[s] = { pc, midi, raw: midi, k, state, want: s ? undefined : ok ? midi : w.next[0], why: ok ? '' : w.why(), far: !s && !ok && w.next.some((p) => p % 12 === pc), same: s === 2 && ok && w.next.includes(midi) }; // (same: beat 3 is already the note it leads to: half a point)
+    bar.notes[s] = { pc, midi, raw: midi, k, state, want: s ? undefined : ok ? midi : w.next[0], why: ok ? '' : w.why(), far: !s && !ok && w.next.some((p) => p % 12 === pc), same: s === 2 && ok && w.next.includes(midi), thru: s === 2 && ok && k < 0, ws: s === 3 && ok && w.next.some((p) => midi - p === 2), fv: s === 3 && ok && !w.next.some((p) => Math.abs(midi - p) < 3) && w.next.some((p) => midi - p === 7) }; // (thru: a passing note on beat 3; ws: a whole step above on beat 4. Both are shown as W) // (same: beat 3 is already the note it leads to: half a point)
     if (rest) bar.notes[s].rest = true;
     aimShow(i, state + (bar.notes[s].same ? ' same' : ''));
     if (s === 2) aimMid(i >> 2);
@@ -3243,7 +3295,7 @@
   function aimShow(i, cls) {
     const n = run.bars[i >> 2].notes[i & 3], ch = chordOn(i), name = ch.scale[n.pc];
     show(i, cls, name, Math.floor(n.midi / 12) - 1 + (name[0] === 'C' && n.pc === 11 ? 1 : 0));
-    if (!n.rest) slots[i].append(el('span', 'deg', (i & 3) === 3 ? HALF : n.k >= 0 ? ch.degs[n.k] : CL_DEG[(n.pc - ch.root + 12) % 12]), ...aimTo(i));
+    if (!n.rest) slots[i].append(el('span', 'deg', (i & 3) === 3 ? (n.ws ? 'W' : n.fv ? 'V' : HALF) : n.thru ? 'W' : n.k >= 0 ? ch.degs[n.k] : CL_DEG[(n.pc - ch.root + 12) % 12]), ...aimTo(i));
   }
   // Up the chord, down the scale: see clWant.
   function placeUpDown(i, midi) {
@@ -3476,7 +3528,7 @@
       lost += ' Beat ' + (s + 1) + ': ' + noteName(n.midi) + (n.near ? (cur.names ? ' taken as right, ' : cur.focus ? ' did not count, ' : ' counted for half, ') : ', ') + offBy(n.cents) + '.';
     });
     if (opt().any) bar.notes.forEach((n, s) => { if (n && n.same) lost += ' Beat ' + (s + 1) + ': the ' + chordOn(b * 4 + s).degs[n.k] + ' again, ' + (n.pts === 0.5 ? 'half' : 'a quarter of') + ' a point.'; });
-    { const n = opt().aim && bar.notes[2]; if (n && n.same && !n.near && !(run.slip && run.slip[b * 4 + 2])) lost += ' Beat 3: ' + sweepName(b * 4 + 2, n.midi) + ' is already the note beat 1 lands on, so it earns half a point.'; }
+    { const n = opt().aim && bar.notes[2]; if (n && n.same && !n.near && !(run.slip && run.slip[b * 4 + 2])) lost += ' Beat 3: ' + sweepName(b * 4 + 2, n.midi) + ' is already the note beat 1 lands on, so it earns half a point.'; if (n && n.thru) lost += ' Beat 3: ' + sweepName(b * 4 + 2, n.midi) + ' is not in the chord: taken as a whole step running in to ' + aimTone(b + 1) + ' (W).'; const f = opt().aim && bar.notes[3]; if (f && f.ws) lost += ' Beat 4: ' + sweepName(b * 4 + 3, f.midi) + ' is a whole step above ' + aimTone(b + 1) + ' (W): taken, as a half step is.'; if (f && f.fv) lost += ' Beat 4: ' + sweepName(b * 4 + 3, f.midi) + ' is the fifth above ' + aimTone(b + 1) + ' (V): taken, as a half step is.'; }
     const head = why || soft;
     note(b, head ? 'Bar ' + (b + 1) + ': ' + head + (lost ? '.' + lost : '') : lost ? 'Bar ' + (b + 1) + ':' + lost : '', why ? 'bad' : 'warn');
     if (late) return;
@@ -3491,8 +3543,8 @@
   // the player chooses (prefs.freeReps). Nothing is passed. Each note earns from 0 to 1:
   //   beats 1 and 3: a chord tone 1, the 6th or 9th 0.75, another scale note 0.5; on beat 3 a note outside the scale
   //     earns 1 when it passes by half steps from beat 2 to beat 4 (flagged on the slot and said as it happens);
-  //   beat 2: a chord tone or scale note 1, a note outside the scale 1 when it is a half step from beat 3;
-  //   beat 4: a half step from the next beat 1 (the note really played) or a scale step from it 1, the fifth above 0.75,
+  //   beat 2: a note between beats 1 and 3 or a chord tone 1, another scale note 0.5 (1 Jan 2027, to match the exercises);
+  //   beat 4: a half step from the next beat 1 (the note really played) a whole step above it or the fifth above it 1,
   //     another scale note 0.5. With no landing to go by: a half step from any chord tone of the next chord 1;
   //   anything else 0, no note 0, and the same note as the beat before earns half.
   // The run's score is out of 100: 90 for the notes and 10 for range (the span holding the middle four fifths of the
@@ -3502,9 +3554,10 @@
   const FREE_SAME = 0.75, FREE_FEW = 4, FREE_DULL = 20, FREE_NEVER = 15; // (sameness: one shape in FREE_SAME of a chord's bars, from FREE_FEW bars, costs FREE_DULL; each number never played that the chord had beats enough for costs FREE_NEVER, see freeNeed)
   const FREE_REPS = [1, 2, 3, 4, 6, 8], FREE_LO = 12, FREE_HI = 24, FREE_MIN = 8, FREE_POOL = 5; // (FREE_MIN: the notes a run needs to be scored, and the beats a chord needs to be ranked; FREE_POOL: the runs a chord is judged over)
   const FREE_TABLE = [
-    ['Beats 1 and 3', ['A chord tone (1 3 5 7): 1 point', 'The 6th or the 9th: 0.75', 'Another note of the scale: 0.5', 'Beat 3 only: a note outside the scale that passes by half steps from beat 2 to beat 4 (a chromatic run): 1 point, marked with an arrow']],
-    ['Beat 2', ['A chord tone or a note of the scale: 1 point', 'A note outside the scale a half step from beat 3: 1 point']],
-    ['Beat 4', ['A half step or a scale step above or below the note you land on: 1 point', 'The fifth above it: 0.75', 'Another note of the scale: 0.5']],
+    ['The rules', ['Free play is scored on how close each note comes to the rules of Walking and Approach notes: the main page\u2019s (i) has an example of each. A note that meets its beat\u2019s rule earns 1 point; what comes close earns part of one']],
+    ['Beats 1 and 3', ['A chord tone (1 3 5 7): 1 point', 'The 6th or the 9th: 0.75', 'Another note of the scale: 0.5', 'Beat 3 only: a note outside the chord a whole step from the note you land on, with the half step between them on beat 4 (a run in): 1 point, marked W']],
+    ['Beat 2', ['A note between beats 1 and 3, or any chord tone: 1 point, as in Walking and Approach notes', 'Another note of the scale: 0.5', 'With no beat 1 or beat 3 to go by, any note of the scale: 1 point']],
+    ['Beat 4', ['A half step above or below the note you land on, a whole step above it, or the fifth above it: 1 point, as in Approach notes', 'Another note of the scale, a whole step below among them: 0.5']],
     ['Everything else', ['A note outside the scale that leads nowhere, or no note: 0', 'The same note as the beat before: half of what it would earn', 'Timing is not scored, and neither is tuning: how well in tune you were is shown beside the score']],
     ['Each chord', ['A chord\u2019s score is the points earned on its own four beats in that run, as a percentage: each report is one run and nothing before it', 'Less ' + FREE_NEVER + ' for each of its numbers (1 3 5 7) you never play, but only as many as it had beats for: one number is asked of a chord with 2 beats in the run, two from 4 beats, three from 8 and all four from 16. Less ' + FREE_DULL + ' when three quarters of its bars or more have the same shape (the same numbers in the same order)', 'Solid from 90, getting there from 75, work on this below that. A chord needs ' + FREE_MIN + ' beats to be ranked']],
     ['The whole song', ['Out of 100: 90 for the notes and 10 for range. Range is the span that holds most of your notes (the middle four fifths of them): an octave or less earns nothing, two octaves or more all 10', 'Range is not part of a chord\u2019s score']]];
@@ -3555,30 +3608,35 @@
       if (n) {
         const iv = (n.pc - ch.root + 12) % 12, ct = n.k >= 0, sc = ct || inScale(ch, n.pc), nm = ch.scale[n.pc], on = ' of ' + ch.name;
         const step = (x) => !!x && Math.abs(x.midi - n.midi) === 1;
+        const runIn = (a, m, t) => { const d = (a - t + 12) % 12; return (d === 2 && m === (t + 1) % 12) || (d === 10 && m === (t + 11) % 12); }; // a whole step from the landing, then the half step between
         if (s === 0 || s === 2) {
           lost = s ? 'b3' : 'b1';
           if (ct) { p = 1; why = nm + ' is the ' + ch.degs[n.k] + on; }
-          else if (sc && (iv === 2 || iv === 9)) { p = 0.75; why = nm + ' is the ' + (iv === 2 ? '9' : '6') + on + ', not a chord tone'; }
-          else if (sc) { p = 0.5; why = nm + ' is in the scale' + on + ' but is not a chord tone'; }
-          else if (s === 2 && step(prev) && step(next) && (n.midi - prev.midi) === (next.midi - n.midi)) {
-            p = 1; tag = next.midi > n.midi ? '\u2197' : '\u2198';
-            const txt = ch.scale[prev.pc] + ' ' + nm + ' ' + ch.scale[next.pc];
-            why = nm + ' is outside the scale' + on + ', but it passes by half steps from beat 2 to beat 4 (' + txt + '): a chromatic run, full points';
+          else if (sc && (iv === 2 || iv === 9) && !(s === 2 && next && land && runIn(n.pc, next.pc, land.pc))) { p = 0.75; why = nm + ' is the ' + (iv === 2 ? '9' : '6') + on + ', not a chord tone'; }
+          else if (sc && !(s === 2 && next && land && runIn(n.pc, next.pc, land.pc))) { p = 0.5; why = nm + ' is in the scale' + on + ' but is not a chord tone'; }
+          else if (s === 2 && next && land && runIn(n.pc, next.pc, land.pc)) { // (the run in, as in Approach notes: it took the place of the chromatic run from beat 2 to beat 4 on the evening of 1 Jan 2027)
+            p = 1; tag = 'W';
+            const txt = nm + ' ' + ch.scale[next.pc] + ' ' + to.scale[land.pc];
+            why = nm + ' is not in the chord, but it runs in: a whole step from the ' + to.scale[land.pc] + ' you landed on, with the half step between them on beat 4';
             F.runs.push('bar ' + (b + 1) + (r.reps > 1 ? ' of round ' + r.round : '') + ' (' + txt + ')');
           } else { lost = 'out'; why = nm + ' is outside the scale' + on; }
         } else if (s === 1) {
-          if (sc) { p = 1; why = nm + (ct ? ' is the ' + ch.degs[n.k] + on : ' is in the scale' + on); }
-          else if (step(next)) { p = 1; tag = HALF; why = nm + ' is outside the scale' + on + ', but a half step from beat 3: full points'; }
-          else { lost = 'out'; why = nm + ' is outside the scale' + on + ' and does not lead by a half step to beat 3'; }
+          // (As in Walking and Approach notes since 1 Jan 2027, the player's ask: a note between beats 1 and 3, or any chord tone. With no beat 1 or beat 3 to go by, a scale note.)
+          const known = !!prev && !!next, btw = known && aimFits(prev.midi, n.midi, next.midi);
+          if (ct) { p = 1; why = nm + ' is the ' + ch.degs[n.k] + on; }
+          else if (btw || (!known && sc)) { p = 1; why = nm + (known ? ' is between beats 1 and 3' : ' is in the scale' + on); }
+          else if (sc) { p = 0.5; why = nm + ' is in the scale' + on + ' but is neither between beats 1 and 3 nor a chord tone'; }
+          else { lost = 'out'; why = nm + ' is outside the scale' + on + ' and is not between beats 1 and 3'; }
         } else {
           lost = 'ap';
-          const k = land ? apKind(n.midi, land.midi, ch, to) : to.pcs.includes((n.pc + 1) % 12) || to.pcs.includes((n.pc + 11) % 12) ? 'h' : null, tn = land ? to.scale[land.pc] : to.name;
+          // (Judged as Approach notes judges it, by the note's name in any octave, since the evening of 1 Jan 2027: it went by apKind before, which wanted a whole step or a fifth to be in the scale.)
+          const d = land ? (n.pc - land.pc + 12) % 12 : -1, k = land ? (d === 1 || d === 11 ? 'h' : d === 2 ? 'w' : d === 7 ? 'v' : null) : to.pcs.includes((n.pc + 1) % 12) || to.pcs.includes((n.pc + 11) % 12) ? 'h' : null, tn = land ? to.scale[land.pc] : to.name;
           if (k === 'h') { p = 1; why = nm + ' is a half step from ' + (land ? 'the ' + tn + ' you landed on' : 'a chord tone of ' + tn); }
-          else if (k === 's') { p = 1; why = nm + ' is a scale step from the ' + tn + ' you landed on'; } // (full points since 28 Dec 2026, the player's ruling: G into F leads as well as a half step does; it was 0.75)
-          else if (k) { p = 0.75; why = nm + ' is the fifth above the ' + tn + ' you landed on'; }
-          else if (sc) { p = 0.5; why = nm + ' is in the scale' + on + ' but does not lead into ' + (land ? 'the ' + tn + ' you landed on' : tn); }
+          else if (k === 'w') { p = 1; why = nm + ' is a whole step above the ' + tn + ' you landed on'; }
+          else if (k === 'v') { p = 1; why = nm + ' is the fifth above the ' + tn + ' you landed on'; }
+          else if (sc) { p = 0.5; why = nm + ' is in the scale' + on + ' but does not lead into ' + (land ? 'the ' + tn + ' you landed on' : tn) + (d === 10 ? ': a whole step leads in from above, not from below' : ''); }
           else { why = nm + ' is outside the scale' + on + ' and does not lead into ' + (land ? 'the ' + tn + ' you landed on' : tn); }
-          if (k) tag = AP_MARK[k];
+          if (k) tag = { h: HALF, w: 'W', v: 'V' }[k];
         }
         if (p && prev && prev.midi === n.midi) { p /= 2; why += ', but the same note as the beat before: half'; lost = 'rep'; tag = '='; }
         n.pts = p; if (!p) n.state = 'no'; // (a note that earned nothing stays off the Progress page: see keepNotes)
@@ -3779,8 +3837,8 @@
       if (g) parts.push((many ? 'sometimes has' : 'had') + ' no note');
       return 'Beat ' + (k + 1) + ' ' + parts.join(' or ');
     };
-    return { b13: [say(k13, 'not a chord tone'), 'tb2', [c]], b2: [say(1, 'outside the scale'), 'tbw', [c]], // (Top to bottom on every beat is hidden since 1 Jan 2027: two a bar for beats 1 and 3, walking for beat 2)
-      b4: ['Beat 4 earned ' + pc(3) + '% going into ' + to + ' (a half step or a scale step from the note you land on earns it all)', 'ap', both],
+    return { b13: [say(k13, 'not a chord tone'), 'tb2', [c]], b2: [say(1, 'neither between beats 1 and 3 nor a chord tone'), 'tbw', [c]], // (Top to bottom on every beat is hidden since 1 Jan 2027: two a bar for beats 1 and 3, walking for beat 2)
+      b4: ['Beat 4 earned ' + pc(3) + '% going into ' + to + ' (a half step from the note you land on, a whole step above it or the fifth above it earns it all)', 'ap', both],
       never: ['You never play the ' + r.never.map((k) => c.degs[k] + ' (' + c.names[k] + ')').join(' or the '), 'ap', [c]], shape: ['Nearly always the same shape: ' + r.shapes[0], 'ap', [c]] }[r.why];
   }
   // From the report to an exercise on those chords: the custom quiz, started for the player. The report and the Free
@@ -4029,12 +4087,12 @@
           if (s & 1) { const lo = N[s - 1] ? N[s - 1].midi : null, l = all.filter((x) => x % 12 === w.pc); m = lo !== null && lo + w.gap <= HIGH ? lo + w.gap : l[l.length - 1]; }
           else { const gap = dsWant(i + 1).gap, l = all.filter((x) => x % 12 === w.pc); m = H && H.midi % 12 === w.pc ? H.midi : some(l.filter((x) => x + gap <= top), l)[0]; }
         }
-        else if (H && (i === F.from * 4 || (s === 1 && opt().aim ? aimFits(N[0].midi, H.midi, N[2].midi) : opt().aim ? aimWant(i).ok(H.midi) && !(s === 2 && N[1] && !aimFits(N[0].midi, N[1].midi, H.midi)) : opt().any ? true : opt().fill ? fillWant(i).ok(H.midi) : opt().zig ? prev && zigFor(i, r.bars).oks.includes(H.midi) : prev && sweepNext(prev.midi, prev.dir, ch)[0] === H.midi))) { m = H.midi; dir = H.dir; } // (the first beat of the passage: nothing before it has changed)
+        else if (H && (i === F.from * 4 || (s === 1 && opt().aim ? aimFits(N[0].midi, H.midi, N[2].midi) || ch.pcs.includes(H.midi % 12) : opt().aim ? aimWant(i).ok(H.midi) && !(s === 2 && N[1] && !aimFits(N[0].midi, N[1].midi, H.midi) && !chordOn(i - 1).pcs.includes(N[1].midi % 12)) : opt().any ? true : opt().fill ? fillWant(i).ok(H.midi) : opt().zig ? prev && zigFor(i, r.bars).oks.includes(H.midi) : prev && sweepNext(prev.midi, prev.dir, ch)[0] === H.midi))) { m = H.midi; dir = H.dir; } // (the first beat of the passage: nothing before it has changed)
         else if (s === 1 && (opt().aim || opt().fill)) {
           const a = N[0].midi, c = N[2].midi, btw = all.filter((x) => x > Math.min(a, c) && x < Math.max(a, c)), by = all.filter((x) => x !== a && x !== c && Math.abs(x - c) < 4), inn = (l) => l.filter((x) => ch.inside[x % 12]);
           m = nearest(some(inn(btw), btw, inn(by), by), (a + c) / 2);
         } else if (opt().aim) {
-          const w = aimWant(i), l = all.filter(w.ok);
+          const w = aimWant(i), l0 = all.filter(w.ok), l = s === 2 ? some(l0.filter((p) => chordOn(i).pcs.includes(p % 12)), l0) : s === 3 ? some(l0.filter((p) => w.next.some((q) => Math.abs(p - q) === 1)), l0) : l0;
           if (s === 2) { const x = l.filter((p) => !w.next.includes(p)), one = N[0].midi, two = N[1] || had[i - 1]; m = nearest(some(two ? x.filter((p) => aimFits(one, two.midi, p)) : x.filter((p) => Math.abs(p - one) > 2), x, l), ref); }
           else m = nearest(s === 3 ? some(l.filter((p) => p !== ref), l) : l, ref);
         } else if (opt().fill) {
@@ -4264,7 +4322,7 @@
     prev.notes[run.pos & 3] = null; if (!run.fix) delete run.first[run.pos];
     if (dsTog()) { prev.notes[(run.pos & 3) + 1] = null; show(run.pos + 1); run.pairAt = undefined; }
     show(run.pos); say(run.fix ? run.fix.say : ''); fixHints();
-    if (opt().aim && (run.pos & 3) === 2) aimMid(b); // (beat 2 waits for a beat 3 again)
+    if ((opt().aim || opt().fill) && (run.pos & 3) === 2) aimMid(b); // (beat 2 waits for a beat 3 again)
     if (marks(run.ex)) tally(); else score(run.good);
     markNow(run.pos);
   }
@@ -4679,8 +4737,7 @@
       if (rest && ((i & 3) === 1 || (i & 3) === 2)) continue; // a drill's rests: nothing to score
       if (dsRest(i)) continue; // Double Stops: the beats left to ring
       if ((half && (i & 1)) || (opt().aim && !aimOn(i & 3))) { if (n && n.state === 'no') { onRest++; miss.push(i); } continue; } // two a bar: a note on a rest costs a note
-      if (fill && (i & 3) === 1 && !W) { if (!n && (i >> 2) < r.judged) { onRest++; miss.push(i); } } // walking: beat 2 is any note, so it earns nothing, and a silence there costs a note (once its bar is over: the running score reads this too)
-      else if (opt().aim && (i & 3) === 1 && !W) { if (n ? n.state === 'no' : (i >> 2) < r.judged) { onRest++; miss.push(i); } else if (n && n.near) onRest += 0.5; } // approach notes: beat 2 earns nothing, but one not between beats 1 and 3, or a silence, costs a note
+      if ((fill || opt().aim) && (i & 3) === 1 && !W) { if (n ? n.state === 'no' : (i >> 2) < r.judged) { onRest++; miss.push(i); } else if (n && n.near) onRest += 0.5; } // walking and approach notes: beat 2 earns nothing, but one that is neither between beats 1 and 3 nor a chord tone, or a silence, costs a note
       else if (n && n.state === 'ok' && (!n.near || cur.names || cur.tex) && !(r.slip && r.slip[i])) ok += n.pts !== undefined ? n.pts * (n.near ? 0.5 : 1) : n.same || (n.near && cur.tex) ? 0.5 : 1; else miss.push(i); // (pts: Any chord tones, by how often the chord tone has come)
       if (n && n.cents !== undefined) { cN++; if (Math.abs(n.cents) <= 20) cIn++; else { const o = out[n.midi] = out[n.midi] || [0, 0]; o[0]++; o[1] += n.cents; } }
     }
@@ -4891,6 +4948,7 @@
   // approach to a called pitch is the one next to it; anything else is the octave nearest the note before it (the
   // first note: near G2), so a half step, a scale step and a climb all come out as written.
   let kbdLast = null;
+  const KBD_LEAP = 12; // a tap takes a right octave over the nearest one only this near the note before (an octave: nearer than that there may be no right one, at the ends of the range)
   const kbdPos = () => (run.rt && cur.q ? Math.max(0, Math.min(BARS * 4 - 1, askGap() * Math.round((getCtx().currentTime - run.start) / run.spb / askGap()))) : run.pos); // the beat a tap is for
   // The one pitch the beat now waiting wants, or null when any octave will do.
   function kbdWant() {
@@ -4957,13 +5015,22 @@
   document.querySelectorAll('#kbd .key').forEach((b) => {
     b.onclick = () => {
       if (!run || (run.rt && !cur.names)) { toast('Tap Start, then the notes.'); return; }
-      const pc = +b.dataset.pc, all = [];
+      const pc = +b.dataset.pc, all = []; let ok = null, best = []; // (ok: the octaves that would be right, when the beat has a say in it; best: those of them to take first)
       for (let m = LOW; m <= HIGH; m++) if (m % 12 === pc) all.push(m);
-      if (!written() && (run.ex.updown || opt().fill || opt().aim)) { const w = opt().fill ? fillWant(kbdPos()) : opt().aim ? aimWant(run.pos) : clWant(run.pos), fit = all.filter((m) => (w.key || w.ok)(m)); if (opt().aim && (run.pos & 3) === 2) { const [a, m] = run.bars[run.pos >> 2].notes, can = (f) => (a && m ? fit.filter(f) : []), near = can((c) => aimFits(a.midi, m.midi, c)), far = near.length || !m || !m.kb ? near : can((c) => aimOcts(m.midi).some((x) => aimFits(a.midi, x, c))); if (far.length) fit.splice(0, fit.length, ...far); } /* (beat 3: an octave with beat 2 inside it, or one that beat 2, if tapped, can be moved into) */ if (fit.length) all.splice(0, all.length, ...fit); } // (a start or its half step: the octave that is in range)
-      if (!written() && opt().zig) { const fit = all.filter((m) => zigFor(run.pos, run.bars).oks.includes(m)); if (fit.length) all.splice(0, all.length, ...fit); } // (zigzag: the octave that fits, when a beat has more than one right note)
+      if (!written() && (run.ex.updown || opt().fill || opt().aim)) { const w = opt().fill ? fillWant(kbdPos()) : opt().aim ? aimWant(run.pos) : clWant(run.pos), fit = all.filter((m) => (w.key || w.ok)(m)); if (opt().aim && (run.pos & 3) === 2) { const [a, m] = run.bars[run.pos >> 2].notes, can = (f) => (a && m ? fit.filter(f) : []), near = can((c) => aimFits(a.midi, m.midi, c)), far = near.length || !m || !m.kb ? near : can((c) => aimOcts(m.midi).some((x) => aimFits(a.midi, x, c))); best = [near, far]; } /* (beat 3: an octave with beat 2 inside it, or one that beat 2, if tapped, can be moved into) */ if (fit.length) ok = fit; } // (a start or its half step: the octave that is in range)
+      if (!written() && opt().zig) { const fit = all.filter((m) => zigFor(run.pos, run.bars).oks.includes(m)); if (fit.length) ok = fit; } // (zigzag: the octave that fits, when a beat has more than one right note)
       let want = null, land; try { want = kbdWant(); land = (run.pos & 3) === 3 ? callM[(run.pos >> 2) + 1] : undefined; } catch (e) { /* no pitch to go by: the nearest octave */ }
-      const ref = land !== undefined ? land : kbdLast === null ? 43 : kbdLast; // (an approach to a called pitch sits next to that pitch)
-      const midi = want !== null && want % 12 === pc ? want : all.reduce((best, m) => (Math.abs(m - ref) < Math.abs(best - ref) || (Math.abs(m - ref) === Math.abs(best - ref) && m > best) ? m : best), all[0]);
+      // The note the tap is heard as: of the octaves right for this beat, the one nearest the note before it on the page;
+      // with none right, the nearest octave. Approach notes' beat 3 first takes an octave that keeps beat 2 between, but only
+      // within an octave of the note before (KBD_LEAP): before 1 Jan 2027 it went as far as it took to save beat 2, so an F
+      // after an E♭ could land an octave and more away and move the tapped E♭ with it. Now the near F is taken and beat 2 is
+      // marked as not between.
+      let before = null; if (!run.rt) for (let j = run.pos - 1; j >= 0 && before === null; j--) { const n = run.bars[j >> 2].notes[j & 3]; if (n && !n.rest && typeof n.midi === 'number') before = n.midi; }
+      const ref = land !== undefined ? land : before !== null ? before : kbdLast === null ? 43 : kbdLast; // (an approach to a called pitch sits next to that pitch)
+      const nearest = (l) => l.reduce((best, m) => (Math.abs(m - ref) < Math.abs(best - ref) || (Math.abs(m - ref) === Math.abs(best - ref) && m > best) ? m : best), l[0]);
+      const close = (l) => (l || []).filter((m) => Math.abs(m - ref) <= KBD_LEAP || (before === null && land === undefined)); // (the first note of a run: any right octave)
+      const right = best.map(close).find((l) => l.length) || ok || []; // (an octave right for this beat by itself, however far: else a tap could have no right note. What no longer happens is giving up the near right one to save the beat before)
+      const midi = want !== null && want % 12 === pc ? want : right.length ? nearest(right) : nearest(all);
       kbdLast = midi;
       beep(midi);
       heard({ t: getCtx().currentTime + (run.rt ? latency : 0), midi, kb: 1 }); // (a tap has no input delay)
@@ -5085,13 +5152,13 @@
   $('info-btn').onclick = () => {
     const ex = !!cur;
     history.pushState({ info: 1 }, '');
-    $('info-title').textContent = ex ? exercise().label : 'How it works';
+    $('info-title').textContent = !ex ? 'How it works' : cur.fp ? 'Free play' : cur.tex && exDef(cur.tex.id) ? exDef(cur.tex.id).name : exercise().label; // (an exercise of the list has its own name: 1 and 3, Walking and Approach notes are all the Top to bottom exercise underneath)
     $('info-list').hidden = ex || FOCUS; $('info-ex').hidden = !ex && !FOCUS;
     if (!ex && EXLIST) { // the exercise list
-      const box = $('info-ex'); box.textContent = '';
+      const box = $('info-ex'); box.textContent = ''; box.hidden = false; beatInfo(box); // (shown first, so that its width is known to the examples)
       box.append(el('h3', '', 'The song list'), el('p', '', 'Every song by name, with its key. The box at the top filters them by name. The pin on the right keeps a song at the top of the list; tap it again to let go.'),
         el('p', '', 'The first few are the app\u2019s own. The rest come from your songbook in Google Drive: the button at the end of the list opens it, and Update brings in what you changed there, such as chords edited in MuseScore. They are kept on this device, so they also open without a connection. The exercises are in 4/4 so far, with two chords a bar at most, on beats 1 and 3.'));
-      box.append(el('h3', '', 'Tunes and exercises'), el('p', '', 'Each tune has a list of exercises played through its whole chorus: 1 and 3 (a chord tone on beats 1 and 3, rests on 2 and 4), Walking (chord tone, any note, chord tone, a half step into the next bar), then Approach notes (a chord tone the app picks on beat 1, led into by a chord tone on or beside it and a half step). The goal is every exercise on a tune passed at ' + EXSTAGES[EXSTAGES.length - 1] + '.'),
+      box.append(el('h3', '', 'Tunes and exercises'), el('p', '', 'Each tune has a list of exercises played through its whole chorus: 1 and 3 (a chord tone on beats 1 and 3, rests on 2 and 4), Walking (chord tone, a note between or a chord tone, chord tone, a half step into the next bar), then Approach notes (a chord tone the app picks on beat 1, led into by a chord tone on beat 3 and a step, or the fifth, on beat 4). The goal is every exercise on a tune passed at ' + EXSTAGES[EXSTAGES.length - 1] + '.'),
         el('h3', '', 'Tempos'), el('p', '', 'Each exercise has seven tempos: Stepped, then 60, 80, 100, 120, 140 and 160. One run at ' + F_PCT + ' of the notes passes a tempo, and opens the next one. In Stepped a note counts only if it was right the first time. Stepped and 60 are always open on every exercise, so you can try something else when one is stuck; 80 and up on an exercise open when the one before it is passed at any tempo. Two runs in a row under ' + F_PCT + ' at a tempo: the app suggests the one below.'),
         el('h3', '', 'Fresh'), el('p', '', 'Each tempo shows its best score and when you last passed it. Green: passed in the last ' + FRESH + ' days. Amber: in the last ' + FADING + '. Grey: longer ago, so play it again to see whether it has stayed.'),
         el('h3', '', 'Chords you miss'), el('p', '', 'The Progress page lists the chords whose 3, 5 or 7 you have missed, and has a short quiz on any chord: one note a bar, asked by number, in random order, with other chords mixed in. Answer on your bass, or on the keys on the screen with nothing plugged in.'),
@@ -5109,6 +5176,7 @@
       box.textContent = '';
       if (w) { const tu = tuneOf(w.key); box.append(el('h3', '', 'Why this one'), el('p', '', tname(tu.t, tu.k) + ': ' + wText(w)[1] + ' So the exercise is ' + drillName(w) + '. It stays on the tune until ' + wText(w)[2] + ' reaches ' + pct(goalOf(w)) + ' on three days running (each day\'s first session on the tune).')); }
       box.append(el('h3', '', 'What to play'));
+      { const E = cur.tex && exDef(cur.tex.id); if (E && E.line) { box.append(el('p', '', E.line)); if (E.demo) box.append(demoOf(E, Math.min(346, (box.clientWidth || 346) - 8))); } } // (what the exercise's card said, and its example with the caption)
       if (cur.tune) box.append(el('p', '', 'This is one chorus of ' + cur.name + ': ' + BARS + ' bars, the chords written above them.' + (cur.half.some(Boolean) ? ' A bar with two chords changes on beat 3: beats 1 and 2 are notes of the first chord, beats 3 and 4 notes of the second.' : '') + ' Every beat uses the chord it is on. Nothing is passed or failed on a tune: every note is kept, and the report after each session is how you tell whether you are getting better at it.'));
       else if (cur.prog && !cur.tex && !cur.names && !cur.fp) box.append(el('p', '', 'On a progression every bar is on its own chord, written above the bar: ' + cur.prog.map((c) => c.name).join(', ') + ', four times over. What follows is the exercise as it is on one chord; here each bar uses the notes of its own chord.' + (e.join && !e.called ? ' The starting notes move round one step each line (1 3 5 7, then 3 5 7 1, and so on), so every chord gets every starting note.' : '')));
       if (cur.quiz && cur.quiz.part) box.append(el('p', '', 'A passage: ' + exDef(cur.tex.id).name + ' on ' + cur.name + ', the bars you chose, played round' + '.'));
@@ -5136,7 +5204,8 @@
         FREE_TABLE.forEach(([h, l]) => { box.append(el('p', '', h)); const u = el('ul'); l.forEach((t) => u.append(el('li', '', t))); box.append(u); });
         box.append(el('h3', '', 'Why'), el('p', '', 'The masters put chord tones on beats 1 and 3 most of the time but not always: on beat 3 of Red Mitchell\u2019s \u201cUp Blues\u201d about half are strict chord tones, and over four in five once 6ths and 9ths are counted. Paul Chambers comes into a new chord by a half step or a whole step about equally often, and the leap of a fifth is a standard approach (Friedland). The weights themselves (0.75, 0.5, the points for range) are this app\u2019s own guess, not from a source.'));
       }
-      else if (cur.tex) box.append(el('h3', '', 'Passing'), el('p', '', 'One run at ' + F_PCT + ' of the notes passes this tempo and ' + (cur.quiz ? 'moves the next run up a tempo. Every tempo is open, and it does not count for the exercise on a tune. What you miss goes into Chords to learn on the Progress page.' : 'opens the next one up.') + ' The right note 50 to 75 cents out of tune (orange) counts half.' + (exDef(cur.tex.id).half ? ' A note on a rest costs a note.' : exDef(cur.tex.id).aim ? ' Beats 1, 3 and 4 are the notes counted. A beat 2 that is not between beats 1 and 3, or is left out, costs a note. The next beat 1 played already on beat 3 (purple) counts half.' : exDef(cur.tex.id).fill ? ' Beats 1, 3 and 4 are the notes counted.' : '')));
+      else if (cur.tex) { if (cur.tex && exDef(cur.tex.id).aim) box.append(el('h3', '', 'What each beat takes'), ...[['Beat 1', 'the number asked, in any octave.'], ['Beat 2', 'any note between beats 1 and 3, or any chord tone. It earns nothing, but any other note, or none, costs a note.'], ['Beat 3', 'any chord tone of its chord. The next beat 1 itself, when the chord has it, counts half (purple). A note outside the chord is taken only a whole step from the next beat 1, when beat 4 is then the half step between them (marked W).'], ['Beat 4', 'a half step above or below the next beat 1, a whole step above it (marked W), or the fifth above it (marked V).'], ['Not taken', 'a whole step below on beat 4, any other leap into the next bar, or a note outside the chord on beat 3 that does not run in. The masters play these too, but less often.'], ['Where the rules come from', 'a count of 7,214 bars of walking lines by 25 players (Chambers, Brown, Red Mitchell, McBride, Sam Jones and others). Beat 3 is a chord tone in 66% of their bars; whole step then half step from one side is their commonest way in (18%); beat 4 is a half step in 54%, a whole step above in 17% and a fourth or fifth away in 15%. These rules take 75% of their beat 3s and most of their beat 4s. On beat 1 they play the 1 in 64% of bars, the 5 in 15%, the 3 in 9% and the 7 in 2%: beat 1 is dealt that way.']].map(([b, t]) => { const p = el('p', ''); p.append(el('b', '', b + ': '), t); return p; }));
+        box.append(el('h3', '', 'Passing'), el('p', '', 'One run at ' + F_PCT + ' of the notes passes this tempo and ' + (cur.quiz ? 'moves the next run up a tempo. Every tempo is open, and it does not count for the exercise on a tune. What you miss goes into Chords to learn on the Progress page.' : 'opens the next one up.') + ' The right note 50 to 75 cents out of tune (orange) counts half.' + (exDef(cur.tex.id).half ? ' A note on a rest costs a note.' : exDef(cur.tex.id).aim ? ' Beats 1, 3 and 4 are the notes counted.' : exDef(cur.tex.id).fill ? ' Beats 1, 3 and 4 are the notes counted.' : ''))); }
       else if (cur.q) box.append(el('h3', '', 'Passing'), el('p', '', F_PCT + ' of the notes' + (opt().fill ? ', counted on beats 1, 3 and 4 (beat 2 cannot be wrong, but leaving it out costs a note)' : '') + '. A pass moves the next run up a tempo. Every tempo is open. In Stepped take as long as you need, but only the first try counts. What you miss goes into Chords to learn on the Progress page.'));
       else if (cur.names) box.append(el('h3', '', 'Passing'), el('p', '', 'One miss at most in a run. A pass moves the next run up a tempo, which leaves less time to find each note. Every tempo is open. In Stepped take as long as you need, but only the first try counts.'));
       else if (cur.focus) box.append(el('h3', '', 'Passing'), el('p', '', (cur.focus.kind === 'test' ? '' + F_PCT + ' of the notes. The test counts once a day, its first full run at the test\u2019s tempo.' : 'One miss at most in a run. ' + CLEAN + ' clean runs in a row do the drill for today, at the test\u2019s tempo or faster.')));
