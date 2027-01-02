@@ -482,7 +482,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '1 Jan g'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '1 Jan h'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -2299,21 +2299,21 @@
     const p = $('why-here'), w = cur && cur.work, ws = !w && cur && cur.tune ? openWork(cur.key) : [];
     p.hidden = !w && !ws.length && !(cur && cur.tune);
     p.textContent = '';
-    if (cur && cur.fp) { p.hidden = false; const l = freeList(cur.fp.key), x = l[l.length - 1]; p.append('Play along, any notes. No pass or fail: the closer to the rules of Walking and Approach notes, the higher the score.' + (x ? ' Last run: ' + x.score + '.' : '')); return; }
+    if (cur && cur.fp) { p.hidden = false; const l = freeList(cur.fp.key), x = l[l.length - 1]; p.append('No pass or fail.' + (x ? ' Last run: ' + x.score + '.' : '')); return; } // (The box says only where things stand since the evening of 1 Jan 2027, the player's ask: what to play is on the (i) page.)
     if (cur && cur.tex) { // the exercise list: what this is, and where it stands
       const T = cur.tex, E = exDef(T.id), done = cur.quiz ? [] : EXSTAGES.filter((x) => passedAt(T.key, T.id, x));
       p.hidden = false;
-      if (fixOn()) { p.append(el('b', '', 'Fix mistakes. '), 'A miss takes you back a bar to try again. Miss it twice and the note is shown: play it right ' + FIX_N + ' times to go on. Practice at any tempo, with no score.'); return; }
-      if (written()) { p.append(el('b', '', 'Written. '), 'Play the notes on the page, each in its own octave. Any tempo. It is practice: it does not pass one.'); return; }
+      if (fixOn()) { p.append(el('b', '', 'Fix mistakes. '), 'Practice at any tempo, with no score.'); return; }
+      if (written()) { p.append(el('b', '', 'Written. '), 'Practice at any tempo: it does not pass one.'); return; }
       if (E.aim && aimWheels()) { // (the training wheels are on)
         const a = apP(), ks = a.ks.map((k) => AP_K[k]).join(', ');
-        p.append(el('b', '', 'Practice. '), 'Beat 1 the number (' + ks + ')' + (a.no3 ? ', beat 4 a half step above or below the next one.' : ', beat 2 any note between beats 1 and 3 or any chord tone, ' + 'beat 3 any chord tone above or below the next one (the same note: half a point), beat 4 a half step above or below it. Also taken: a whole step on beat 3 that beat 4 carries on (W), and on beat 4 a whole step above (W) or the fifth above (V).') + ' Any tempo. To pass one, turn on 1, 3, 5 and 7' + (triOn() ? ', and Chord tones in place of Triads.' : '.'));
+        p.append(el('b', '', 'Practice. '), 'Beat 1 from ' + ks + '. Any tempo. To pass one, turn on 1, 3, 5 and 7.');
         return;
       }
       if (seenLine()) { p.append(el('b', '', 'Practice. '), 'You have seen this line written, so this run does not count. Tap New line for one that does.'); return; }
       if (cur.quiz && cur.quiz.part) { const P = cur.quiz.part; p.append(el('b', '', E.name + '. '), cur.name + (P.ever ? ', round and round until you tap Stop' : P.reps > 1 ? ', ' + P.reps + ' times round' : '') + ': ' + partChords(P).join(' ') + '. ' + (P.ever ? 'Each set of ' + BARS + (BARS > 1 ? ' bars' : ' bar') + ' is scored by itself, and Stop shows the last full one. Practice: nothing is passed.' : F_PCT + ' of the notes passes and moves you up a tempo.')); return; }
       if (cur.quiz) { p.append(el('b', '', E.name + '. '), (cur.quiz.moves ? movesName(cur.quiz.moves) + ', ' + movesLen(cur.quiz.moves) + ': ' + moveChords(cur.quiz.moves) : cur.quiz.set.map((key) => chordByKey(key).name).join(', ')) + (cur.quiz.vary ? ', in a new order each run. ' : '. ') + F_PCT + ' of the notes passes and moves you up a tempo.'); return; }
-      p.append(E.who ? el('b', '', E.who + '. ') : '', (E.degs ? E.degs + '. ' : E.aim ? 'Beat 1 the number, beat 2 any note between beats 1 and 3 or any chord tone, beat 3 any chord tone above or below the next beat 1 (the same note, if both chords have it, earns half a point), beat 4 a half step above or below it. Also taken: a whole step on beat 3 that beat 4 carries on (W), and on beat 4 a whole step above (W) or the fifth above (V). ' : E.updown ? 'Start on the note written, then each new climb (↑) on any chord tone between ' + CL_RANGE + '. ' : '') + (done.length ? 'Passed: ' + done.map((x) => (x === 's' ? 'Stepped' : x)).join(', ') + '.' : 'Not passed yet.') + ' ' + F_PCT + ' of the notes passes.');
+      p.append(E.who ? el('b', '', E.who + '. ') : '', (E.degs ? E.degs + '. ' : E.aim ? '' : E.updown ? 'Start on the note written, then each new climb (↑) on any chord tone between ' + CL_RANGE + '. ' : '') + (done.length ? 'Passed: ' + done.map((x) => (x === 's' ? 'Stepped' : x)).join(', ') + '.' : 'Not passed yet.') + ' ' + F_PCT + ' of the notes passes.');
       return;
     }
     if (cur && cur.names && cur.names.set) { p.hidden = false; p.append(cur.names.set.map((key) => chordByKey(key).name).join(', ') + '. Play the nearest one up, through your range, then down: an arrow shows each turn. ' + F_PCT + ' passes.'); return; }
