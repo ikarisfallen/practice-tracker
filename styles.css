@@ -159,9 +159,10 @@ main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 0
 .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
 #mode-row { display: flex; gap: 8px; flex: none; }
 #mode-row .seg { flex: 1; min-width: 0; }
-#written { flex: none; width: 82px; height: 46px; padding: 0; border-radius: 10px; background: transparent; color: var(--dim); }
+#tri { flex: none; width: 70px; height: 46px; padding: 0 4px; border-radius: 10px; background: transparent; color: var(--dim); font-size: 14px; line-height: 1.15; } #tri.on { border-color: var(--accent); background: #1b2740; color: #fff; font-weight: 600; } #tri[hidden] { display: none; }
+#written { flex: none; width: 74px; height: 46px; padding: 0; border-radius: 10px; background: transparent; color: var(--dim); }
 #written.on { border-color: var(--accent); background: #1b2740; color: #fff; font-weight: 600; }
-#fix { flex: none; width: 76px; height: 46px; padding: 0 4px; border-radius: 10px; background: transparent; color: var(--dim); font-size: 14px; line-height: 1.15; }
+#fix { flex: none; width: 70px; height: 46px; padding: 0 4px; border-radius: 10px; background: transparent; color: var(--dim); font-size: 14px; line-height: 1.15; }
 #fix.on { border-color: var(--accent); background: #1b2740; color: #fff; font-weight: 600; }
 #carry { flex: 1; font-size: 18px; font-weight: 650; }
 .bar.fixing { outline: 2px solid var(--warn); outline-offset: -2px; } /* Fix mistakes: the bars being put right */
@@ -193,7 +194,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 0
 .sc .clef { color: #8b98a8; } .sc rect.now { fill: var(--accent); opacity: .28; }
 .sc .ok { color: #6fdc92; } .sc .over { color: var(--dim); } .sc .free { color: var(--text); } .sc .wait { color: #b9c2cd; } .sc .some, .sc .hint, .sc .near, .sc .rep { color: var(--warn); }
 .sc .no { color: #ff6b6b; } .sc .no.grace { color: var(--dim); } .sc .same:not(.near) { color: #b98af5; } .sc .had { color: #93a1b3; } .sc .wr { color: #c6d0dc; }
-.sc .gh { color: #6d809b; } .sc .gh.cellg, .sc .fix, .sc .turn, .sc .again { color: #e0b23a; } .sc .deg { color: #9fb4d0; } .sc .no .deg { color: #ff9c9c; } .sc .apk { color: inherit; }
+.sc .gh { color: #6d809b; } .sc .gh.cellg, .sc .fix, .sc .turn, .sc .again { color: #e0b23a; } .sc .deg { color: #9fb4d0; } .sc .deg.to, .sc .no .deg.to { color: #6d809b; } .sc .no .deg { color: #ff9c9c; } .sc .apk { color: inherit; }
 #bars .sc .cur .gh:not(.cellg) { color: #c3d0e6; }
 .sc .blank { fill: none; stroke: #6d809b; stroke-width: 1.5; }
 /* The exercise page never scrolls as a whole: the buttons at the bottom stay put, and when the screen is short the bars scroll inside their own box. */
@@ -601,12 +602,12 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 #ap-row { display: flex; flex: none; gap: 8px; }
 #ap-row[hidden] { display: none; }
 .apg { display: flex; flex: 3; min-width: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.apg:nth-child(2) { flex: 5; gap: 5px; padding: 4px; } /* 1 3 5 7: four switches of their own inside one border */
+.apg:nth-child(3) { flex: 5; gap: 4px; padding: 4px; } /* 1 3 5 7: four switches of their own inside one border */
 .apg button { flex: 1; min-width: 0; height: 40px; padding: 0 2px; border: 0; border-radius: 0; background: transparent; color: var(--dim); font-size: 14px; white-space: nowrap; }
 .apg button + button { border-left: 1px solid var(--line); }
 .apg button.on { background: #1b2740; color: #fff; font-weight: 600; }
-.apg:nth-child(2) button { height: 30px; border: 1px solid var(--line); border-radius: 7px; }
-.apg:nth-child(2) button.on { border-color: var(--accent); }
+.apg:nth-child(3) button { height: 30px; border: 1px solid var(--line); border-radius: 7px; }
+.apg:nth-child(3) button.on { border-color: var(--accent); }
 
 /* Free play: a note that earned part of its points, the times-round menu, and the report */
 .slot.some { color: var(--warn); }
@@ -711,3 +712,7 @@ div.rhead { flex-direction: row; min-height: 0; padding: 0 11px; margin-bottom: 
 .ps-bar i { font-style: normal; font-size: 10px; line-height: 1; color: var(--dim); }
 .ps-bar b { font-size: 13px; line-height: 1.15; white-space: pre-wrap; }
 .ps-bar.on { border-color: var(--accent); background: #1b2740; } .ps-bar.on i { color: #b9c8e6; }
+/* A tune's page: the two example bars on an exercise's card */
+.ex-demo { display: flex; flex-direction: column; margin: 6px 0 2px; } .ex-demo-ch { display: flex; } .ex-demo-ch i { box-sizing: border-box; font-style: normal; font-size: 12px; font-weight: 650; color: #b9c2cd; }
+.ex-demo-bars { display: flex; position: relative; } .ex-demo-ln { position: absolute; left: 0; top: 0; pointer-events: none; } .ex-demo-ln path { fill: none; stroke: #8fb4ff; stroke-width: 1.6; stroke-linecap: round; }
+.sc .hl { color: #8fb4ff; } .ex-demo-cap { font-size: 12px; line-height: 1.3; color: #8fb4ff; margin-top: 2px; }
