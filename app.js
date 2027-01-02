@@ -464,7 +464,7 @@
   const LOW = 29, HIGH = 64; // notes taken: F1 to E4, three full octaves (every note name three times)
   // The drum loops are four bars of 4/4 each. There is no 160 loop, so 160 plays the 180 one slowed down.
   const { LOOPS } = window.RP.samples; // the tempos that have a drum loop
-  const BUILD = '1 Jan e'; // when this version was made: shown in Settings, so it can be checked on the phone
+  const BUILD = '1 Jan f'; // when this version was made: shown in Settings, so it can be checked on the phone
   const ANY_INPUT = new URLSearchParams(location.search).has('any'); // ?any = accept the default input (for trying it on a laptop)
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
@@ -2787,7 +2787,16 @@
     });
   }
 
-  function say(text, cls) { const s = $('status'); s.textContent = text; s.className = cls || ''; }
+  // The line under the score takes no room while it has nothing to say (1 Jan 2027, the player's ask: it was blank space that the score could use). During a run it keeps its room, so that the score does not jump as messages come and go.
+  // Fix mistakes: 'Right 1 of 3' is drawn as three circles that fill with green, as in the i-trainer (1 Jan 2027, the player's ask). The words stay as the label for a screen reader.
+  function pipText(node, text) {
+    const m = /Right (\d) of (\d)\.?/.exec(text || '');
+    if (!m) { node.textContent = text; return; }
+    const p = el('span', 'pips'); p.setAttribute('role', 'img'); p.setAttribute('aria-label', m[0]);
+    for (let k = 0; k < +m[2]; k++) p.append(el('i', k < +m[1] ? 'on' : ''));
+    node.textContent = ''; node.append(text.slice(0, m.index).trim(), p, text.slice(m.index + m[0].length).trim());
+  }
+  function say(text, cls) { const s = $('status'); pipText(s, text); s.className = cls || ''; s.hidden = !text && !run; }
   // What was wrong with a bar is not said while playing: the bar turns red or orange, and once the run is over a tap
   // on it shows the reason.
   let whys = [];
@@ -4279,6 +4288,7 @@
       }
       buildBars();
       if (cur.deal) cur.deal.used = true;
+      $('status').hidden = false;
       run = { rt, ever: !!(cur.quiz && cur.quiz.part && cur.quiz.part.ever), fixing: fixOn(), first: {}, stops: 0, act: Date.now(), ex: exercise(), stage: rt ? prefs.tempo : 's', pos: 0, good: 0, judged: 0, round: 1, stats: {}, ev: [], total: 0, sBars: 0, sGood: 0, sWhy: {}, cN: 0, cSum: 0, cIn: 0, cLean: 0, drops: [], crowd: [], lvl: {}, bars: Array.from({ length: BARS }, () => ({ notes: [null, null, null, null], order: null })) };
       if (run.ex.fp) { run.reps = freeReps(); run.fp = { pts: 0, n: 0, rp: 0, rn: 0, rounds: [], ch: {}, beat: [[0, 0], [0, 0], [0, 0], [0, 0]], mids: [], runs: [], b: {}, d: {}, l: {}, sh: {}, bars: [], last: null }; }
       if (marks(run.ex)) tally(); else score(0);
@@ -4313,7 +4323,7 @@
     if (!run || !run.rt || run.paused) return;
     const c = getCtx(), beat = Math.floor((c.currentTime - (c.outputLatency || 0) - run.start) / run.spb);
     const base = run.base || 0, F = run.fix;
-    if (beat < base) { const n = beat - base + 5; if (!F) say(String(Math.max(1, n)), 'big'); else if (n > 0) { say(String(n), 'big'); $('status').append(el('small', '', F.say)); } } // (Fix mistakes: why it stopped is read first, and stays beside the count)
+    if (beat < base) { const n = beat - base + 5; if (!F) say(String(Math.max(1, n)), 'big'); else if (n > 0) { say(String(n), 'big'); const sm = el('small'); pipText(sm, F.say); $('status').append(sm); } } // (Fix mistakes: why it stopped is read first, and stays beside the count)
     else if ($('status').className === 'big') say(F ? F.say : '');
     markNow(run.fixing && beat < base ? base : goesRound(run) && beat >= 0 && run.round < roundsOf(run) ? beat % (BARS * 4) : beat < BARS * 4 ? beat : -1);
     if (run.metro) while (run.metro.n < run.metro.end && run.metro.from + run.metro.n * run.spb < c.currentTime + 1.5) { click(run.bus, run.metro.from + run.metro.n * run.spb, run.metro.n % 4 === 0); run.metro.n++; }
